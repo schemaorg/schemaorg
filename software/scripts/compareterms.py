@@ -29,8 +29,6 @@ def _parse_bool_arg(value: str | bool) -> bool:
 
 def main(argv: Sequence[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO)
-    # Historical releases predate HTTPS; suppress per-URI upgrade chatter.
-    logging.getLogger("schemaorg.sdo_uri").setLevel(logging.ERROR)
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+import shutil
 import tempfile
 
 import rdflib
 from rdflib.compare import isomorphic
-from rdflib.namespace import RDF, RDFS
+from rdflib.namespace import RDF
 
 from schemaorg.graph_loader import GraphLoader
 from schemaorg.progress import ProgressReporter
@@ -32,9 +33,7 @@ def _graphs_equal(a: rdflib.Graph, b: rdflib.Graph) -> bool:
 def _write_turtle_atomic(
     graph: rdflib.Graph,
     target: Path,
-    *,
-    verify: bool,
-    error_message: str = "",
+    error_message: str,
 ) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
@@ -44,10 +43,13 @@ def _write_turtle_atomic(
         ) as stream:
             tmp_path = Path(stream.name)
             CustomTurtleSerializer(graph).serialize(stream)
-        if verify:
-            written = GraphLoader.load([tmp_path])
-            if not _graphs_equal(graph, written):
-                raise ValueError(error_message)
+        written = GraphLoader.load([tmp_path])
+        if not _graphs_equal(graph, written):
+            raise ValueError(error_message)
+        if target.exists():
+            shutil.copymode(target, tmp_path)
+        else:
+            tmp_path.chmod(0o644)
         tmp_path.replace(target)
     except BaseException:
         if tmp_path is not None:
@@ -85,7 +87,6 @@ class LintTurtleTask:
                 _write_turtle_atomic(
                     g,
                     target_path,
-                    verify=True,
                     error_message=f"Linting file {source_path} lost information.",
                 )
                 written.append(target_path)
@@ -116,7 +117,6 @@ class MergeTurtleTask:
             _write_turtle_atomic(
                 merged,
                 self.output,
-                verify=True,
                 error_message=(
                     f"Merging files into {self.output} lost information."
                 ),
@@ -127,7 +127,7 @@ class MergeTurtleTask:
 
 @dataclass(frozen=True)
 class AnnotateTurtleTask:
-    """Sets or clears schema:isPartOf annotations on types and properties."""
+    """Sets or clears schema:isPartOf annotations on schema.org terms."""
 
     files: Sequence[Path]
     output: Path | None
@@ -164,10 +164,16 @@ class AnnotateTurtleTask:
                 g = GraphLoader.load([source_path])
                 g.remove((None, SDO.isPartOf, None))
                 if new_part is not None:
-                    for rdf_type in (RDFS.Class, RDF.Property):
-                        for sub in g.subjects(RDF.type, rdf_type):
+                    for sub in set(g.subjects(RDF.type, None)):
+                        if isinstance(sub, rdflib.URIRef) and SdoUri(sub).is_sdo():
                             g.add((sub, SDO.isPartOf, new_part))
-                _write_turtle_atomic(g, target_path, verify=False)
+                _write_turtle_atomic(
+                    g,
+                    target_path,
+                    error_message=(
+                        f"Annotating file {source_path} lost information."
+                    ),
+                )
                 written.append(target_path)
                 p.advance(1)
         return written

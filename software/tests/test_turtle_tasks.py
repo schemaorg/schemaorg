@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,6 +16,7 @@ from schemaorg.tasks.turtle_tasks import (
     LintTurtleTask,
     MergeTurtleTask,
 )
+import scripts.reorg as reorg
 
 
 class TestTurtleTasks(unittest.TestCase):
@@ -126,7 +129,9 @@ class TestTurtleTasks(unittest.TestCase):
             "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
             "@prefix schema: <https://schema.org/> .\n"
             'schema:Widget a rdfs:Class ; rdfs:label "Widget" .\n'
-            'schema:widgetCode a rdf:Property ; rdfs:label "widgetCode" .\n',
+            'schema:widgetCode a rdf:Property ; rdfs:label "widgetCode" .\n'
+            'schema:JainDiet a schema:RestrictedDiet ; rdfs:label "JainDiet" .\n'
+            '<https://example.org/foreign> a rdfs:Class ; rdfs:label "Foreign" .\n',
             encoding="utf-8",
         )
 
@@ -142,6 +147,15 @@ class TestTurtleTasks(unittest.TestCase):
         self.assertIn(
             (SDO.widgetCode, SDO.isPartOf, pending_uri), after_pending
         )
+        self.assertIn((SDO.JainDiet, SDO.isPartOf, pending_uri), after_pending)
+        self.assertNotIn(
+            (
+                rdflib.URIRef("https://example.org/foreign"),
+                SDO.isPartOf,
+                pending_uri,
+            ),
+            after_pending,
+        )
 
         AnnotateTurtleTask(
             files=[src],
@@ -152,6 +166,7 @@ class TestTurtleTasks(unittest.TestCase):
         attic_uri = SdoUri.for_layer("attic").uri
         after_attic = rdflib.Graph().parse(src, format="turtle")
         self.assertIn((SDO.Widget, SDO.isPartOf, attic_uri), after_attic)
+        self.assertIn((SDO.JainDiet, SDO.isPartOf, attic_uri), after_attic)
         self.assertNotIn((SDO.Widget, SDO.isPartOf, pending_uri), after_attic)
 
         AnnotateTurtleTask(
@@ -170,6 +185,80 @@ class TestTurtleTasks(unittest.TestCase):
                 part_of="bogus",
                 progress=NullProgressReporter(),
             )
+
+    def test_write_preserves_existing_mode_and_sets_readable_mode_for_new_files(
+        self,
+    ) -> None:
+        src = self.root / "mode.ttl"
+        src.write_text(
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            "@prefix schema: <https://schema.org/> .\n"
+            "schema:Alpha a rdfs:Class .\n",
+            encoding="utf-8",
+        )
+        src.chmod(0o644)
+
+        LintTurtleTask(
+            files=[src],
+            output=None,
+            progress=NullProgressReporter(),
+        ).run()
+        self.assertEqual(stat.S_IMODE(src.stat().st_mode), 0o644)
+
+        merged_out = self.root / "merged.ttl"
+        MergeTurtleTask(
+            files=[src],
+            output=merged_out,
+            progress=NullProgressReporter(),
+        ).run()
+        self.assertEqual(stat.S_IMODE(merged_out.stat().st_mode), 0o644)
+
+    def test_lint_round_trips_graph_with_blank_nodes(self) -> None:
+        src = self.root / "bnode.ttl"
+        src.write_text(
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            "@prefix schema: <https://schema.org/> .\n"
+            'schema:Alpha a rdfs:Class ; rdfs:seeAlso [ rdfs:label "anon" ] .\n',
+            encoding="utf-8",
+        )
+
+        LintTurtleTask(
+            files=[src],
+            output=None,
+            progress=NullProgressReporter(),
+        ).run()
+        parsed = rdflib.Graph().parse(src, format="turtle")
+        self.assertIn((SDO.Alpha, rdflib.RDF.type, rdflib.RDFS.Class), parsed)
+        self.assertEqual(
+            list(parsed.objects(None, rdflib.RDFS.label)),
+            [rdflib.Literal("anon")],
+        )
+
+    def test_reorg_cli_dispatches_and_reports_errors(self) -> None:
+        src = self.root / "cli.ttl"
+        src.write_text(
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            "@prefix schema: <https://schema.org/> .\n"
+            "schema:Alpha a rdfs:Class .\n",
+            encoding="utf-8",
+        )
+        out = self.root / "cli_out.ttl"
+
+        reorg.main(["lint", "-o", str(out), str(src)])
+        self.assertTrue(out.is_file())
+
+        with patch("sys.stderr", io.StringIO()):
+            with self.assertRaises(SystemExit) as multi_ctx:
+                reorg.main(["lint", "-o", str(out), str(src), str(out)])
+        self.assertEqual(multi_ctx.exception.code, 2)
+
+        with patch(
+            "schemaorg.tasks.turtle_tasks._graphs_equal", return_value=False
+        ):
+            with self.assertLogs("scripts.reorg", level="ERROR"):
+                with self.assertRaises(SystemExit) as err_ctx:
+                    reorg.main(["lint", str(src)])
+        self.assertEqual(err_ctx.exception.code, 1)
 
 
 if __name__ == "__main__":

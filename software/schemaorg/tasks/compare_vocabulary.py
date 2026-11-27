@@ -4,17 +4,30 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+import os
 from pathlib import Path
 
-from rdflib import Dataset, Graph, Namespace, RDF, RDFS, URIRef
+from rdflib import Dataset, Graph, URIRef
+from rdflib.namespace import DC, DCTERMS, OWL, RDF, RDFS, SKOS
 from rdflib.term import Node
 
 from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
 from schemaorg.layout import Domain, InputLayout, Issues, Releases
+from schemaorg.layout.releases import VersionRef
 from schemaorg.progress import ProgressReporter
-from schemaorg.sdo_uri import SDO, SdoUri
+from schemaorg.sdo_uri import SCHEMA_URL, SDO, SdoUri
 from schemaorg.version import Version
+
+_HISTORICAL_RELEASE_FILES: tuple[str, ...] = (
+    "all-layers.nt",
+    "all-layers.nq",
+    "schema.nt",
+)
+_RDF_FILE_SUFFIXES: frozenset[str] = frozenset(
+    {".ttl", ".nt", ".nq", ".rdf", ".jsonld"}
+)
+_SDO_SUBDOMAIN_SUFFIX: str = f".{SCHEMA_URL.hostname}"
 
 
 @dataclass(frozen=True)
@@ -29,15 +42,72 @@ class VocabularyDiffReport:
     formatted_report: str
 
 
+def select_release_rdf_file(
+    releases: Releases,
+    version: VersionRef,
+) -> Path:
+    """Pick the full-vocabulary RDF file for a modern or historical release."""
+    try:
+        return releases.get_ttl_files(version)[0]
+    except FileNotFoundError:
+        release_dir = releases.dir(version)
+        if not release_dir.is_dir():
+            raise
+        for filename in _HISTORICAL_RELEASE_FILES:
+            candidate = release_dir / filename
+            if candidate.is_file():
+                return candidate
+        raise FileNotFoundError(
+            f"Release {release_dir.name} has no vocabulary RDF file in {release_dir}"
+        )
+
+
+def _upgrade_http_sdo_node(node: Node) -> Node:
+    """Upgrade historical http:// schema.org URIs without triggering SdoUri log spam."""
+    if not isinstance(node, URIRef):
+        return node
+    raw = str(node)
+    if not raw.startswith("http://"):
+        return node
+    host = raw[7:].split("/", 1)[0].split(":", 1)[0].lower()
+    if host == SCHEMA_URL.hostname or host.endswith(_SDO_SUBDOMAIN_SUFFIX):
+        return URIRef(f"{SCHEMA_URL.scheme}://{raw[7:]}")
+    return node
+
+
 def _parse_rdf_file(path: Path) -> Graph:
-    if path.suffix == ".nq":
+    if path.suffix.lower() == ".nq":
         ds = Dataset()
         ds.parse(path, format="nquads")
         flat = Graph(bind_namespaces="none")
         for s, p, o, _ in ds.quads((None, None, None, None)):
-            flat.add((s, p, o))
+            flat.add((
+                _upgrade_http_sdo_node(s),
+                _upgrade_http_sdo_node(p),
+                _upgrade_http_sdo_node(o),
+            ))
         return flat
-    return Graph(bind_namespaces="none").parse(path)
+
+    graph = Graph(bind_namespaces="none").parse(path)
+    to_replace: list[tuple[tuple[Node, Node, Node], tuple[Node, Node, Node]]] = []
+    for s, p, o in graph:
+        ns = _upgrade_http_sdo_node(s)
+        np = _upgrade_http_sdo_node(p)
+        no = _upgrade_http_sdo_node(o)
+        if ns is not s or np is not p or no is not o:
+            to_replace.append(((s, p, o), (ns, np, no)))
+    for old, new in to_replace:
+        graph.remove(old)
+        graph.add(new)
+    return graph
+
+
+def _looks_like_path(spec: str, candidate: Path) -> bool:
+    return (
+        os.sep in spec
+        or (os.altsep is not None and os.altsep in spec)
+        or candidate.suffix.lower() in _RDF_FILE_SUFFIXES
+    )
 
 
 def _load_spec(
@@ -57,6 +127,8 @@ def _load_spec(
             return GraphLoader.load(ttl_files)
         if candidate.is_file():
             return _parse_rdf_file(candidate)
+        if _looks_like_path(spec, candidate):
+            raise FileNotFoundError(f"Vocabulary path not found: {spec}")
 
     version_registry = Version(
         input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
@@ -68,15 +140,7 @@ def _load_spec(
         target_ver = declared[1] if len(declared) > 1 else declared[0]
         spec = str(target_ver)
 
-    try:
-        return _parse_rdf_file(releases.get_ttl_files(spec)[0])
-    except FileNotFoundError:
-        release_dir = releases.dir(spec)
-        for fallback in ("schema.nt", "all-layers.nq", "schemaorg-all-http.ttl"):
-            fallback_path = release_dir / fallback
-            if fallback_path.is_file():
-                return _parse_rdf_file(fallback_path)
-        raise
+    return _parse_rdf_file(select_release_rdf_file(releases, spec))
 
 
 def _filter_layers(
@@ -145,21 +209,25 @@ def _compare_common_terms(
 ) -> tuple[int, list[str]]:
     qname_graph = Graph(bind_namespaces="none")
     qname_graph.bind("schema", SDO)
-    qname_graph.bind("dct", Namespace("http://purl.org/dc/terms/"))
+    qname_graph.bind("dct", DCTERMS)
+    qname_graph.bind("dc", DC)
     qname_graph.bind("rdf", RDF)
     qname_graph.bind("rdfs", RDFS)
+    qname_graph.bind("owl", OWL)
+    qname_graph.bind("skos", SKOS)
 
     prev_by_term = _term_subgraphs(previous_graph, common)
     curr_by_term = _term_subgraphs(current_graph, common)
 
     def fmt_pred(pred: Node) -> str:
+        if not isinstance(pred, URIRef):
+            return str(pred)
         try:
-            return (
-                qname_graph.qname(pred)
-                if isinstance(pred, URIRef)
-                else str(pred)
+            prefix, _, local = qname_graph.namespace_manager.compute_qname(
+                pred, generate=False
             )
-        except Exception:
+            return f"{prefix}:{local}" if prefix else local
+        except (KeyError, ValueError):
             return str(pred)
 
     changed_count = 0
