@@ -1,0 +1,60 @@
+TYPES: #4830 SoftwareSourceCode, codeRepository, codeSampleType, programmingLanguage
+
+PRE-MARKUP:
+
+<article>
+  <h1>How the Python overdue check works</h1>
+  <section>
+    <h2>Overdue check</h2>
+    <p>Language: Python. Sample type: code snippet.</p>
+    <pre>def is_overdue(days_late):
+    return days_late &gt; 0</pre>
+    <p><a href="https://example.org/code/library-tools/">Browse the source repository</a>.</p>
+  </section>
+</article>
+
+MICRODATA:
+
+<article itemscope="" itemtype="https://schema.org/TechArticle" itemid="https://example.org/guides/check-book-returns">
+  <h1 itemprop="name">How the Python overdue check works</h1>
+  <section itemprop="mainEntity" itemscope="" itemtype="https://schema.org/SoftwareSourceCode" itemid="https://example.org/code/library-tools/check-return.py">
+    <h2 itemprop="name">Overdue check</h2>
+    <p>Language: <span itemprop="programmingLanguage">Python</span>. Sample type: <span itemprop="codeSampleType">code snippet</span>.</p>
+    <pre itemprop="text">def is_overdue(days_late):
+    return days_late &gt; 0</pre>
+    <p><a itemprop="codeRepository" href="https://example.org/code/library-tools/">Browse the source repository</a>.</p>
+  </section>
+</article>
+
+RDFA:
+
+<article vocab="https://schema.org/" typeof="TechArticle" resource="https://example.org/guides/check-book-returns">
+  <h1 property="name">How the Python overdue check works</h1>
+  <section property="mainEntity" typeof="SoftwareSourceCode" resource="https://example.org/code/library-tools/check-return.py">
+    <h2 property="name">Overdue check</h2>
+    <p>Language: <span property="programmingLanguage">Python</span>. Sample type: <span property="codeSampleType">code snippet</span>.</p>
+    <pre property="text">def is_overdue(days_late):
+    return days_late &gt; 0</pre>
+    <p><a property="codeRepository" href="https://example.org/code/library-tools/">Browse the source repository</a>.</p>
+  </section>
+</article>
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@id": "https://example.org/guides/check-book-returns",
+  "@type": "TechArticle",
+  "name": "How the Python overdue check works",
+  "mainEntity": {
+    "@id": "https://example.org/code/library-tools/check-return.py",
+    "@type": "SoftwareSourceCode",
+    "name": "Overdue check",
+    "programmingLanguage": "Python",
+    "codeSampleType": "code snippet",
+    "text": "def is_overdue(days_late):\n    return days_late > 0",
+    "codeRepository": {"@id": "https://example.org/code/library-tools/"}
+  }
+}
+</script>
