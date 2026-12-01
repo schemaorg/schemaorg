@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+import io
 from pathlib import Path
-import shutil
-import tempfile
 
 import rdflib
 from rdflib.compare import isomorphic
 from rdflib.namespace import RDF
 
-from schemaorg.graph_loader import GraphLoader
+from schemaorg.graph_loader import GraphLoader, validate_schema_namespaces
 from schemaorg.progress import ProgressReporter
 # shortcut: CustomTurtleSerializer lives in legacy schemaorg.publish until
 # tasks-cleanup removes schemaorg/publish/ and inlines it here.
@@ -30,31 +29,22 @@ def _graphs_equal(a: rdflib.Graph, b: rdflib.Graph) -> bool:
     return False
 
 
-def _write_turtle_atomic(
+def _write_turtle(
     graph: rdflib.Graph,
     target: Path,
     error_message: str,
 ) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            dir=target.parent, delete=False, suffix=".tmp"
-        ) as stream:
-            tmp_path = Path(stream.name)
-            CustomTurtleSerializer(graph).serialize(stream)
-        written = GraphLoader.load([tmp_path])
-        if not _graphs_equal(graph, written):
-            raise ValueError(error_message)
-        if target.exists():
-            shutil.copymode(target, tmp_path)
-        else:
-            tmp_path.chmod(0o644)
-        tmp_path.replace(target)
-    except BaseException:
-        if tmp_path is not None:
-            tmp_path.unlink(missing_ok=True)
-        raise
+    buf = io.BytesIO()
+    CustomTurtleSerializer(graph).serialize(buf)
+    payload = buf.getvalue()
+    written = rdflib.Graph(bind_namespaces="none")
+    written.parse(data=payload, format="turtle")
+    validate_schema_namespaces(written, source=target)
+    if not _graphs_equal(graph, written):
+        raise ValueError(error_message)
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(payload)
 
 
 @dataclass(frozen=True)
@@ -84,7 +74,7 @@ class LintTurtleTask:
                     self.output if self.output is not None else source_path
                 )
                 g = GraphLoader.load([source_path])
-                _write_turtle_atomic(
+                _write_turtle(
                     g,
                     target_path,
                     error_message=f"Linting file {source_path} lost information.",
@@ -114,7 +104,7 @@ class MergeTurtleTask:
         ) as p:
             p.step(self.output.name)
             merged = GraphLoader.load(self.files)
-            _write_turtle_atomic(
+            _write_turtle(
                 merged,
                 self.output,
                 error_message=(
@@ -167,7 +157,7 @@ class AnnotateTurtleTask:
                     for sub in set(g.subjects(RDF.type, None)):
                         if isinstance(sub, rdflib.URIRef) and SdoUri(sub).is_sdo():
                             g.add((sub, SDO.isPartOf, new_part))
-                _write_turtle_atomic(
+                _write_turtle(
                     g,
                     target_path,
                     error_message=(

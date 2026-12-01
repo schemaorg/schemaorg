@@ -211,7 +211,19 @@ class TestTurtleTasks(unittest.TestCase):
             output=merged_out,
             progress=NullProgressReporter(),
         ).run()
-        self.assertEqual(stat.S_IMODE(merged_out.stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE(merged_out.stat().st_mode) & 0o444, 0o444)
+
+        ro_dir = self.root / "ro"
+        ro_dir.mkdir()
+        ro_file = ro_dir / "existing.ttl"
+        ro_file.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        ro_dir.chmod(0o555)
+        self.addCleanup(ro_dir.chmod, 0o755)
+        LintTurtleTask(
+            files=[ro_file],
+            output=None,
+            progress=NullProgressReporter(),
+        ).run()
 
     def test_lint_round_trips_graph_with_blank_nodes(self) -> None:
         src = self.root / "bnode.ttl"
