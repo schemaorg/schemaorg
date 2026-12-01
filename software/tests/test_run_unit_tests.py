@@ -9,6 +9,7 @@ import unittest
 
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.tasks.run_unit_tests import RunUnitTestsTask
+import scripts.runtests as runtests
 
 
 class TestRunUnitTestsTask(unittest.TestCase):
@@ -36,6 +37,11 @@ class TestRunUnitTestsTask(unittest.TestCase):
                     def test_subtest_fail(self) -> None:
                         with self.subTest(case="bad-case"):
                             self.assertEqual("a", "b")
+                        with self.subTest(case="err-case"):
+                            raise ValueError("subtest exploded")
+                    @unittest.expectedFailure
+                    def test_unexpected_pass(self) -> None:
+                        self.assertEqual(1, 1)
             """),
             encoding="utf-8",
         )
@@ -60,14 +66,17 @@ class TestRunUnitTestsTask(unittest.TestCase):
             ).run()
 
         joined = "\n".join(captured.output)
-        self.assertEqual(summary.total_run, 5)
+        self.assertEqual(summary.total_run, 6)
         self.assertEqual(summary.failure_count, 2)
-        self.assertEqual(summary.error_count, 1)
+        self.assertEqual(summary.error_count, 2)
+        self.assertEqual(summary.unexpected_success_count, 1)
         self.assertFalse(summary.ok)
-        self.assertIn("(5/5 tests)", joined)
+        self.assertIn("(6/6 tests)", joined)
         self.assertIn("ERROR in", joined)
         self.assertIn("boom", joined)
         self.assertIn("case='bad-case'", joined)
+        self.assertIn("subtest exploded", joined)
+        self.assertIn("UNEXPECTED SUCCESS in", joined)
 
     def test_skip_basics_runs_only_graphs_pattern(self) -> None:
         summary = RunUnitTestsTask(
@@ -77,6 +86,24 @@ class TestRunUnitTestsTask(unittest.TestCase):
         ).run()
         self.assertEqual(summary.total_run, 1)
         self.assertTrue(summary.ok)
+
+    def test_empty_directory_fails_and_restores_sys_path(self) -> None:
+        empty_dir = self.tests_dir / "empty"
+        empty_dir.mkdir()
+        path_before = list(sys.path)
+        logger = logging.getLogger("test.run_unit_tests.empty")
+        with self.assertLogs(logger, level=logging.ERROR) as captured:
+            summary = RunUnitTestsTask(
+                empty_dir, False, LogProgressReporter(logger, log_steps=False)
+            ).run()
+        self.assertEqual((summary.total_run, summary.ok), (0, False))
+        self.assertIn("No unit tests", "\n".join(captured.output))
+        self.assertEqual(sys.path, path_before)
+
+    def test_runtests_cli_maps_summary_to_exit_code(self) -> None:
+        with self.assertLogs(runtests.log, level=logging.INFO):
+            self.assertEqual(runtests.main(str(self.tests_dir), argv=["--skipbasics"]), 0)
+            self.assertEqual(runtests.main(str(self.tests_dir), argv=[]), 1)
 
 
 if __name__ == "__main__":

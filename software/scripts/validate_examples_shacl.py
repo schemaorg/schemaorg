@@ -54,14 +54,12 @@ def validate_examples(
         rel = Releases(input_layout, version_registry)
     else:
         rel = releases
-    resolved = rel.resolve(version)
     reporter = LogProgressReporter(logger=log, log_steps=not invalid_only)
     try:
         summary = ValidateExamplesTask(
             releases=rel,
-            version=resolved,
+            version=version,
             examples=examples,
-            invalid_only=invalid_only,
             source_output=source_output,
             progress=reporter,
         ).run()
