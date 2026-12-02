@@ -127,7 +127,7 @@ def _load_spec(
         if _looks_like_path(spec):
             raise FileNotFoundError(f"Vocabulary path not found: {spec}")
 
-    releases = Releases(input_layout, input_layout.version())
+    releases = Releases(input_layout)
 
     if spec is None:
         declared = releases.versions()

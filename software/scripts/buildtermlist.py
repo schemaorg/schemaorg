@@ -20,9 +20,9 @@ log: logging.Logger = logging.getLogger(__name__)
 
 
 def _load_default_catalog(input_layout: InputLayout) -> TermViewCatalog:
-    version = input_layout.version()
-    target = version.next()
-    rel_ttl = Releases(input_layout, version).file(target)
+    releases = Releases(input_layout)
+    target = releases.next()
+    rel_ttl = releases.file(target)
     ttl_files = (
         [rel_ttl]
         if rel_ttl.is_file()

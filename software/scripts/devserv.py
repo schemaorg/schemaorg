@@ -89,8 +89,7 @@ def serve_terms(path: str) -> Response:
 @app.route("/version/<ver>/")
 @app.route("/version/<ver>/<path:path>")
 def serve_downloads(ver: str, path: str = "") -> Response:
-    input_layout = InputLayout(constants.PROJECT_ROOT)
-    releases = Releases(input_layout, input_layout.version())
+    releases = Releases(InputLayout(constants.PROJECT_ROOT))
     try:
         resolved = releases.resolve(ver)
     except ValueError:

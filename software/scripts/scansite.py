@@ -123,8 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     vocab_path = args.vocab
     if vocab_path is None:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        vocab_path = Releases(input_layout, input_layout.version()).file(
+        vocab_path = Releases(InputLayout(constants.PROJECT_ROOT)).file(
             NEXT_VERSION
         )
 

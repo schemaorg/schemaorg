@@ -47,8 +47,7 @@ def validate_examples(
 ) -> None:
     """Validate examples via ValidateExamplesTask and map failures to exit codes."""
     if releases is None:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        rel = Releases(input_layout, input_layout.version())
+        rel = Releases(InputLayout(constants.PROJECT_ROOT))
     else:
         rel = releases
     reporter = LogProgressReporter(logger=log, log_steps=not invalid_only)

@@ -46,8 +46,7 @@ class ContextShapesNamespaceTests(unittest.TestCase):
 
     @classmethod
     def _release_file(cls, filename: str) -> Path:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        return Releases(input_layout, input_layout.version()).file(
+        return Releases(InputLayout(constants.PROJECT_ROOT)).file(
             filename=filename
         )
 

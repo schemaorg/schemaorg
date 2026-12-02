@@ -270,7 +270,7 @@ class TestCompareVocabularyTask(unittest.TestCase):
             for name in names:
                 (d / name).write_text("", encoding="utf-8")
 
-        releases = Releases(self.input_layout, self.input_layout.version())
+        releases = Releases(self.input_layout)
         self.assertEqual(
             select_release_rdf_file(releases, "9.0").name,
             "schemaorg-all-https.ttl",

@@ -341,8 +341,7 @@ class ShaclGateLivenessTests(unittest.TestCase):
 
     @classmethod
     def _releases(cls) -> Releases:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        return Releases(input_layout, input_layout.version())
+        return Releases(InputLayout(constants.PROJECT_ROOT))
 
     @classmethod
     def setUpClass(cls) -> None:

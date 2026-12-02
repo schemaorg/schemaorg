@@ -40,7 +40,8 @@ class Releases:
 
     Args:
         layout: Input or output layout holding the releases.
-        version: Version authority for declared releases.
+        version: Version authority for declared releases; defaults to
+            ``layout.version()`` when ``layout`` is an ``InputLayout``.
     """
 
     @staticmethod
@@ -56,10 +57,16 @@ class Releases:
     def __init__(
         self,
         layout: InputLayout | OutputLayout,
-        version: Version,
+        version: Version | None = None,
     ) -> None:
+        if version is None:
+            if not isinstance(layout, InputLayout):
+                raise TypeError(
+                    "version is required when layout is an OutputLayout"
+                )
+            version = layout.version()
         self.layout = layout
-        self.version = version
+        self.version: Version = version
 
     # -- versions, per versions.json -------------------------------------
 

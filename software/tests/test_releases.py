@@ -223,8 +223,14 @@ class TestReleases(unittest.TestCase):
     def test_file_does_not_declare_new_versions(self) -> None:
         with self.assertRaises(ValueError):
             self.releases.file("31.0")
-        reread = Releases(self.input_layout, self.input_layout.version())
+        reread = Releases(self.input_layout)
         self.assertNotIn("31.0", [str(v) for v in reread.versions()])
+
+    def test_version_defaults_from_input_layout_only(self) -> None:
+        inferred = Releases(self.input_layout)
+        self.assertEqual(inferred.current(), self.version.current())
+        with self.assertRaises(TypeError):
+            Releases(self.output_layout)
 
 
 class TestReleasesRealData(unittest.TestCase):
@@ -232,7 +238,7 @@ class TestReleasesRealData(unittest.TestCase):
 
     def setUp(self) -> None:
         self.input_layout = InputLayout(constants.PROJECT_ROOT)
-        self.releases = Releases(self.input_layout, self.input_layout.version())
+        self.releases = Releases(self.input_layout)
 
     def test_versions_file_is_richly_populated(self) -> None:
         self.assertGreater(len(self.releases.versions()), 40)

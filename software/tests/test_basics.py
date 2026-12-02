@@ -451,8 +451,7 @@ class BasicJSONLDTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        context_file = Releases(input_layout, input_layout.version()).file(
+        context_file = Releases(InputLayout(constants.PROJECT_ROOT)).file(
             filename="schemaorgcontext.jsonld"
         )
         try:
