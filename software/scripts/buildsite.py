@@ -225,6 +225,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         site_output = OutputLayout(site_dir)
         log.info('Building site in "%s" directory', site_dir)
 
+        if term_ids or page_names or want_files:
+            bundle = SiteBundle.from_release(
+                input_layout=input_layout,
+                releases_layout=input_layout,
+                target_version=target,
+                progress=progress,
+            )
+
         PrepareSiteStaticTask(
             input_layout=input_layout,
             output_layout=site_output,
@@ -234,13 +242,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             progress=progress,
         ).run()
 
-        if term_ids or page_names or want_files:
-            bundle = SiteBundle.from_release(
-                input_layout=input_layout,
-                releases_layout=input_layout,
-                target_version=target,
-                progress=progress,
-            )
+        if bundle is not None:
             RenderTermPagesTask(
                 bundle=bundle,
                 output_layout=site_output,
