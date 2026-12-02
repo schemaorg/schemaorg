@@ -31,6 +31,7 @@ from schemaorg.tasks.validate_examples import (
     ExampleValidator,
     ShaclConfigError,
     ValidateExamplesTask,
+    load_local_context,
 )
 from schemaorg.version import Version
 import scripts.validate_examples_shacl as validator
@@ -249,6 +250,52 @@ class ValidateExampleTests(unittest.TestCase):
                 )
             self.assertEqual(cm.exception.code, os.EX_CONFIG)
 
+    def testBnodeShapeValidatesWithoutCrashing(self) -> None:
+        bnode_shapes = rdflib.Graph()
+        bnode_shapes.parse(
+            data=textwrap.dedent("""\
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix schema: <http://schema.org/> .
+                @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+                [ a sh:NodeShape ;
+                  sh:targetClass schema:Person ;
+                  sh:property [ sh:path schema:name ; sh:datatype xsd:string ] ] .
+            """),
+            format="turtle",
+        )
+        engine = ExampleValidator(
+            shacl_graph=bnode_shapes, ont_graph=rdflib.Graph()
+        )
+        good_res = engine.validate(FakeExample("g", self.GOOD))
+        bad_res = engine.validate(FakeExample("b", self.BAD))
+        self.assertIsNone(good_res.error)
+        self.assertTrue(good_res.conforms)
+        self.assertIsNone(bad_res.error)
+        self.assertFalse(bad_res.conforms)
+
+    def testSubclassTargetedWithoutMutatingOntGraph(self) -> None:
+        ont = rdflib.Graph()
+        ont.parse(
+            data=textwrap.dedent("""\
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix schema: <http://schema.org/> .
+                schema:Patient rdfs:subClassOf schema:Person .
+            """),
+            format="turtle",
+        )
+        triples_before = set(ont)
+        engine = ExampleValidator(shacl_graph=self.shapes, ont_graph=ont)
+        self.assertEqual(set(ont), triples_before)
+
+        bad_sub = (
+            '{"@context":"http://schema.org/","@type":"Patient",'
+            '"name":{"@type":"Person","name":"not a string"}}'
+        )
+        res = engine.validate(FakeExample("sub-bad", bad_sub))
+        self.assertTrue(res.targeted)
+        self.assertFalse(res.conforms)
+        self.assertIsNone(res.error)
+
     def testEmptyExamplesExitsConfigError(self) -> None:
         with (
             self.assertLogs(validator.log, level="ERROR") as logs,
@@ -294,25 +341,34 @@ class ShaclGateLivenessTests(unittest.TestCase):
     shapes: rdflib.Graph
 
     @classmethod
+    def _releases(cls) -> Releases:
+        input_layout = InputLayout(constants.PROJECT_ROOT)
+        version_registry = Version(
+            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
+        )
+        return Releases(input_layout, version_registry)
+
+    @classmethod
     def setUpClass(cls) -> None:
-        shapes = cls._load(cls.SHAPES_FILENAME)
-        ontology = cls._load(cls.SUBCLASSES_FILENAME)
+        releases = cls._releases()
+        shapes = cls._load(releases, cls.SHAPES_FILENAME)
+        ontology = cls._load(releases, cls.SUBCLASSES_FILENAME)
 
         cls.result = None
         if shapes is None or ontology is None:
             return
 
         cls.shapes = shapes
-        engine = ExampleValidator(shacl_graph=shapes, ont_graph=ontology)
+        engine = ExampleValidator(
+            shacl_graph=shapes,
+            ont_graph=ontology,
+            local_context=load_local_context(releases),
+        )
         cls.result = engine.validate(FakeExample("canary", cls.canary_payload()))
 
     @classmethod
-    def _load(cls, filename: str) -> rdflib.Graph | None:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        path = Releases(input_layout, version_registry).file(filename=filename)
+    def _load(cls, releases: Releases, filename: str) -> rdflib.Graph | None:
+        path = releases.file(filename=filename)
         if not path.is_file():
             return None
         graph = rdflib.Graph()
