@@ -44,7 +44,7 @@ editable mode so that your local edits take effect immediately:
     pip install -e software
 
 The editable install puts the `software` directory on the Python path, which is
-what allows the scripts to import `schemaorg`, `SchemaTerms`, `SchemaExamples`
+what allows the scripts to import `schemaorg`, `SchemaExamples`
 and `util` regardless of where you invoke them from.
 
 To also get the development tooling (`mypy`, `pytest`), install the `dev` extra:

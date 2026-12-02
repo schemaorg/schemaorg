@@ -76,12 +76,6 @@ def serve_sitemap() -> Response:
     return _send_static(_docs / filename)
 
 
-@app.route("/docs/collab/<path:path>")
-def serve_colls(path: str) -> Response:
-    stem = path.removesuffix(".html")
-    return _send_static(_docs / "collab" / f"{stem}.html")
-
-
 @app.route("/<path>")
 def serve_terms(path: str) -> Response:
     stem = path.removesuffix(".html")
