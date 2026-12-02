@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import logging
 import sys
-import time
-from types import TracebackType
 
-import colorama
+import colorama  # type: ignore[import-untyped]
 
 
 class PrettyLogFormatter(logging.Formatter):
-    """Helper class to format the log messages from the various parts of the project."""
+    """Formats log messages with ANSI colors for terminal output."""
 
     COLORS: dict[str, str] = {
         "WARNING": colorama.Fore.YELLOW,
@@ -19,11 +17,8 @@ class PrettyLogFormatter(logging.Formatter):
         "ERROR": colorama.Fore.RED,
     }
 
-    def __init__(self, use_color: bool = True, shard: int | None = None) -> None:
-        fmt = "%(levelname)s %(name)s: %(message)s"
-        if shard is not None:
-            fmt = f"%(levelname)s ({shard}) %(name)s: %(message)s"
-        super().__init__(fmt=fmt)
+    def __init__(self, use_color: bool = True) -> None:
+        super().__init__(fmt="%(levelname)s %(name)s: %(message)s")
         self.use_color: bool = use_color
 
     @classmethod
@@ -54,52 +49,8 @@ class PrettyLogFormatter(logging.Formatter):
             record.name = orig_name
 
 
-class BlockLog:
-    def __init__(
-        self,
-        logger: logging.Logger,
-        message: str,
-        timing: bool = False,
-        displayStart: bool = True,
-    ) -> None:
-        self.logger: logging.Logger = logger
-        self.message: str = message
-        self.timing: bool = timing
-        self.displayStart: bool = displayStart
-        self.start_time: float | None = None
-        self.elapsed: float | None = None
-
-    def __enter__(self) -> BlockLog:
-        if self.displayStart:
-            self.logger.info("Start: %s", self.message)
-        if self.timing:
-            self.start_time = time.perf_counter()
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        if self.timing and self.start_time is not None:
-            self.elapsed = time.perf_counter() - self.start_time
-
-        if exc_value is not None:
-            self.logger.error("Failed: %s", self.message)
-        elif self.elapsed is not None:
-            self.logger.info("Done: %s in %.2f seconds", self.message, self.elapsed)
-        else:
-            self.logger.info("Done: %s", self.message)
-
-    def append(self, message: str) -> None:
-        self.message = f"{self.message} {message}"
-
-
-def MakeRootLogPretty(shard: int | None = None) -> None:
+def MakeRootLogPretty() -> None:
     """Makes the root log pretty if standard output is a terminal."""
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(
-        PrettyLogFormatter(use_color=sys.stdout.isatty(), shard=shard)
-    )
+    handler.setFormatter(PrettyLogFormatter(use_color=sys.stdout.isatty()))
     logging.getLogger().handlers = [handler]

@@ -65,7 +65,6 @@ class TestDevservVersionRoutes(unittest.TestCase):
 
         self.patches = (
             patch.object(devserv.constants, "PROJECT_ROOT", self.root),
-            patch.object(devserv, "VERSION", self.version),
         )
         for p in self.patches:
             p.start()

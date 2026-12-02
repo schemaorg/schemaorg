@@ -7,7 +7,7 @@ import re
 import unittest
 
 from schemaorg import constants
-from util import copystaticdocsplusinsert
+from schemaorg.tasks import prepare_site_static
 
 _VOID_TAGS: frozenset[str] = frozenset({
     "area",
@@ -165,9 +165,9 @@ class TestHtmlSyntax(unittest.TestCase):
 
     def test_markdown_doc_wrapper_has_valid_html_structure(self) -> None:
         wrapped = (
-            f"{copystaticdocsplusinsert._MD_DOC_BEGIN.format(title='Test')}"
+            f"{prepare_site_static._MD_DOC_BEGIN.format(title='Test', sitename=constants.SITENAME)}"
             "<p>Body</p>"
-            f"{copystaticdocsplusinsert._MD_DOC_END}"
+            f"{prepare_site_static._MD_DOC_END}"
         )
         self.assertEqual(_audit_html(wrapped), [])
 

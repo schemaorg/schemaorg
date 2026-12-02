@@ -11,6 +11,7 @@ import rdflib
 from schemaorg.graph_loader import split_release_graphs
 from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases, Scope
 from schemaorg.model import SDO, VocabularyLoader
+from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.renderers import (
     CountsRenderer,
     CsvRenderer,
@@ -25,8 +26,6 @@ from schemaorg.renderers import (
     render_sitemap,
     uriwrap,
 )
-from schemaorg import markdown
-from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.site_bundle import SiteBundle
 from schemaorg.tasks.export_release_files import (
     Artifact,
@@ -40,8 +39,6 @@ from schemaorg.tasks.export_site_metadata import (
     plan_site_docs,
 )
 from schemaorg.version import Version, VersionItem
-import scripts.buildfiles as buildfiles
-import util.schema as schema
 
 FIXTURE_TTL = """
 @prefix : <https://schema.org/> .
@@ -252,9 +249,12 @@ class TestRenderers(unittest.TestCase):
                 input_layout, out_layout, version = _make_repo(
                     root / label, ttl=ttl_text
                 )
-                buildfiles.export_release_files(
-                    input_layout, out_layout, version="30.1"
-                )
+                ExportReleaseFilesTask(
+                    input_layout=input_layout,
+                    output_layout=out_layout,
+                    version=version.resolve("30.1"),
+                    progress=NullProgressReporter(),
+                ).run()
                 rel_dir = Releases(out_layout, version).dir("30.1")
                 outputs[label] = {
                     p.name: p.read_text(encoding="utf-8")
@@ -360,14 +360,9 @@ class TestRenderers(unittest.TestCase):
         self.assertIn(renderer.json(), renderer.jsonp())
 
     def testOwlRendererHandlesNextWithoutDate(self) -> None:
-        prev_wpre = markdown.MarkdownTool.WPRE
-        self.addCleanup(markdown.MarkdownTool.setWikilinkPrePath, prev_wpre)
-        markdown.MarkdownTool.setWikilinkPrePath("https://schema.org/")
-
         dated = OwlRenderer(
             self.all_graph, VersionItem("30.1", "2026-09-16")
         ).render()
-        self.assertEqual(markdown.MarkdownTool.WPRE, "https://schema.org/")
         self.assertIn("released: 2026-09-16", dated)
         self.assertIn("dcterms:modified", dated)
         self.assertIn('href="/Thing"', dated)
@@ -496,7 +491,7 @@ class TestPlan(unittest.TestCase):
             root = Path(tmp)
             in_dir = root / "in"
             site_dir = root / "site"
-            input_layout, release_out_layout, version = _make_repo(in_dir)
+            input_layout, release_out_layout, version_obj = _make_repo(in_dir)
             site_out_layout = OutputLayout(site_dir)
 
             stale = release_out_layout.file(Domain.RELEASE, "next/stale.txt")
@@ -506,15 +501,18 @@ class TestPlan(unittest.TestCase):
             )
             stale_http.write_text("obsolete", encoding="utf-8")
 
-            buildfiles.export_release_files(
-                input_layout=input_layout, output_layout=release_out_layout
-            )
+            ExportReleaseFilesTask(
+                input_layout=input_layout,
+                output_layout=release_out_layout,
+                version=version_obj.next(),
+                progress=NullProgressReporter(),
+            ).run()
 
             self.assertFalse((in_dir / "data" / "docs").exists())
             self.assertFalse(stale.exists())
             self.assertFalse(stale_http.exists())
 
-            releases = Releases(release_out_layout, version)
+            releases = Releases(release_out_layout, version_obj)
             self.assertEqual(
                 sorted(p.name for p in releases.dir("next").iterdir()),
                 [
@@ -530,9 +528,17 @@ class TestPlan(unittest.TestCase):
                 ],
             )
 
-            buildfiles.export_site_docs(
-                input_layout=input_layout, output_layout=site_out_layout
+            bundle = SiteBundle.from_release(
+                input_layout=input_layout,
+                releases_layout=input_layout,
+                target_version=version_obj.next(),
+                progress=NullProgressReporter(),
             )
+            ExportSiteMetadataTask(
+                bundle=bundle,
+                output_layout=site_out_layout,
+                progress=NullProgressReporter(),
+            ).run()
             for name in (
                 "jsoncounts.json",
                 "jsonpcounts.js",
@@ -556,11 +562,12 @@ class TestPlan(unittest.TestCase):
                 ).read_text(encoding="utf-8"),
             )
 
-            buildfiles.export_release_files(
+            ExportReleaseFilesTask(
                 input_layout=input_layout,
                 output_layout=release_out_layout,
-                version="30.1",
-            )
+                version=version_obj.resolve("30.1"),
+                progress=NullProgressReporter(),
+            ).run()
             self.assertEqual(len(list(releases.dir("30.1").iterdir())), 35)
             for name in (
                 "httpequivs.ttl",
@@ -596,11 +603,6 @@ class TestPlan(unittest.TestCase):
     def testStage1ReleaseExportDoesNotLeakStateIntoStage2SiteBuild(
         self,
     ) -> None:
-        orig_target = schema.config.TARGET_VERSION
-        self.addCleanup(setattr, schema.config, "TARGET_VERSION", orig_target)
-        prev_wpre = markdown.MarkdownTool.WPRE
-        self.addCleanup(markdown.MarkdownTool.setWikilinkPrePath, prev_wpre)
-
         with tempfile.TemporaryDirectory() as tmp:
             ttl_with_foreign = (
                 FIXTURE_TTL
@@ -610,14 +612,12 @@ class TestPlan(unittest.TestCase):
                 Path(tmp) / "in", ttl=ttl_with_foreign
             )
 
-            markdown.MarkdownTool.setWikilinkPrePath("/")
-            schema.config.TARGET_VERSION = "next"
-
-            buildfiles.export_release_files(
-                input_layout=input_layout, output_layout=release_out_layout
-            )
-
-            self.assertEqual(markdown.MarkdownTool.WPRE, "/")
+            ExportReleaseFilesTask(
+                input_layout=input_layout,
+                output_layout=release_out_layout,
+                version=version_obj.next(),
+                progress=NullProgressReporter(),
+            ).run()
 
             bundle = SiteBundle.from_release(
                 input_layout=input_layout,
