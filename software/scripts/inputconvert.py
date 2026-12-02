@@ -8,7 +8,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import rdflib
+from rdflib.plugin import Serializer, plugins
 from rdflib.term import URIRef
+from rdflib.util import SUFFIX_FORMAT_MAP, guess_format
 
 from schemaorg.sdo_uri import SCHEMA_URL, SDO
 
@@ -16,26 +18,20 @@ SCHEMA_HTTP: rdflib.Namespace = rdflib.Namespace(
     SCHEMA_URL._replace(scheme="http").geturl()
 )
 
-OUTTYPES: dict[str, str] = {
-    "jsonld": "json-ld",
-    "json-ld": "json-ld",
-    "xml": "xml",
-    "rdf": "xml",
-    "nq": "nquads",
-    "nquads": "nquads",
-    "nt": "nt",
-    "ttl": "turtle",
-    "turtle": "turtle",
-}
 
-_INPUT_FORMATS: dict[str, str] = {
-    "jsonld": "json-ld",
-    "nq": "nquads",
-    "nt": "nt",
-    "rdf": "xml",
-    "ttl": "turtle",
-    "xml": "xml",
-}
+def _output_formats() -> dict[str, str]:
+    serializers = {p.name for p in plugins(kind=Serializer)}
+    formats = {
+        ext: fmt
+        for ext, fmt in SUFFIX_FORMAT_MAP.items()
+        if fmt in serializers
+    }
+    for fmt in list(formats.values()):
+        formats.setdefault(fmt, fmt)
+    return formats
+
+
+OUTTYPES: dict[str, str] = _output_formats()
 
 
 def _strip_categories(target: rdflib.Graph | rdflib.Dataset) -> None:
@@ -103,15 +99,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     serializer_fmt = OUTTYPES[args.format]
-    use_dataset = serializer_fmt == "nquads" or any(
-        p.suffix.lower() == ".nq" for p in args.input
-    )
+    input_formats = [guess_format(str(p)) for p in args.input]
+    use_dataset = serializer_fmt == "nquads" or "nquads" in input_formats
     combined_graph = _new_graph(use_dataset)
 
-    for input_path in args.input:
+    for input_path, input_fmt in zip(args.input, input_formats):
         target_graph = combined_graph if args.combinefile else _new_graph(use_dataset)
-        ext = input_path.suffix.lstrip(".").lower()
-        input_fmt = _INPUT_FORMATS.get(ext)
         if isinstance(target_graph, rdflib.Dataset) and input_fmt != "nquads":
             target_graph.default_graph.parse(input_path, format=input_fmt)
         else:

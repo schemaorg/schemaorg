@@ -18,6 +18,7 @@ from schemaorg.renderers import (
     OwlRenderer,
     RdfRenderer,
     ShapesRenderer,
+    graph_layers,
     protocol_swap,
     render_examples,
     render_http_equivs,
@@ -89,7 +90,7 @@ def _make_repo(
 
 class TestPostProcess(unittest.TestCase):
     def testProtocolSwap(self) -> None:
-        swap = protocol_swap()
+        swap = protocol_swap(layers=("bib", "health-lifesci"))
         self.assertEqual(swap(""), "")
         self.assertEqual(
             swap("Defined in https://schema.org and https://bib.schema.org."),
@@ -101,18 +102,20 @@ class TestPostProcess(unittest.TestCase):
                 "https://devices.schema.org/x https://schema.organic.example/x"
             ),
             "http://health-lifesci.schema.org http://schema.org/Thing "
-            "http://devices.schema.org/x https://schema.organic.example/x",
+            "https://devices.schema.org/x https://schema.organic.example/x",
         )
 
-    def testProtocolSwapPreservesWebsites(self) -> None:
+    def testProtocolSwapPreservesUnlistedSubdomains(self) -> None:
+        layers = graph_layers(_fixture_graph())
+        self.assertEqual(layers, frozenset({"core", "pending", "attic"}))
         text = (
-            "https://blog.schema.org/post https://dev.schema.org/ "
-            "https://myblog.schema.org/y"
+            "https://blog.schema.org/post https://validator.schema.org/ "
+            "https://pending.schema.org/y"
         )
         self.assertEqual(
-            protocol_swap()(text),
-            "https://blog.schema.org/post https://dev.schema.org/ "
-            "http://myblog.schema.org/y",
+            protocol_swap(layers=layers)(text),
+            "https://blog.schema.org/post https://validator.schema.org/ "
+            "http://pending.schema.org/y",
         )
 
     def testArtifactWriteAndSharedRenderDeduplication(self) -> None:
@@ -373,6 +376,27 @@ class TestRenderers(unittest.TestCase):
         self.assertNotIn("None", unreleased)
         self.assertNotIn("dcterms:modified", unreleased)
         self.assertIn("<owl:versionInfo", unreleased)
+        self.assertNotIn("https://schema.org/True", unreleased)
+
+    def testOwlRendererDerivesDatatypeIndividualsFromGraph(self) -> None:
+        g = _fixture_graph()
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ':Boolean a :DataType, rdfs:Class ; rdfs:label "Boolean" .\n'
+                ':True a :Boolean ; rdfs:label "True" .\n'
+                ':False a :Boolean ; rdfs:label "False" .\n'
+            ),
+            format="turtle",
+        )
+        owl = OwlRenderer(g, VersionItem("next")).render()
+        self.assertIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/False">', owl
+        )
+        self.assertIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/True">', owl
+        )
 
     def testSitemapRendererOmitsLastmodWithoutDate(self) -> None:
         dated = render_sitemap(self.vocab, VersionItem("30.1", "2026-09-16"))
@@ -598,7 +622,10 @@ class TestPlan(unittest.TestCase):
             ).read_text(encoding="utf-8")
             self.assertIn("<https://schema.org/Person>", https_nt)
             self.assertNotIn("https://schema.org", http_nt)
-            self.assertEqual(protocol_swap()(https_nt), http_nt)
+            self.assertEqual(
+                protocol_swap(layers=graph_layers(_fixture_graph()))(https_nt),
+                http_nt,
+            )
 
     def testStage1ReleaseExportDoesNotLeakStateIntoStage2SiteBuild(
         self,

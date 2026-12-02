@@ -14,7 +14,7 @@ from rdflib.compare import to_canonical_graph
 from rdflib.term import Node
 
 from schemaorg import constants
-from schemaorg.renderers.postprocess import protocol_swap
+from schemaorg.renderers.postprocess import graph_layers, protocol_swap
 from schemaorg.sdo_uri import SCHEMA_URL
 from util.sort_dict import sort_dict
 
@@ -56,7 +56,7 @@ class ShapesRenderer:
 
     @functools.cached_property
     def http_graph(self) -> Graph:
-        swap = protocol_swap()
+        swap = protocol_swap(layers=graph_layers(self.graph))
 
         def http(node: Node) -> Node:
             return URIRef(swap(str(node))) if isinstance(node, URIRef) else node

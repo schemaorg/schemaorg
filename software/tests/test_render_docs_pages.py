@@ -166,6 +166,36 @@ class TestRenderDocsPagesTask(unittest.TestCase):
                 ),
             )
 
+    def test_discovers_home_templates_dynamically_with_title_overrides(
+        self,
+    ) -> None:
+        tpl_dir = self.bundle.input_layout.dir(Domain.TEMPLATES) / "docs"
+        (tpl_dir / "AtticHome.j2").write_text("{{ title }}", encoding="utf-8")
+        (tpl_dir / "CustomHome.j2").write_text(
+            "{{ title }}:{{ termcount }}", encoding="utf-8"
+        )
+        out = OutputLayout(self.out_dir)
+        written = RenderDocsPagesTask(
+            bundle=self.bundle,
+            output_layout=out,
+            build_opts=(),
+            page_names=("ALL",),
+            progress=NullProgressReporter(),
+        ).run()
+        self.assertEqual(written, 8)
+        self.assertEqual(
+            out.file(Domain.DOCS, "attic.home.html").read_text(
+                encoding="utf-8"
+            ),
+            "Retired",
+        )
+        self.assertEqual(
+            out.file(Domain.DOCS, "custom.home.html").read_text(
+                encoding="utf-8"
+            ),
+            "Custom:0",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,11 @@ from schemaorg.renderers.csv_renderer import CsvRenderer, uriwrap
 from schemaorg.renderers.examples_renderer import render_examples
 from schemaorg.renderers.http_equivs_renderer import render_http_equivs
 from schemaorg.renderers.owl_renderer import OwlRenderer
-from schemaorg.renderers.postprocess import PostProcessor, protocol_swap
+from schemaorg.renderers.postprocess import (
+    PostProcessor,
+    graph_layers,
+    protocol_swap,
+)
 from schemaorg.renderers.rdf_renderer import RDF_FORMATS, RdfRenderer
 from schemaorg.renderers.shapes_renderer import ShapesRenderer
 from schemaorg.renderers.sitemap_renderer import render_sitemap
@@ -20,6 +24,7 @@ __all__ = [
     "RDF_FORMATS",
     "RdfRenderer",
     "ShapesRenderer",
+    "graph_layers",
     "protocol_swap",
     "render_examples",
     "render_http_equivs",
