@@ -6,9 +6,11 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 
+from schemaorg.executor import TaskExecutor
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
-from schemaorg.tasks.run_unit_tests import RunUnitTestsTask
+from schemaorg.tasks.run_unit_tests import RunUnitTestsTask, _build_shards
 import scripts.runtests as runtests
 
 
@@ -99,6 +101,76 @@ class TestRunUnitTestsTask(unittest.TestCase):
         self.assertEqual((summary.total_run, summary.ok), (0, False))
         self.assertIn("No unit tests", "\n".join(captured.output))
         self.assertEqual(sys.path, path_before)
+
+    def test_build_shards_respects_effective_workers_and_class_fixtures(
+        self,
+    ) -> None:
+        class _FixtureCase(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls) -> None:
+                pass
+
+            def test_1(self) -> None:
+                pass
+
+            def test_2(self) -> None:
+                pass
+
+            def test_3(self) -> None:
+                pass
+
+            def test_4(self) -> None:
+                pass
+
+            def test_5(self) -> None:
+                pass
+
+            def test_6(self) -> None:
+                pass
+
+            def test_7(self) -> None:
+                pass
+
+        class _PlainCase(unittest.TestCase):
+            def test_1(self) -> None:
+                pass
+
+            def test_2(self) -> None:
+                pass
+
+            def test_3(self) -> None:
+                pass
+
+            def test_4(self) -> None:
+                pass
+
+            def test_5(self) -> None:
+                pass
+
+            def test_6(self) -> None:
+                pass
+
+            def test_7(self) -> None:
+                pass
+
+        loader = unittest.TestLoader()
+        suite = unittest.TestSuite([
+            loader.loadTestsFromTestCase(_FixtureCase),
+            loader.loadTestsFromTestCase(_PlainCase),
+        ])
+
+        # Fallback (effective_workers == 1) keeps the whole suite in one shard.
+        ex = TaskExecutor(4)
+        with patch.object(TaskExecutor, "_can_fork", return_value=False):
+            single = _build_shards(suite, ex)
+        self.assertEqual(len(single), 1)
+        self.assertEqual(single[0].countTestCases(), 14)
+
+        # Parallel mode keeps setUpClass classes intact and shards plain ones.
+        with patch.object(TaskExecutor, "_can_fork", return_value=True):
+            parallel = _build_shards(suite, ex)
+        sizes = sorted(s.countTestCases() for s in parallel)
+        self.assertEqual(sizes, [3, 4, 7])
 
     def test_runtests_cli_maps_summary_to_exit_code(self) -> None:
         with self.assertLogs(runtests.log, level=logging.INFO):

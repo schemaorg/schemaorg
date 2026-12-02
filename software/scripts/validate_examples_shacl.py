@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 
 from schemaorg import constants
+from schemaorg.executor import TaskExecutor
 from schemaorg.layout import (
     Domain,
     InputLayout,
@@ -44,6 +45,7 @@ def validate_examples(
     source_output: bool,
     releases: Releases | None = None,
     version: VersionRef = NEXT_VERSION,
+    executor: TaskExecutor | None = None,
 ) -> None:
     """Validate examples via ValidateExamplesTask and map failures to exit codes."""
     if releases is None:
@@ -62,6 +64,7 @@ def validate_examples(
             examples=examples,
             source_output=source_output,
             progress=reporter,
+            executor=executor if executor is not None else TaskExecutor(),
         ).run()
     except ShaclConfigError as exc:
         log.error("%s", exc)

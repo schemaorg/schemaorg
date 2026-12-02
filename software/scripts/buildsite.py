@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 
 from schemaorg import constants
+from schemaorg.executor import SEQUENTIAL, TaskExecutor
 from schemaorg.layout import (
     Domain,
     InputLayout,
@@ -123,11 +124,16 @@ def _parse_args(args_list: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(args_list)
 
 
-def _run_unit_tests(tests_dir: Path, progress: LogProgressReporter) -> None:
+def _run_unit_tests(
+    tests_dir: Path,
+    progress: LogProgressReporter,
+    executor: TaskExecutor = SEQUENTIAL,
+) -> None:
     summary = RunUnitTestsTask(
         tests_dir=tests_dir,
         skip_basics=False,
         progress=progress,
+        executor=executor,
     ).run()
     if not summary.ok:
         failures = (
@@ -145,6 +151,7 @@ def _run_shacl_validation(
     version_registry: Version,
     target_version: VersionItem,
     examples: SchemaExamples | None,
+    executor: TaskExecutor = SEQUENTIAL,
 ) -> None:
     loaded = (
         examples
@@ -157,6 +164,7 @@ def _run_shacl_validation(
         source_output=False,
         releases=Releases(releases_layout, version_registry),
         version=target_version,
+        executor=executor,
     )
 
 
@@ -174,6 +182,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     target = version_registry.resolve(opts.version)
     tests_dir = constants.PROJECT_ROOT / "software/tests"
     progress = LogProgressReporter(logger=log, log_steps=False)
+    cpu_executor = TaskExecutor()
 
     full_site = bool(opts.autobuild or opts.buildsite)
     term_ids = ("ALL",) if full_site else tuple(opts.terms)
@@ -188,7 +197,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
 
     if opts.runtests or opts.autobuild:
-        _run_unit_tests(tests_dir, progress)
+        _run_unit_tests(tests_dir, progress, cpu_executor)
 
     shacl_ran = False
     if opts.release:
@@ -199,6 +208,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             output_layout=releases_out,
             version=target,
             progress=progress,
+            executor=cpu_executor,
         ).run()
 
         _run_shacl_validation(
@@ -207,6 +217,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             version_registry=version_registry,
             target_version=target,
             examples=None,
+            executor=cpu_executor,
         )
         shacl_ran = True
         log.info("=== STAGE 1: RELEASE BUILD COMPLETED SUCCESSFULLY ===")
@@ -249,6 +260,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 build_opts=build_opts,
                 term_ids=term_ids,
                 progress=progress,
+                executor=cpu_executor,
             ).run()
             RenderDocsPagesTask(
                 bundle=bundle,
@@ -273,6 +285,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             version_registry=version_registry,
             target_version=target,
             examples=bundle.examples if bundle is not None else None,
+            executor=cpu_executor,
         )
 
 

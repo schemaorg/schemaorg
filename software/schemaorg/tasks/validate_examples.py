@@ -17,6 +17,7 @@ from rdflib.exceptions import ParserError
 from rdflib.namespace import RDF, RDFS, SH
 
 from schemaorg import constants
+from schemaorg.executor import SEQUENTIAL, TaskExecutor
 from schemaorg.layout import Domain, NEXT_VERSION, OutputLayout, Releases
 from schemaorg.layout.releases import VersionRef
 from schemaorg.progress import ProgressReporter
@@ -251,13 +252,14 @@ def format_numbered_source(raw_jsonld: str) -> str:
 
 @dataclass(frozen=True)
 class ValidateExamplesTask:
-    """Validates JSON-LD examples against release SHACL shapes."""
+    """Validates JSON-LD examples against release SHACL shapes via TaskExecutor."""
 
     releases: Releases
     version: VersionRef
     examples: Sequence[ValidatableExample]
     source_output: bool
     progress: ProgressReporter
+    executor: TaskExecutor = SEQUENTIAL
 
     def run(self) -> ValidationSummary:
         if not self.examples:
@@ -308,24 +310,44 @@ class ValidateExamplesTask:
             except (OSError, ParserError, SyntaxError, ValueError) as exc:
                 raise ShaclConfigError(f"SHACL gate is dead: {exc}") from exc
 
-            targeted_count = 0
-            failures: list[ExampleResult] = []
+            def _validate_idx(
+                idx: int,
+            ) -> tuple[int, bool, bool, str | None, str | None]:
+                res = engine.validate(self.examples[idx])
+                return (
+                    idx,
+                    res.targeted,
+                    res.conforms,
+                    res.report,
+                    res.error,
+                )
 
-            for example in self.examples:
-                p.step(example.getKey())
-                result = engine.validate(example)
+            targeted_count = 0
+            indexed_failures: list[tuple[int, ExampleResult]] = []
+
+            for idx, targeted, conforms, report, error in self.executor.map(
+                _validate_idx, range(len(self.examples))
+            ):
+                result = ExampleResult(
+                    example=self.examples[idx],
+                    targeted=targeted,
+                    conforms=conforms,
+                    report=report,
+                    error=error,
+                )
+                p.step(result.name)
                 if result.targeted:
                     targeted_count += 1
 
                 failed = result.error is not None or not result.conforms
                 if result.error is not None:
-                    failures.append(result)
+                    indexed_failures.append((idx, result))
                     p.log(
                         f"Invalid JSON example {result.name}: {result.error}",
                         logging.ERROR,
                     )
                 elif not result.conforms:
-                    failures.append(result)
+                    indexed_failures.append((idx, result))
                     p.log(
                         f"Validation failed for example {result.name}:\n{result.report}",
                         logging.ERROR,
@@ -337,6 +359,9 @@ class ValidateExamplesTask:
                     )
                 p.advance(1)
 
+        indexed_failures.sort(key=lambda pair: pair[0])
+        failures = tuple(res for _, res in indexed_failures)
+
         if not targeted_count and not failures:
             raise ShaclConfigError(
                 f"SHACL gate inspected none of the {len(self.examples)} examples: "
@@ -347,5 +372,5 @@ class ValidateExamplesTask:
             total_count=len(self.examples),
             targeted_count=targeted_count,
             error_count=len(failures),
-            failures=tuple(failures),
+            failures=failures,
         )

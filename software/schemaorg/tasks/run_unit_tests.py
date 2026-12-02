@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 import logging
+import math
 from pathlib import Path
 import sys
-from typing import Any
 import unittest
 
-from schemaorg.progress import ProgressReporter, TaskProgress
+from schemaorg.executor import (
+    SEQUENTIAL,
+    TaskExecutor,
+    shard_sequence,
+)
+from schemaorg.progress import ProgressReporter
+
+_SHARD_SIZE: int = 6
 
 
 @dataclass(frozen=True)
@@ -35,73 +43,126 @@ class TestSuiteSummary:
         )
 
 
-class _ProgressTestResult(unittest.TestResult):
-    """Forwards per-test progress and failure tracebacks to TaskProgress."""
+@dataclass(frozen=True)
+class _ShardOutcome:
+    total_run: int
+    test_ids: tuple[str, ...]
+    failures: tuple[tuple[str, str], ...]
+    errors: tuple[tuple[str, str], ...]
+    skipped_count: int
+    expected_failure_count: int
+    unexpected_success_ids: tuple[str, ...]
 
-    def __init__(self, progress: TaskProgress) -> None:
+
+class _CollectingTestResult(unittest.TestResult):
+    """Collects picklable outcomes for one test shard."""
+
+    def __init__(self) -> None:
         super().__init__()
-        self._progress = progress
+        self.test_ids: list[str] = []
 
     def startTest(self, test: unittest.TestCase) -> None:
         super().startTest(test)
-        self._progress.step(test.id())
+        self.test_ids.append(test.id())
 
-    def stopTest(self, test: unittest.TestCase) -> None:
-        super().stopTest(test)
-        self._progress.advance(1)
 
-    def addError(self, test: unittest.TestCase, err: Any) -> None:
-        super().addError(test, err)
-        _, traceback_str = self.errors[-1]
-        self._progress.log(
-            f"ERROR in {test.id()}:\n{traceback_str}", logging.ERROR
-        )
+def _iter_cases(suite: unittest.TestSuite) -> Iterator[unittest.TestCase]:
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from _iter_cases(item)
+        else:
+            yield item
 
-    def addFailure(self, test: unittest.TestCase, err: Any) -> None:
-        super().addFailure(test, err)
-        _, traceback_str = self.failures[-1]
-        self._progress.log(
-            f"FAIL in {test.id()}:\n{traceback_str}", logging.ERROR
-        )
 
-    def addSubTest(
-        self,
-        test: unittest.TestCase,
-        subtest: unittest.TestCase,
-        err: Any,
-    ) -> None:
-        super().addSubTest(test, subtest, err)
-        if err is None:
-            return
-        label, bucket = (
-            ("FAIL", self.failures)
-            if issubclass(err[0], test.failureException)
-            else ("ERROR", self.errors)
-        )
-        _, traceback_str = bucket[-1]
-        self._progress.log(
-            f"{label} in {subtest.id()}:\n{traceback_str}", logging.ERROR
-        )
+def _has_module_fixture(module_name: str) -> bool:
+    mod = sys.modules.get(module_name)
+    return mod is not None and (
+        hasattr(mod, "setUpModule") or hasattr(mod, "tearDownModule")
+    )
 
-    def addUnexpectedSuccess(self, test: unittest.TestCase) -> None:
-        super().addUnexpectedSuccess(test)
-        self._progress.log(
-            f"UNEXPECTED SUCCESS in {test.id()}", logging.ERROR
+
+def _has_class_fixture(cls: type[unittest.TestCase]) -> bool:
+    return (
+        getattr(cls.setUpClass, "__func__", cls.setUpClass)
+        is not getattr(
+            unittest.TestCase.setUpClass, "__func__", unittest.TestCase.setUpClass
         )
+        or getattr(cls.tearDownClass, "__func__", cls.tearDownClass)
+        is not getattr(
+            unittest.TestCase.tearDownClass,
+            "__func__",
+            unittest.TestCase.tearDownClass,
+        )
+    )
+
+
+def _build_shards(
+    suite: unittest.TestSuite, executor: TaskExecutor
+) -> list[unittest.TestSuite]:
+    if executor.effective_workers <= 1:
+        return [suite] if suite.countTestCases() else []
+
+    by_module: dict[str, list[unittest.TestCase]] = {}
+    by_class: dict[type[unittest.TestCase], list[unittest.TestCase]] = {}
+    for case in _iter_cases(suite):
+        mod_name = type(case).__module__
+        if _has_module_fixture(mod_name):
+            by_module.setdefault(mod_name, []).append(case)
+        else:
+            by_class.setdefault(type(case), []).append(case)
+
+    shards: list[unittest.TestSuite] = [
+        unittest.TestSuite(cases) for cases in by_module.values()
+    ]
+    for cls, cases in by_class.items():
+        if _has_class_fixture(cls):
+            shards.append(unittest.TestSuite(cases))
+            continue
+        shard_count = max(1, math.ceil(len(cases) / _SHARD_SIZE))
+        for group in shard_sequence(cases, shard_count):
+            shards.append(unittest.TestSuite(group))
+    return shards
+
+
+def _run_shard(shard: unittest.TestSuite) -> _ShardOutcome:
+    result = _CollectingTestResult()
+    result.startTestRun()
+    try:
+        shard.run(result)
+    finally:
+        result.stopTestRun()
+    return _ShardOutcome(
+        total_run=result.testsRun,
+        test_ids=tuple(result.test_ids),
+        failures=tuple((t.id(), tb) for t, tb in result.failures),
+        errors=tuple((t.id(), tb) for t, tb in result.errors),
+        skipped_count=len(result.skipped),
+        expected_failure_count=len(result.expectedFailures),
+        unexpected_success_ids=tuple(
+            t.id() for t in result.unexpectedSuccesses
+        ),
+    )
 
 
 @dataclass(frozen=True)
 class RunUnitTestsTask:
-    """Discovers and executes unittest cases in a given directory."""
+    """Discovers and executes unittest cases in a given directory via TaskExecutor."""
 
     tests_dir: Path
     skip_basics: bool
     progress: ProgressReporter
+    executor: TaskExecutor = SEQUENTIAL
 
     def run(self) -> TestSuiteSummary:
         pattern = "*graphs*.py" if self.skip_basics else "test*.py"
         top_dir = str(self.tests_dir.resolve())
         had_top_dir = top_dir in sys.path
+        total_run = 0
+        skipped_count = 0
+        expected_failure_count = 0
+        unexpected_success_count = 0
+        failures: list[tuple[str, str]] = []
+        errors: list[tuple[str, str]] = []
         try:
             # Pass top_level_dir=top_dir so two distinct tests_dir paths in one
             # process do not collide unless module basenames overlap.
@@ -112,6 +173,7 @@ class RunUnitTestsTask:
             if not had_top_dir and top_dir in sys.path:
                 sys.path.remove(top_dir)
         total = suite.countTestCases()
+        shards = _build_shards(suite, self.executor)
 
         with self.progress.task(
             "Running unit tests",
@@ -120,20 +182,33 @@ class RunUnitTestsTask:
         ) as p:
             if total == 0:
                 p.log(f"No unit tests in {self.tests_dir} ({pattern})", logging.ERROR)
-            result = _ProgressTestResult(p)
-            result.startTestRun()
-            try:
-                suite.run(result)
-            finally:
-                result.stopTestRun()
+            for outcome in self.executor.map(_run_shard, shards):
+                total_run += outcome.total_run
+                skipped_count += outcome.skipped_count
+                expected_failure_count += outcome.expected_failure_count
+                unexpected_success_count += len(outcome.unexpected_success_ids)
+                for test_id, tb in outcome.errors:
+                    errors.append((test_id, tb))
+                    p.log(f"ERROR in {test_id}:\n{tb}", logging.ERROR)
+                for test_id, tb in outcome.failures:
+                    failures.append((test_id, tb))
+                    p.log(f"FAIL in {test_id}:\n{tb}", logging.ERROR)
+                for test_id in outcome.unexpected_success_ids:
+                    p.log(f"UNEXPECTED SUCCESS in {test_id}", logging.ERROR)
+                if outcome.test_ids:
+                    p.step(outcome.test_ids[-1])
+                p.advance(outcome.total_run)
+
+        failures.sort(key=lambda pair: pair[0])
+        errors.sort(key=lambda pair: pair[0])
 
         return TestSuiteSummary(
-            total_run=result.testsRun,
-            failure_count=len(result.failures),
-            error_count=len(result.errors),
-            skipped_count=len(result.skipped),
-            expected_failure_count=len(result.expectedFailures),
-            unexpected_success_count=len(result.unexpectedSuccesses),
-            failures=tuple((t.id(), tb) for t, tb in result.failures),
-            errors=tuple((t.id(), tb) for t, tb in result.errors),
+            total_run=total_run,
+            failure_count=len(failures),
+            error_count=len(errors),
+            skipped_count=skipped_count,
+            expected_failure_count=expected_failure_count,
+            unexpected_success_count=unexpected_success_count,
+            failures=tuple(failures),
+            errors=tuple(errors),
         )
