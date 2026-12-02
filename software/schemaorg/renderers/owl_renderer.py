@@ -159,8 +159,8 @@ class OwlRenderer:
 
         dom.append(_pretty_comment("Named Individuals Definitions"))
         self._add_enums(dom)
-        self._add_named_individual(dom, str(SDO["True"]))
         self._add_named_individual(dom, str(SDO["False"]))
+        self._add_named_individual(dom, str(SDO["True"]))
 
     def _add_type(self, dom: ElementTree.Element, uri: str) -> None:
         typ = ElementTree.SubElement(dom, "owl:Class", {"rdf:about": uri})
