@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import logging
 from pathlib import Path
+import sys
 from typing import Any
 import unittest
 
@@ -27,7 +28,8 @@ class TestSuiteSummary:
     @property
     def ok(self) -> bool:
         return (
-            self.failure_count == 0
+            self.total_run > 0
+            and self.failure_count == 0
             and self.error_count == 0
             and self.unexpected_success_count == 0
         )
@@ -98,13 +100,17 @@ class RunUnitTestsTask:
 
     def run(self) -> TestSuiteSummary:
         pattern = "*graphs*.py" if self.skip_basics else "test*.py"
-        # Pass top_level_dir=tests_dir so two distinct tests_dir paths in one
-        # process do not collide unless module basenames overlap.
-        suite = unittest.loader.TestLoader().discover(
-            start_dir=str(self.tests_dir),
-            pattern=pattern,
-            top_level_dir=str(self.tests_dir),
-        )
+        top_dir = str(self.tests_dir.resolve())
+        had_top_dir = top_dir in sys.path
+        try:
+            # Pass top_level_dir=top_dir so two distinct tests_dir paths in one
+            # process do not collide unless module basenames overlap.
+            suite = unittest.loader.TestLoader().discover(
+                start_dir=top_dir, pattern=pattern, top_level_dir=top_dir
+            )
+        finally:
+            if not had_top_dir and top_dir in sys.path:
+                sys.path.remove(top_dir)
         total = suite.countTestCases()
 
         with self.progress.task(
@@ -112,6 +118,8 @@ class RunUnitTestsTask:
             total=total,
             unit="tests",
         ) as p:
+            if total == 0:
+                p.log(f"No unit tests in {self.tests_dir} ({pattern})", logging.ERROR)
             result = _ProgressTestResult(p)
             result.startTestRun()
             try:

@@ -186,7 +186,6 @@ class ValidateExampleTests(unittest.TestCase):
                         FakeExample("eg-good", self.GOOD),
                         FakeExample("eg-bad", self.BAD),
                     ),
-                    invalid_only=False,
                     source_output=True,
                     progress=reporter,
                 ).run()
@@ -197,6 +196,7 @@ class ValidateExampleTests(unittest.TestCase):
         self.assertEqual(summary.error_count, 1)
         self.assertEqual(summary.failures[0].name, "eg-bad")
         self.assertIn("(2/2 examples)", joined)
+        self.assertIn("eg-good", joined)
         self.assertNotIn("Jane", joined)
         self.assertIn("not a string", joined)
 
@@ -207,7 +207,6 @@ class ValidateExampleTests(unittest.TestCase):
                 releases=releases,
                 version=version.next(),
                 examples=(FakeExample("eg-broken", "{ not json"),),
-                invalid_only=True,
                 source_output=False,
                 progress=NullProgressReporter(),
             ).run()
@@ -222,10 +221,37 @@ class ValidateExampleTests(unittest.TestCase):
                     releases=releases,
                     version=version.next(),
                     examples=(),
-                    invalid_only=True,
                     source_output=False,
                     progress=NullProgressReporter(),
                 ).run()
+
+    def testTaskRaisesConfigErrorForDeadOrCorruptGateAndBadVersion(self) -> None:
+        recipe = '{"@context":"http://schema.org/","@type":"Recipe","name":"Soup"}'
+        with tempfile.TemporaryDirectory() as tmp:
+            releases, version = self._write_temp_releases(Path(tmp))
+            shapes = releases.file(
+                version.next(), protocol="", scope="shapes", extension=".shacl"
+            )
+            good = FakeExample("eg-good", self.GOOD)
+            for example, shapes_text in (
+                (FakeExample("eg-untargeted", recipe), None),
+                (good, ""),
+                (good, "NOT VALID TURTLE {{{"),
+            ):
+                if shapes_text is not None:
+                    shapes.write_text(shapes_text, encoding="utf-8")
+                with self.assertRaises(ShaclConfigError):
+                    ValidateExamplesTask(
+                        releases, version.next(), (example,), False, NullProgressReporter()
+                    ).run()
+            with (
+                self.assertLogs(validator.log, level="ERROR"),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                validator.validate_examples(
+                    [good], True, False, releases=releases, version="99.9"
+                )
+            self.assertEqual(cm.exception.code, os.EX_CONFIG)
 
     def testEmptyExamplesExitsConfigError(self) -> None:
         with (

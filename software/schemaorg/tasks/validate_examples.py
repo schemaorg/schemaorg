@@ -10,11 +10,12 @@ from typing import NamedTuple, Protocol
 import owlrl  # type: ignore[import-untyped]
 import pyshacl
 import rdflib
+from rdflib.exceptions import ParserError
 from rdflib.namespace import RDF, SH
 
 from schemaorg.layout import Domain, OutputLayout, Releases
+from schemaorg.layout.releases import VersionRef
 from schemaorg.progress import ProgressReporter
-from schemaorg.version import VersionItem
 
 
 class ValidatableExample(Protocol):
@@ -123,9 +124,8 @@ class ValidateExamplesTask:
     """Validates JSON-LD examples against release SHACL shapes via ProgressReporter."""
 
     releases: Releases
-    version: VersionItem
+    version: VersionRef
     examples: Sequence[ValidatableExample]
-    invalid_only: bool
     source_output: bool
     progress: ProgressReporter
 
@@ -133,7 +133,10 @@ class ValidateExamplesTask:
         if not self.examples:
             raise ShaclConfigError("No JSON-LD examples found to validate.")
 
-        version = self.releases.resolve(self.version)
+        try:
+            version = self.releases.resolve(self.version)
+        except ValueError as exc:
+            raise ShaclConfigError(str(exc)) from exc
         if isinstance(self.releases.layout, OutputLayout):
             release_dir = (
                 self.releases.layout.output_dir
@@ -162,25 +165,20 @@ class ValidateExamplesTask:
             unit="examples",
         ) as p:
             p.step("loading SHACL shapes")
-            shacl_graph = rdflib.Graph()
-            shacl_graph.parse(shacl_file, format="turtle")
-
-            ont_graph = rdflib.Graph()
-            ont_graph.parse(subclass_file, format="turtle")
-
             try:
+                shacl_graph = rdflib.Graph().parse(shacl_file, format="turtle")
+                ont_graph = rdflib.Graph().parse(subclass_file, format="turtle")
                 engine = ExampleValidator(
                     shacl_graph=shacl_graph, ont_graph=ont_graph
                 )
-            except ValueError as exc:
+            except (OSError, ParserError, SyntaxError, ValueError) as exc:
                 raise ShaclConfigError(f"SHACL gate is dead: {exc}") from exc
 
             targeted_count = 0
             failures: list[ExampleResult] = []
 
             for example in self.examples:
-                if not self.invalid_only:
-                    p.step(example.getKey())
+                p.step(example.getKey())
                 result = engine.validate(example)
                 if result.targeted:
                     targeted_count += 1
