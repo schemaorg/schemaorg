@@ -12,16 +12,13 @@ happened here.
 
 from __future__ import annotations
 
-from functools import partial
 import json
 import logging
 import os
 from pathlib import Path
-import subprocess
 import tempfile
 import textwrap
 import unittest
-from unittest.mock import patch
 
 import rdflib
 from rdflib.namespace import SH
@@ -36,7 +33,6 @@ from schemaorg.tasks.validate_examples import (
     ValidateExamplesTask,
 )
 from schemaorg.version import Version
-import scripts.buildsite as buildsite
 import scripts.validate_examples_shacl as validator
 
 
@@ -283,18 +279,6 @@ class ValidateExampleTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, os.EX_CONFIG)
             self.assertIn("SHACL files not found", "\n".join(logs.output))
             self.assertFalse(fresh_out.exists())
-
-    def testRunShaclTestsFailsWhenShaclMissing(self) -> None:
-        quiet_run = partial(subprocess.run, capture_output=True)
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.object(buildsite.subprocess, "run", side_effect=quiet_run),
-            self.assertLogs(buildsite.log, level="INFO") as logs,
-            self.assertRaises(SystemExit) as cm,
-        ):
-            buildsite.runShaclTests(releases_output_dir=tmp)
-        self.assertEqual(cm.exception.code, os.EX_CONFIG)
-        self.assertIn("SHACL validation reported errors", "\n".join(logs.output))
 
 
 class ShaclGateLivenessTests(unittest.TestCase):

@@ -41,7 +41,6 @@ from schemaorg.tasks.export_site_metadata import (
 )
 from schemaorg.version import Version, VersionItem
 import scripts.buildfiles as buildfiles
-import scripts.buildsite as buildsite
 import util.schema as schema
 
 FIXTURE_TTL = """
@@ -620,10 +619,13 @@ class TestPlan(unittest.TestCase):
 
             self.assertEqual(markdown.MarkdownTool.WPRE, "/")
 
-            with patch.object(buildsite.schema, "VERSION", version_obj):
-                catalog, _, _ = buildsite.load_site_bundle(
-                    input_layout=input_layout, target=version_obj.next()
-                )
+            bundle = SiteBundle.from_release(
+                input_layout=input_layout,
+                releases_layout=input_layout,
+                target_version=version_obj.next(),
+                progress=NullProgressReporter(),
+            )
+            catalog = bundle.catalog
 
             self.assertNotIn(
                 rdflib.URIRef("https://example.org/foreign-dataset"),
