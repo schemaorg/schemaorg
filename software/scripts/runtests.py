@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 
 from schemaorg import constants
+from schemaorg.executor import TaskExecutor
 from schemaorg.progress import LogProgressReporter
 from schemaorg.tasks.run_unit_tests import RunUnitTestsTask
 
@@ -47,6 +48,7 @@ def main(
         tests_dir=Path(test_path),
         skip_basics=bool(args.skipbasics),
         progress=LogProgressReporter(logger=log, log_steps=False),
+        executor=TaskExecutor(),
     ).run()
     return 0 if summary.ok else 1
 

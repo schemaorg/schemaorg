@@ -10,6 +10,7 @@ from pathlib import Path
 import rdflib
 
 from schemaorg import constants
+from schemaorg.executor import SEQUENTIAL, TaskExecutor
 from schemaorg.graph_loader import GraphLoader, split_release_graphs
 from schemaorg.layout import (
     Domain,
@@ -58,18 +59,26 @@ def write_artifacts(
     artifacts: Sequence[Artifact],
     progress: ProgressReporter,
     description: str,
+    executor: TaskExecutor = SEQUENTIAL,
 ) -> list[Path]:
     """Write artifacts with progress, rendering each shared callable once."""
     grouped: dict[int, list[Artifact]] = {}
     for artifact in artifacts:
         grouped.setdefault(id(artifact.render), []).append(artifact)
+    groups = list(grouped.values())
+
+    def _write_group(group: list[Artifact]) -> list[tuple[str, str]]:
+        rendered = group[0].render()
+        done: list[tuple[str, str]] = []
+        for artifact in group:
+            artifact.write(rendered)
+            done.append((artifact.name, artifact.path.name))
+        return done
 
     with progress.task(description, total=len(artifacts), unit="files") as p:
-        for group in grouped.values():
-            rendered = group[0].render()
-            for artifact in group:
-                p.step(f"{artifact.name} ({artifact.path.name})")
-                artifact.write(rendered)
+        for finished in executor.map(_write_group, groups):
+            for name, filename in finished:
+                p.step(f"{name} ({filename})")
                 p.advance(1)
     return [a.path for a in artifacts]
 
@@ -191,6 +200,7 @@ class ExportReleaseFilesTask:
     output_layout: OutputLayout
     version: VersionItem
     progress: ProgressReporter
+    executor: TaskExecutor = SEQUENTIAL
 
     def run(self) -> list[Path]:
         version_obj = Version(
@@ -232,6 +242,7 @@ class ExportReleaseFilesTask:
             artifacts,
             self.progress,
             f"Exporting release files ({version.number()})",
+            self.executor,
         )
 
         expected_paths = set(written)
