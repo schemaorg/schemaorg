@@ -13,8 +13,6 @@ from rdflib.namespace import RDF
 
 from schemaorg.graph_loader import GraphLoader, validate_schema_namespaces
 from schemaorg.progress import ProgressReporter
-# shortcut: CustomTurtleSerializer lives in legacy schemaorg.publish until
-# tasks-cleanup removes schemaorg/publish/ and inlines it here.
 from schemaorg.publish.turtle import CustomTurtleSerializer
 from schemaorg.sdo_uri import SDO, SdoUri
 
