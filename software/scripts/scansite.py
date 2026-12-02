@@ -12,11 +12,11 @@ from urllib.parse import urlparse
 from rdflib import Graph, RDF, URIRef
 import requests
 
+from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
-from schemaorg.layout import Releases
+from schemaorg.layout import Domain, InputLayout, NEXT_VERSION, Releases
 from schemaorg.sdo_uri import SCHEMA_URL, SDO, SdoUri
-import util.paths as paths
-import util.schema as schema
+from schemaorg.version import Version
 
 DEFAULT_SEARCH_TERM: str = "klzzwxh"
 
@@ -89,8 +89,6 @@ def check_url(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    default_vocab = Releases(paths.DefaultInputLayout(), schema.VERSION).file()
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--site",
@@ -100,8 +98,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--vocab",
         type=Path,
-        default=default_vocab,
-        help="Vocabulary RDF file to extract terms from (default: current release TTL)",
+        default=None,
+        help="Vocabulary RDF file to extract terms from (default: next release TTL)",
     )
     parser.add_argument(
         "--search",
@@ -124,15 +122,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not args.vocab.is_file():
-        print(f"Vocabulary file not found: {args.vocab}", file=sys.stderr)
+    vocab_path = args.vocab
+    if vocab_path is None:
+        input_layout = InputLayout(constants.PROJECT_ROOT)
+        version_registry = Version(
+            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
+        )
+        vocab_path = Releases(input_layout, version_registry).file(
+            NEXT_VERSION
+        )
+
+    if not vocab_path.is_file():
+        print(f"Vocabulary file not found: {vocab_path}", file=sys.stderr)
         return 1
 
-    print(f"\nScanning file: {args.vocab}")
+    print(f"\nScanning file: {vocab_path}")
     print(f"Searching for: {args.search}")
     print(f"Searching target: {args.site}\n")
 
-    graph = _load_vocab_graph(args.vocab)
+    graph = _load_vocab_graph(vocab_path)
     term_urls, ext_urls = collect_term_urls(graph, args.site)
     all_urls = [*term_urls, *ext_urls]
 

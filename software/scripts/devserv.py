@@ -7,18 +7,18 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from colorama import Fore, Style
+from colorama import Fore, Style  # type: ignore[import-untyped]
 from flask import Flask, Response, abort, after_this_request, send_from_directory
 
 from schemaorg import constants
-from schemaorg.layout import InputLayout, Releases
-from util.schema import VERSION, config, constants as schema_constants
+from schemaorg.layout import Domain, InputLayout, Releases
+from schemaorg.version import Version
 
-_docs: Path = Path(schema_constants.DOCSDOCSDIR.lstrip("/"))
+_docs: Path = Path(Domain.DOCS)
 
 app: Flask = Flask(
     __name__,
-    static_folder=str(constants.PROJECT_ROOT / config.OUTPUTDIR),
+    static_folder=str(constants.PROJECT_ROOT / "software/site"),
     static_url_path="",
 )
 
@@ -96,7 +96,9 @@ def serve_terms(path: str) -> Response:
 @app.route("/version/<ver>/")
 @app.route("/version/<ver>/<path:path>")
 def serve_downloads(ver: str, path: str = "") -> Response:
-    releases = Releases(InputLayout(constants.PROJECT_ROOT), VERSION)
+    input_layout = InputLayout(constants.PROJECT_ROOT)
+    version = Version(input_layout.file(Domain.ROOT, constants.VERSIONS_FILE))
+    releases = Releases(input_layout, version)
     try:
         resolved = releases.resolve(ver)
     except ValueError:
@@ -125,9 +127,10 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     app.config["PRODUCTION"] = args_parsed.production
 
+    version = Version(constants.PROJECT_ROOT / constants.VERSIONS_FILE)
     print(
         f"Local dev server for Schema.org (default: 'next', latest release: "
-        f"{VERSION.current().number()})"
+        f"{version.current().number()})"
     )
     print(f"Serving files from {app.static_folder}")
     if args_parsed.production:
