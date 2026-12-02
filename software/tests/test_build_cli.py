@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from rich.console import Console
 
@@ -153,6 +154,69 @@ class TestBuildCliParsing(unittest.TestCase):
                 build_cli.parse_args(["-o", ""])
             with self.assertRaises(SystemExit):
                 build_cli.parse_args(["-o", "   "])
+
+    def test_prepopulated_alias_entry_points_forward_and_allow_overrides(
+        self,
+    ) -> None:
+        cases = (
+            (build_cli.main_schema, "build_schema", (True, False, False, False)),
+            (build_cli.main_site, "build_site", (False, True, False, False)),
+            (build_cli.main_tests, "run_tests", (False, False, True, False)),
+            (
+                build_cli.main_validate,
+                "validate_examples",
+                (False, False, False, True),
+            ),
+        )
+        for entry, expected_prog, expected_stages in cases:
+            with patch.object(build_cli, "main") as mock_main:
+                entry(["--version", "30.1"])
+            forwarded_argv = mock_main.call_args.args[0]
+            self.assertEqual(mock_main.call_args.kwargs["prog"], expected_prog)
+            opts = build_cli.parse_args(forwarded_argv, prog=expected_prog)
+            self.assertEqual(
+                (opts.schema, opts.site, opts.tests, opts.validate),
+                expected_stages,
+            )
+            self.assertEqual(opts.version, "30.1")
+
+        # Explicit user flags override prepopulated defaults (last-flag-wins).
+        with patch.object(build_cli, "main") as mock_main:
+            build_cli.main_schema(["--validate"])
+        opts = build_cli.parse_args(mock_main.call_args.args[0])
+        self.assertTrue(opts.schema)
+        self.assertTrue(opts.validate)
+        self.assertFalse(opts.site)
+        self.assertFalse(opts.tests)
+
+    def test_deprecated_script_shims_print_guidance_and_delegate(self) -> None:
+        from scripts import (
+            buildfiles,
+            buildsite,
+            release as release_cli,
+            runtests,
+            schemaversion,
+            validate_examples_shacl,
+        )
+
+        cases = (
+            (buildfiles, build_cli, "main_schema", "build --no-site --no-tests --no-validate"),
+            (buildsite, build_cli, "main_site", "build --no-schema --no-tests --no-validate"),
+            (runtests, build_cli, "main_tests", "build --no-schema --no-site --no-validate"),
+            (validate_examples_shacl, build_cli, "main_validate", "build --no-schema --no-site --no-tests"),
+            (schemaversion, release_cli, "main", "release"),
+        )
+        for shim, target_mod, target_attr, expected_hint in cases:
+            buf = io.StringIO()
+            with (
+                self.subTest(shim=shim.__name__),
+                contextlib.redirect_stderr(buf),
+                patch.object(target_mod, target_attr) as mock_target,
+            ):
+                shim.main(["--help"])
+            self.assertIn("deprecated", buf.getvalue())
+            self.assertIn(expected_hint, buf.getvalue())
+            mock_target.assert_called_once_with(["--help"])
 
 
 class TestBuildCliExecution(unittest.TestCase):

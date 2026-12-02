@@ -97,10 +97,16 @@ class BuildPlan:
     is_partial_site: bool
 
 
-def parse_args(argv: Sequence[str] | None = None) -> BuildOptions:
+def parse_args(
+    argv: Sequence[str] | None = None,
+    *,
+    prog: str = "build",
+    description: str | None = None,
+) -> BuildOptions:
     parser = argparse.ArgumentParser(
-        prog="build",
-        description=(
+        prog=prog,
+        description=description
+        or (
             f"Build {constants.SITENAME} schema release files and static site, "
             "run unit tests, and validate JSON-LD examples. All four stages are "
             "enabled by default; pass --no-<stage> to skip any stage."
@@ -409,10 +415,15 @@ def run_build(
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    prog: str = "build",
+    description: str | None = None,
+) -> None:
     console = Console()
     configure_rich_logging(console, level=logging.WARNING)
-    options = parse_args(argv)
+    options = parse_args(argv, prog=prog, description=description)
     checkDataDirectories()
 
     cpu_executor = TaskExecutor(options.jobs)
@@ -426,6 +437,47 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     if exit_code:
         sys.exit(exit_code)
+
+
+def _main_with_defaults(
+    defaults: Sequence[str],
+    prog: str,
+    argv: Sequence[str] | None = None,
+) -> None:
+    extra = list(sys.argv[1:] if argv is None else argv)
+    desc = (
+        f"Alias for `build {' '.join(defaults)}`. "
+        "Any extra flags are forwarded and override the defaults."
+    )
+    main([*defaults, *extra], prog=prog, description=desc)
+
+
+def main_schema(argv: Sequence[str] | None = None) -> None:
+    """Console alias `build_schema`: regenerate release schema files only."""
+    _main_with_defaults(
+        ("--no-site", "--no-tests", "--no-validate"), "build_schema", argv
+    )
+
+
+def main_site(argv: Sequence[str] | None = None) -> None:
+    """Console alias `build_site`: build static site pages and metadata only."""
+    _main_with_defaults(
+        ("--no-schema", "--no-tests", "--no-validate"), "build_site", argv
+    )
+
+
+def main_tests(argv: Sequence[str] | None = None) -> None:
+    """Console alias `run_tests`: run the unit test suite only."""
+    _main_with_defaults(
+        ("--no-schema", "--no-site", "--no-validate"), "run_tests", argv
+    )
+
+
+def main_validate(argv: Sequence[str] | None = None) -> None:
+    """Console alias `validate_examples`: run SHACL example validation only."""
+    _main_with_defaults(
+        ("--no-schema", "--no-site", "--no-tests"), "validate_examples", argv
+    )
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ class TestExecutors(unittest.TestCase):
         )
 
     def test_fork_behavior_in_top_level_process(self) -> None:
-        """Runs in a fresh process so fork paths are exercised under runtests.py."""
+        """Runs in a fresh process so fork paths are exercised under run_tests."""
         if (
             sys.platform == "darwin"
             or "fork" not in multiprocessing.get_all_start_methods()

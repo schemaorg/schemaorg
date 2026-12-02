@@ -13,7 +13,6 @@ from unittest.mock import patch
 from schemaorg.executor import TaskExecutor
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.tasks.run_unit_tests import RunUnitTestsTask, _build_shards
-import scripts.runtests as runtests
 
 
 class TestRunUnitTestsTask(unittest.TestCase):
@@ -261,11 +260,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
             parallel = _build_shards(suite, ex)
         sizes = sorted(s.countTestCases() for s in parallel)
         self.assertEqual(sizes, [3, 4, 7])
-
-    def test_runtests_cli_maps_summary_to_exit_code(self) -> None:
-        with self.assertLogs(runtests.log, level=logging.INFO):
-            self.assertEqual(runtests.main(str(self.tests_dir), argv=["--skipbasics"]), 0)
-            self.assertEqual(runtests.main(str(self.tests_dir), argv=[]), 1)
 
 
 if __name__ == "__main__":

@@ -31,14 +31,20 @@ dev = [
 ]
 
 [project.scripts]
+# Primary workflows
 build = "scripts.build:main"
 release = "scripts.release:main"
-build_site = "scripts.buildsite:main"
-build_schema = "scripts.buildfiles:main"
-build_term_list = "scripts.buildtermlist:main"
-reorg = "scripts.reorg:main"
-run_tests = "scripts.runtests:main"
 dev_server = "scripts.devserv:main"
+
+# Single-stage aliases (prepopulated flags on scripts.build)
+build_schema = "scripts.build:main_schema"
+build_site = "scripts.build:main_site"
+run_tests = "scripts.build:main_tests"
+validate_examples = "scripts.build:main_validate"
+
+# Authoring and utility scripts
+reorg = "scripts.reorg:main"
+build_term_list = "scripts.buildtermlist:main"
 
 [tool.setuptools]
 packages = { find = { where = ["."], include = ["*"], exclude = ["gcloud*", "site*", "tests*"] } }
