@@ -176,9 +176,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     checkDataDirectories()
 
     input_layout = InputLayout(constants.PROJECT_ROOT)
-    version_registry = Version(
-        input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-    )
+    version_registry = input_layout.version()
     target = version_registry.resolve(opts.version)
     tests_dir = constants.PROJECT_ROOT / "software/tests"
     progress = LogProgressReporter(logger=log, log_steps=False)

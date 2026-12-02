@@ -16,7 +16,6 @@ from schemaorg.layout import (
     Releases,
     Scope,
 )
-from schemaorg.version import Version
 
 MODERN_FILES = (
     "schemaorg-all-https.ttl",
@@ -66,7 +65,7 @@ class TestReleases(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        self.version = Version(self.versions_file)
+        self.version = self.input_layout.version()
         self.releases = Releases(self.output_layout, self.version)
         return self.releases
 
@@ -224,7 +223,7 @@ class TestReleases(unittest.TestCase):
     def test_file_does_not_declare_new_versions(self) -> None:
         with self.assertRaises(ValueError):
             self.releases.file("31.0")
-        reread = Releases(self.input_layout, Version(self.versions_file))
+        reread = Releases(self.input_layout, self.input_layout.version())
         self.assertNotIn("31.0", [str(v) for v in reread.versions()])
 
 
@@ -233,10 +232,7 @@ class TestReleasesRealData(unittest.TestCase):
 
     def setUp(self) -> None:
         self.input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            self.input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        self.releases = Releases(self.input_layout, version_registry)
+        self.releases = Releases(self.input_layout, self.input_layout.version())
 
     def test_versions_file_is_richly_populated(self) -> None:
         self.assertGreater(len(self.releases.versions()), 40)

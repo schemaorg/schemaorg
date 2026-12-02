@@ -8,10 +8,9 @@ import unittest
 from unittest.mock import patch
 
 from schemaorg import constants as real_constants
-from schemaorg.layout import Domain, InputLayout, OutputLayout
+from schemaorg.layout import InputLayout, OutputLayout
 from schemaorg.progress import NullProgressReporter
 from schemaorg.tasks.prepare_site_static import PrepareSiteStaticTask
-from schemaorg.version import Version
 import scripts.devserv as devserv
 
 
@@ -39,7 +38,6 @@ class TestDevservVersionRoutes(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        self.version = Version(versions_path)
 
         next_dir = self.root / "data" / "releases" / "next"
         next_dir.mkdir(parents=True)
@@ -172,9 +170,7 @@ class TestHandlersTemplateRouting(unittest.TestCase):
 
     def test_initdir_binds_latest_handler_to_published_version(self) -> None:
         input_layout = InputLayout(real_constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, real_constants.VERSIONS_FILE)
-        )
+        version_registry = input_layout.version()
         with tempfile.TemporaryDirectory() as tmp:
             PrepareSiteStaticTask(
                 input_layout=input_layout,

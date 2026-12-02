@@ -33,8 +33,7 @@ import rdflib
 from rdflib.namespace import SH
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, Releases
-from schemaorg.version import Version
+from schemaorg.layout import InputLayout, Releases
 
 
 class ContextShapesNamespaceTests(unittest.TestCase):
@@ -48,10 +47,9 @@ class ContextShapesNamespaceTests(unittest.TestCase):
     @classmethod
     def _release_file(cls, filename: str) -> Path:
         input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
+        return Releases(input_layout, input_layout.version()).file(
+            filename=filename
         )
-        return Releases(input_layout, version_registry).file(filename=filename)
 
     def _load_vocab(self) -> tuple[str | None, Path]:
         path = self._release_file(self.CONTEXT_FILENAME)

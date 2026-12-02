@@ -24,7 +24,7 @@ import rdflib
 from rdflib.namespace import SH
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases
+from schemaorg.layout import InputLayout, OutputLayout, Releases
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.tasks.validate_examples import (
     ExampleResult,
@@ -159,7 +159,7 @@ class ValidateExampleTests(unittest.TestCase):
             }),
             encoding="utf-8",
         )
-        version = Version(versions_path)
+        version = InputLayout(root).version()
         releases = Releases(OutputLayout(root / "out"), version)
         shapes = releases.file(
             version.next(), protocol="", scope="shapes", extension=".shacl"
@@ -308,11 +308,10 @@ class ValidateExampleTests(unittest.TestCase):
     def testMissingShaclFilesExitsConfigErrorWithoutMkdir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             input_layout = InputLayout(constants.PROJECT_ROOT)
-            version_registry = Version(
-                input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-            )
             fresh_out = Path(tmp) / "fresh"
-            empty_releases = Releases(OutputLayout(fresh_out), version_registry)
+            empty_releases = Releases(
+                OutputLayout(fresh_out), input_layout.version()
+            )
             with (
                 self.assertLogs(validator.log, level="ERROR") as logs,
                 self.assertRaises(SystemExit) as cm,
@@ -343,10 +342,7 @@ class ShaclGateLivenessTests(unittest.TestCase):
     @classmethod
     def _releases(cls) -> Releases:
         input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        return Releases(input_layout, version_registry)
+        return Releases(input_layout, input_layout.version())
 
     @classmethod
     def setUpClass(cls) -> None:

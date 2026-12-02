@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from schemaorg import constants
-from schemaorg.version import Version
+from schemaorg.layout import InputLayout
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -24,7 +24,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Release date in YYYY-MM-DD format (defaults to today when --add is set).",
     )
     args = parser.parse_args(argv)
-    version = Version(constants.PROJECT_ROOT / constants.VERSIONS_FILE)
+    version = InputLayout(constants.PROJECT_ROOT).version()
     if args.add:
         release_date = args.date or date.today().isoformat()
         version.add_version(args.add, release_date)

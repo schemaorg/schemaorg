@@ -14,11 +14,10 @@ from rdflib.util import guess_format
 
 from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
-from schemaorg.layout import Domain, InputLayout, Issues, Releases
+from schemaorg.layout import InputLayout, Issues, Releases
 from schemaorg.layout.releases import VersionRef
 from schemaorg.progress import ProgressReporter
 from schemaorg.sdo_uri import SCHEMA_URL, SDO, SdoUri
-from schemaorg.version import Version
 
 _HISTORICAL_RELEASE_FILES: tuple[str, ...] = (
     "all-layers.nt",
@@ -128,10 +127,7 @@ def _load_spec(
         if _looks_like_path(spec):
             raise FileNotFoundError(f"Vocabulary path not found: {spec}")
 
-    version_registry = Version(
-        input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-    )
-    releases = Releases(input_layout, version_registry)
+    releases = Releases(input_layout, input_layout.version())
 
     if spec is None:
         declared = releases.versions()

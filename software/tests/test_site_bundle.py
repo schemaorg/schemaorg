@@ -9,7 +9,7 @@ import unittest
 from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.site_bundle import SiteBundle
-from schemaorg.version import Version, VersionItem
+from schemaorg.version import VersionItem
 
 
 class TestSiteBundle(unittest.TestCase):
@@ -27,7 +27,7 @@ class TestSiteBundle(unittest.TestCase):
             }),
             encoding="utf-8",
         )
-        self.version = Version(versions_path)
+        self.version = self.layout.version()
 
         data_dir = self.layout.dir(Domain.DATA)
         data_dir.mkdir(parents=True)

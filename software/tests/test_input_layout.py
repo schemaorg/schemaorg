@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -42,6 +43,23 @@ class TestInputLayout(unittest.TestCase):
             self.layout.file(Domain.DOCS, "index.html"),
             self.root / "docs" / "index.html",
         )
+
+    def test_version_reads_fresh_versions_json(self) -> None:
+        with self.assertRaises(FileNotFoundError):
+            self.layout.version()
+
+        versions_file = self.layout.file(Domain.ROOT, constants.VERSIONS_FILE)
+        versions_file.write_text(
+            json.dumps({
+                "schemaversion": "1.0",
+                "releaseLog": {"1.0": "2026-01-01"},
+            }),
+            encoding="utf-8",
+        )
+        self.assertEqual(self.layout.version().current().number(), "1.0")
+
+        self.layout.version().add_version("2.0", "2026-02-01")
+        self.assertEqual(self.layout.version().current().number(), "2.0")
 
     def test_relative_file(self) -> None:
         sub_file = self.root / "data" / "sub" / "file.txt"

@@ -13,7 +13,6 @@ import sys
 from schemaorg import constants
 from schemaorg.executor import TaskExecutor
 from schemaorg.layout import (
-    Domain,
     InputLayout,
     NEXT_VERSION,
     OutputLayout,
@@ -26,7 +25,6 @@ from schemaorg.tasks.validate_examples import (
     ValidatableExample,
     ValidateExamplesTask,
 )
-from schemaorg.version import Version
 import SchemaExamples.schemaexamples as schemaexamples
 
 log: logging.Logger = logging.getLogger(__name__)
@@ -50,10 +48,7 @@ def validate_examples(
     """Validate examples via ValidateExamplesTask and map failures to exit codes."""
     if releases is None:
         input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        rel = Releases(input_layout, version_registry)
+        rel = Releases(input_layout, input_layout.version())
     else:
         rel = releases
     reporter = LogProgressReporter(logger=log, log_steps=not invalid_only)
@@ -104,9 +99,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     input_layout = InputLayout(constants.PROJECT_ROOT)
-    version_registry = Version(
-        input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-    )
     releases_layout: InputLayout | OutputLayout = (
         OutputLayout(Path(args.output)) if args.output else input_layout
     )
@@ -114,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         examples=load_examples(input_layout),
         invalid_only=args.invalidonly,
         source_output=args.sourceoutput,
-        releases=Releases(releases_layout, version_registry),
+        releases=Releases(releases_layout, input_layout.version()),
         version=args.version,
     )
 
