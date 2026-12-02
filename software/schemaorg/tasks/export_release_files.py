@@ -28,6 +28,7 @@ from schemaorg.renderers import (
     PostProcessor,
     RdfRenderer,
     ShapesRenderer,
+    graph_layers,
     protocol_swap,
     render_examples,
     render_http_equivs,
@@ -73,13 +74,6 @@ def write_artifacts(
     return [a.path for a in artifacts]
 
 
-# Each (https, http) file pair shares one render; only post-processing differs.
-_PROTOCOL_VARIANTS: tuple[tuple[Protocol, PostProcessor | None], ...] = (
-    (Protocol.HTTPS, None),
-    (Protocol.HTTP, protocol_swap()),
-)
-
-
 def plan_scoped(
     scope: Scope,
     graph: rdflib.Graph,
@@ -103,6 +97,11 @@ def plan_scoped(
             )
         ]
     include_retired = scope == Scope.ALL
+    # Each (https, http) file pair shares one render; only post-processing differs.
+    protocol_variants: tuple[tuple[Protocol, PostProcessor | None], ...] = (
+        (Protocol.HTTPS, None),
+        (Protocol.HTTP, protocol_swap(layers=graph_layers(graph))),
+    )
     scoped_renders: tuple[tuple[str, str, Callable[[], str]], ...] = (
         ("RDFExport.json-ld", ".jsonld", partial(rdf.render, "json-ld")),
         (
@@ -133,7 +132,7 @@ def plan_scoped(
             post,
         )
         for name, ext, render in scoped_renders
-        for protocol, post in _PROTOCOL_VARIANTS
+        for protocol, post in protocol_variants
     ]
 
 

@@ -159,8 +159,15 @@ class OwlRenderer:
 
         dom.append(_pretty_comment("Named Individuals Definitions"))
         self._add_enums(dom)
-        self._add_named_individual(dom, str(SDO["False"]))
-        self._add_named_individual(dom, str(SDO["True"]))
+        datatype_individuals = sorted({
+            str(s)
+            for dt_root in graph.subjects(RDF.type, SDO.DataType)
+            for dt in graph.transitive_subjects(RDFS.subClassOf, dt_root)
+            for s in graph.subjects(RDF.type, dt)
+            if SdoUri(s).is_sdo()
+        })
+        for uri in datatype_individuals:
+            self._add_named_individual(dom, uri)
 
     def _add_type(self, dom: ElementTree.Element, uri: str) -> None:
         typ = ElementTree.SubElement(dom, "owl:Class", {"rdf:about": uri})

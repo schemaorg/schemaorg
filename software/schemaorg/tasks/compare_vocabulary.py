@@ -8,8 +8,9 @@ import os
 from pathlib import Path
 
 from rdflib import Dataset, Graph, URIRef
-from rdflib.namespace import DC, DCTERMS, OWL, RDF, RDFS, SKOS
+from rdflib.namespace import RDF
 from rdflib.term import Node
+from rdflib.util import guess_format
 
 from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
@@ -23,9 +24,6 @@ _HISTORICAL_RELEASE_FILES: tuple[str, ...] = (
     "all-layers.nt",
     "all-layers.nq",
     "schema.nt",
-)
-_RDF_FILE_SUFFIXES: frozenset[str] = frozenset(
-    {".ttl", ".nt", ".nq", ".rdf", ".jsonld"}
 )
 _SDO_SUBDOMAIN_SUFFIX: str = f".{SCHEMA_URL.hostname}"
 
@@ -102,11 +100,11 @@ def _parse_rdf_file(path: Path) -> Graph:
     return graph
 
 
-def _looks_like_path(spec: str, candidate: Path) -> bool:
+def _looks_like_path(spec: str) -> bool:
     return (
         os.sep in spec
         or (os.altsep is not None and os.altsep in spec)
-        or candidate.suffix.lower() in _RDF_FILE_SUFFIXES
+        or guess_format(spec) is not None
     )
 
 
@@ -127,7 +125,7 @@ def _load_spec(
             return GraphLoader.load(ttl_files)
         if candidate.is_file():
             return _parse_rdf_file(candidate)
-        if _looks_like_path(spec, candidate):
+        if _looks_like_path(spec):
             raise FileNotFoundError(f"Vocabulary path not found: {spec}")
 
     version_registry = Version(
@@ -164,6 +162,8 @@ def _filter_layers(
                 layers_by_subject.setdefault(s, set()).add(layer)
 
     filtered = Graph(bind_namespaces="none")
+    for prefix, ns_uri in graph.namespaces():
+        filtered.bind(prefix, ns_uri, override=True)
     for s, p, o in graph:
         layers = layers_by_subject.get(s)
         if not layers:
@@ -208,13 +208,14 @@ def _compare_common_terms(
     show_diffs: bool,
 ) -> tuple[int, list[str]]:
     qname_graph = Graph(bind_namespaces="none")
-    qname_graph.bind("schema", SDO)
-    qname_graph.bind("dct", DCTERMS)
-    qname_graph.bind("dc", DC)
-    qname_graph.bind("rdf", RDF)
-    qname_graph.bind("rdfs", RDFS)
-    qname_graph.bind("owl", OWL)
-    qname_graph.bind("skos", SKOS)
+    for source in (previous_graph, current_graph):
+        for prefix, ns_uri in source.namespaces():
+            if prefix:
+                qname_graph.bind(prefix, ns_uri, override=True, replace=True)
+    qname_graph.bind(constants.SCHEMA_PREFIX, SDO, override=True, replace=True)
+    # Fallback bindings for prefix-less archive inputs (.nt / .nq).
+    for prefix, ns_uri in Graph().namespaces():
+        qname_graph.bind(prefix, ns_uri, override=False)
 
     prev_by_term = _term_subgraphs(previous_graph, common)
     curr_by_term = _term_subgraphs(current_graph, common)

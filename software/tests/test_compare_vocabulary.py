@@ -216,7 +216,8 @@ class TestCompareVocabularyTask(unittest.TestCase):
             "    owl:equivalentClass <http://example.org/Thing> ;\n"
             "    skos:closeMatch <http://example.org/Other> ;\n"
             "    dct:source <http://example.org/src> ;\n"
-            '    ex:customTag "v1" .\n',
+            '    ex:customTag "v1" ;\n'
+            '    <http://example.org/unbound/tag> "v1" .\n',
             encoding="utf-8",
         )
 
@@ -224,7 +225,7 @@ class TestCompareVocabularyTask(unittest.TestCase):
             input_layout=self.input_layout,
             previous_spec=str(prev_ttl),
             current_spec=str(curr_ttl),
-            exclude_layers=[],
+            exclude_layers=["attic"],
             include_layers=[],
             show_names=False,
             show_triples=True,
@@ -234,8 +235,9 @@ class TestCompareVocabularyTask(unittest.TestCase):
         self.assertIn("owl:equivalentClass", report.formatted_report)
         self.assertIn("skos:closeMatch", report.formatted_report)
         self.assertIn("dct:source", report.formatted_report)
+        self.assertIn("ex:customTag", report.formatted_report)
         self.assertIn(
-            "http://example.org/custom/customTag", report.formatted_report
+            "http://example.org/unbound/tag", report.formatted_report
         )
         self.assertNotIn("ns1:", report.formatted_report)
 

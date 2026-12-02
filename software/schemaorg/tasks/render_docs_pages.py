@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from schemaorg import constants
-from schemaorg.layout import Domain, OutputLayout
+from schemaorg.layout import Domain, InputLayout, OutputLayout
 from schemaorg.progress import ProgressReporter
 from schemaorg.renderers import CountsRenderer
 from schemaorg.site_bundle import SiteBundle
@@ -18,29 +18,34 @@ from schemaorg.tasks.export_term_list import format_term_lines
 from schemaorg.template_renderer import TemplateRenderer
 from schemaorg.term_view import TermKind, TermView, TermViewCatalog
 
-_PAGE_CONFIGS: dict[str, tuple[str, str]] = {
-    "Home": (constants.SITENAME, ""),
-    "PendingHome": ("Pending", "pending"),
-    "AtticHome": ("Retired", "attic"),
-    "AutoHome": ("Automotive", "auto"),
-    "BibHome": ("Bib", "bib"),
-    "Health-lifesciHome": ("Health-lifesci", "health-lifesci"),
-    "MetaHome": ("Meta", "meta"),
+_LAYER_TITLE_OVERRIDES: dict[str, str] = {
+    "attic": "Retired",
+    "auto": "Automotive",
 }
 
-_PAGE_TARGETS: dict[str, tuple[Domain, str]] = {
-    "Home": (Domain.DOCS, "home.html"),
-    "PendingHome": (Domain.DOCS, "pending.home.html"),
-    "AtticHome": (Domain.DOCS, "attic.home.html"),
-    "AutoHome": (Domain.DOCS, "auto.home.html"),
-    "BibHome": (Domain.DOCS, "bib.home.html"),
-    "Health-lifesciHome": (Domain.DOCS, "health-lifesci.home.html"),
-    "MetaHome": (Domain.DOCS, "meta.home.html"),
+_SPECIAL_PAGE_TARGETS: dict[str, tuple[Domain, str]] = {
     "Schemas": (Domain.DOCS, "schemas.html"),
     "Full": (Domain.DOCS, "full.html"),
     "FullRelease": (Domain.DOCS, "fullrelease.html"),
     "TermFind": (Domain.DOCS_TERMFIND, "termlist.txt"),
 }
+
+
+def _discover_home_pages(
+    input_layout: InputLayout,
+) -> dict[str, tuple[str, str]]:
+    """Map each docs/*Home.j2 template stem to (page_title, layer_filter)."""
+    pages: dict[str, tuple[str, str]] = {}
+    for path in input_layout.files(Domain.TEMPLATES, "docs/*Home.j2"):
+        page = path.stem
+        layer = page.removesuffix("Home").lower()
+        title = (
+            _LAYER_TITLE_OVERRIDES.get(layer, layer.capitalize())
+            if layer
+            else constants.SITENAME
+        )
+        pages[page] = (title, layer)
+    return pages
 
 
 def _issue_category(term: TermView) -> str:
@@ -120,7 +125,12 @@ class RenderDocsPagesTask:
     page_names: Sequence[str]
     progress: ProgressReporter
 
-    def _render_page(self, page: str, renderer: TemplateRenderer) -> str:
+    def _render_page(
+        self,
+        page: str,
+        renderer: TemplateRenderer,
+        home_pages: dict[str, tuple[str, str]],
+    ) -> str:
         cat = self.bundle.catalog
         target = self.bundle.target_version
 
@@ -160,7 +170,7 @@ class RenderDocsPagesTask:
                 return ""
             return "".join(format_term_lines(cat, include_tags=True))
 
-        title, filt = _PAGE_CONFIGS[page]
+        title, filt = home_pages[page]
         sectionterms: dict[str, dict[TermKind, list[TermView]]] = {}
         termcount = 0
         if filt:
@@ -180,8 +190,16 @@ class RenderDocsPagesTask:
     def run(self) -> int:
         if not any(self.page_names):
             return 0
+        home_pages = _discover_home_pages(self.bundle.input_layout)
+        targets: dict[str, tuple[Domain, str]] = {
+            **_SPECIAL_PAGE_TARGETS,
+            **{
+                page: (Domain.DOCS, f"{layer}.home.html" if layer else "home.html")
+                for page, (_, layer) in home_pages.items()
+            },
+        }
         requested = (
-            sorted(_PAGE_TARGETS)
+            sorted(targets)
             if any(p.strip().upper() == "ALL" for p in self.page_names)
             else list(self.page_names)
         )
@@ -199,7 +217,7 @@ class RenderDocsPagesTask:
             unit="pages",
         ) as p:
             for page in requested:
-                target = _PAGE_TARGETS.get(page)
+                target = targets.get(page)
                 if target is None:
                     p.log(
                         f"Unknown or missing page name: {page}",
@@ -209,7 +227,7 @@ class RenderDocsPagesTask:
                     continue
                 p.step(page)
                 domain, filename = target
-                content = self._render_page(page, renderer)
+                content = self._render_page(page, renderer, home_pages)
                 self.output_layout.file(domain, filename).write_text(
                     content, encoding="utf-8"
                 )
