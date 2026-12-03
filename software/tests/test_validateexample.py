@@ -314,6 +314,51 @@ class ValidateExampleTests(unittest.TestCase):
         self.assertFalse(res.conforms)
         self.assertIsNone(res.error)
 
+    def testNamedGraphNodesAndSubclassesAreValidated(self) -> None:
+        ont = rdflib.Graph()
+        ont.parse(
+            data=textwrap.dedent("""\
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix schema: <http://schema.org/> .
+                schema:Patient rdfs:subClassOf schema:Person .
+            """),
+            format="turtle",
+        )
+        engine = ExampleValidator(
+            shacl_graph=self.shapes,
+            ont_graph=ont,
+            local_context=self.LOCAL_CONTEXT,
+        )
+        good_named = (
+            '{"@context":"http://schema.org/","@id":"http://example.org/g1",'
+            '"@graph":[{"@type":"Person","name":"Jane"}]}'
+        )
+        bad_named = (
+            '{"@context":"http://schema.org/","@id":"http://example.org/g1",'
+            '"@graph":[{"@type":"Person",'
+            '"name":{"@type":"Person","name":"not a string"}}]}'
+        )
+        bad_named_sub = (
+            '{"@context":"http://schema.org/","@id":"http://example.org/g1",'
+            '"@graph":[{"@type":"Patient",'
+            '"name":{"@type":"Person","name":"not a string"}}]}'
+        )
+
+        good_res = engine.validate(FakeExample("named-good", good_named))
+        self.assertTrue(good_res.targeted)
+        self.assertTrue(good_res.conforms)
+        self.assertIsNone(good_res.error)
+
+        for key, payload in (
+            ("named-bad", bad_named),
+            ("named-sub-bad", bad_named_sub),
+        ):
+            res = engine.validate(FakeExample(key, payload))
+            self.assertTrue(res.targeted, key)
+            self.assertFalse(res.conforms, key)
+            self.assertIsNone(res.error, key)
+            self.assertTrue(res.report, key)
+
     def testEmptyExamplesExitsConfigError(self) -> None:
         with (
             self.assertLogs(validator.log, level="ERROR") as logs,
