@@ -185,19 +185,3 @@ class Vocabulary:
         if not t or not t.isPartOf:
             return "core"
         return SdoUri(t.isPartOf[0]).layer()
-
-    def ga_terms(self) -> FrozenSet[URIRef]:
-        return frozenset(
-            u
-            for u in self.all_terms()
-            if self.layer(u) not in {"pending", "attic"}
-        )
-
-    def __hash__(self) -> int:
-        return hash((
-            self.version,
-            tuple(sorted(self.types.keys(), key=str)),
-            tuple(sorted(self.properties.keys(), key=str)),
-            tuple(sorted(self.enum_values.keys(), key=str)),
-            tuple(sorted(self.datatypes.keys(), key=str)),
-        ))

@@ -227,23 +227,15 @@ class TestModelTermsFixture(unittest.TestCase):
             (SDO.actor, SDO.actors, SDO.alumni, SDO.alumniOf, SDO.name),
         )
 
-    def test_hash_and_pickle(self) -> None:
-        vocab_hash = hash(self.vocab)
+    def test_pickle(self) -> None:
         restored = pickle.loads(pickle.dumps(self.vocab))
         self.assertEqual(restored, self.vocab)
-        self.assertEqual(hash(restored), vocab_hash)
 
-    def test_layers_and_ga_terms(self) -> None:
+    def test_layers_and_equality(self) -> None:
         self.assertEqual(self.vocab.layer("Person"), "core")
         self.assertEqual(self.vocab.layer("Patient"), "health-lifesci")
         self.assertEqual(self.vocab.layer("PendingWidget"), "pending")
         self.assertEqual(self.vocab.layer("RetiredWidget"), "attic")
-
-        ga = self.vocab.ga_terms()
-        self.assertIn(SDO.Person, ga)
-        self.assertIn(SDO.Patient, ga)
-        self.assertNotIn(SDO.PendingWidget, ga)
-        self.assertNotIn(SDO.RetiredWidget, ga)
 
         reordered_graph = rdflib.Graph(bind_namespaces="core")
         for triple in reversed(list(self.graph)):

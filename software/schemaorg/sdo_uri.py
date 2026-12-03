@@ -15,8 +15,6 @@ log = logging.getLogger(__name__)
 
 SDO = Namespace(constants.SCHEMA_URI)
 SCHEMA_URL: ParseResult = urlparse(constants.SCHEMA_URI)
-if not SCHEMA_URL.hostname:
-    raise ValueError(f"SCHEMA_URI has no hostname: {constants.SCHEMA_URI!r}")
 
 
 class SdoUri:
@@ -27,8 +25,6 @@ class SdoUri:
     """
 
     def __init__(self, uri: Node | str | ParseResult) -> None:
-        if uri is None:
-            raise TypeError("uri cannot be None")
         self._is_non_uri = isinstance(uri, (BNode, Literal))
         if self._is_non_uri:
             self._parsed = ParseResult("", "", str(uri), "", "", "")
