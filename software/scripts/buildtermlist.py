@@ -10,20 +10,19 @@ from pathlib import Path
 
 from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
-from schemaorg.layout import Domain, InputLayout, Issues, Releases
+from schemaorg.layout import InputLayout, Issues, Releases
 from schemaorg.model import VocabularyLoader
 from schemaorg.progress import LogProgressReporter
 from schemaorg.tasks.export_term_list import ExportTermListTask
 from schemaorg.term_view import TermViewCatalog
-from schemaorg.version import Version
 
 log: logging.Logger = logging.getLogger(__name__)
 
 
 def _load_default_catalog(input_layout: InputLayout) -> TermViewCatalog:
-    version = Version(input_layout.file(Domain.ROOT, constants.VERSIONS_FILE))
-    target = version.next()
-    rel_ttl = Releases(input_layout, version).file(target)
+    releases = Releases(input_layout)
+    target = releases.next()
+    rel_ttl = releases.file(target)
     ttl_files = (
         [rel_ttl]
         if rel_ttl.is_file()

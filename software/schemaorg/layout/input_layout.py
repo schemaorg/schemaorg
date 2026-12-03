@@ -7,6 +7,7 @@ import sys
 
 from schemaorg import constants
 from schemaorg.layout.domain import Domain
+from schemaorg.version import Version
 
 
 class InputLayout:
@@ -24,6 +25,10 @@ class InputLayout:
     def file(self, domain: Domain, filename: str) -> Path:
         """Return the path to a specific file within a Domain."""
         return self.dir(domain) / filename
+
+    def version(self) -> Version:
+        """Load the Version registry from this layout's versions.json."""
+        return Version(self.file(Domain.ROOT, constants.VERSIONS_FILE))
 
     def files(
         self, domain: Domain, patterns: str | Sequence[str]

@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from schemaorg import constants
 from schemaorg.collaborators import CollaboratorRegistry
 from schemaorg.graph_loader import GraphLoader
 from schemaorg.jsonld_slice import TermJsonLdIndex
@@ -20,7 +19,7 @@ from schemaorg.layout import (
 from schemaorg.model import Vocabulary, VocabularyLoader
 from schemaorg.progress import ProgressReporter
 from schemaorg.term_view import TermViewCatalog
-from schemaorg.version import Version, VersionItem
+from schemaorg.version import VersionItem
 from SchemaExamples.schemaexamples import SchemaExamples
 
 
@@ -46,9 +45,7 @@ class SiteBundle:
         target_version: VersionItem,
         progress: ProgressReporter,
     ) -> SiteBundle:
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
+        version_registry = input_layout.version()
         current_version = version_registry.current()
         target_version = version_registry.resolve(target_version)
         if isinstance(releases_layout, OutputLayout):

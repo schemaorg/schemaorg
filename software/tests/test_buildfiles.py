@@ -85,7 +85,8 @@ def _make_repo(
     )
     if ttl is not None:
         (data_dir / "schema.ttl").write_text(ttl, encoding="utf-8")
-    return InputLayout(root), OutputLayout(data_dir), Version(versions_path)
+    input_layout = InputLayout(root)
+    return input_layout, OutputLayout(data_dir), input_layout.version()
 
 
 class TestPostProcess(unittest.TestCase):
@@ -681,8 +682,8 @@ class TestPlan(unittest.TestCase):
             (in_dir / "data" / "schema.ttl").write_text(
                 FIXTURE_TTL, encoding="utf-8"
             )
-            version_obj = Version(versions_path)
             input_layout = InputLayout(in_dir)
+            version_obj = input_layout.version()
             release_out = OutputLayout(rel_dir)
 
             # Undeclared version fails fast without creating target release dir.

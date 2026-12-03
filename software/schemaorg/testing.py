@@ -34,8 +34,8 @@ def build_site_fixture(
         }),
         encoding="utf-8",
     )
-    version = Version(versions_path)
     input_layout = InputLayout(in_dir)
+    version = input_layout.version()
 
     templates_dir = input_layout.dir(Domain.TEMPLATES)
     if use_real_templates:

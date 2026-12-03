@@ -9,10 +9,9 @@ import rdflib
 
 from schemaorg import constants, markdown
 from schemaorg.graph_loader import GraphLoader
-from schemaorg.layout import Domain, InputLayout, Issues, Releases
+from schemaorg.layout import InputLayout, Issues, Releases
 from schemaorg.model import Vocabulary, VocabularyLoader
 from schemaorg.term_view import TermKind, TermView, TermViewCatalog
-from schemaorg.version import Version
 import SchemaExamples.schemaexamples as schemaexamples
 
 VOCABURI = constants.SCHEMA_URI
@@ -452,11 +451,7 @@ class BasicJSONLDTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        context_file = Releases(input_layout, version_registry).file(
+        context_file = Releases(InputLayout(constants.PROJECT_ROOT)).file(
             filename="schemaorgcontext.jsonld"
         )
         try:

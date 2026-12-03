@@ -14,9 +14,8 @@ import requests
 
 from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
-from schemaorg.layout import Domain, InputLayout, NEXT_VERSION, Releases
+from schemaorg.layout import InputLayout, NEXT_VERSION, Releases
 from schemaorg.sdo_uri import SCHEMA_URL, SDO, SdoUri
-from schemaorg.version import Version
 
 DEFAULT_SEARCH_TERM: str = "klzzwxh"
 
@@ -124,11 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     vocab_path = args.vocab
     if vocab_path is None:
-        input_layout = InputLayout(constants.PROJECT_ROOT)
-        version_registry = Version(
-            input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        vocab_path = Releases(input_layout, version_registry).file(
+        vocab_path = Releases(InputLayout(constants.PROJECT_ROOT)).file(
             NEXT_VERSION
         )
 

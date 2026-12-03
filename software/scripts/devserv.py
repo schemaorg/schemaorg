@@ -12,7 +12,6 @@ from flask import Flask, Response, abort, after_this_request, send_from_director
 
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, Releases
-from schemaorg.version import Version
 
 _docs: Path = Path(Domain.DOCS)
 
@@ -90,9 +89,7 @@ def serve_terms(path: str) -> Response:
 @app.route("/version/<ver>/")
 @app.route("/version/<ver>/<path:path>")
 def serve_downloads(ver: str, path: str = "") -> Response:
-    input_layout = InputLayout(constants.PROJECT_ROOT)
-    version = Version(input_layout.file(Domain.ROOT, constants.VERSIONS_FILE))
-    releases = Releases(input_layout, version)
+    releases = Releases(InputLayout(constants.PROJECT_ROOT))
     try:
         resolved = releases.resolve(ver)
     except ValueError:
@@ -121,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     app.config["PRODUCTION"] = args_parsed.production
 
-    version = Version(constants.PROJECT_ROOT / constants.VERSIONS_FILE)
+    version = InputLayout(constants.PROJECT_ROOT).version()
     print(
         f"Local dev server for Schema.org (default: 'next', latest release: "
         f"{version.current().number()})"

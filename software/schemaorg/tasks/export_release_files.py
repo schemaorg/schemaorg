@@ -9,11 +9,9 @@ from pathlib import Path
 
 import rdflib
 
-from schemaorg import constants
 from schemaorg.executor import SEQUENTIAL, TaskExecutor
 from schemaorg.graph_loader import GraphLoader, split_release_graphs
 from schemaorg.layout import (
-    Domain,
     InputLayout,
     Issues,
     OutputLayout,
@@ -36,7 +34,7 @@ from schemaorg.renderers import (
     render_jsonld_context,
 )
 from schemaorg.sdo_uri import SDO
-from schemaorg.version import Version, VersionItem
+from schemaorg.version import VersionItem
 
 
 @dataclass(frozen=True)
@@ -203,10 +201,7 @@ class ExportReleaseFilesTask:
     executor: TaskExecutor = SEQUENTIAL
 
     def run(self) -> list[Path]:
-        version_obj = Version(
-            self.input_layout.file(Domain.ROOT, constants.VERSIONS_FILE)
-        )
-        releases = Releases(self.output_layout, version_obj)
+        releases = Releases(self.output_layout, self.input_layout.version())
         version = releases.resolve(self.version)
         issues = Issues(self.input_layout)
 

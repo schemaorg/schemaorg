@@ -11,7 +11,6 @@ from unittest.mock import MagicMock, patch
 
 from schemaorg.layout import InputLayout, OutputLayout
 from schemaorg.tasks.run_unit_tests import TestSuiteSummary
-from schemaorg.version import Version
 import scripts.buildsite as buildsite
 
 
@@ -157,7 +156,8 @@ class TestBuildsiteCli(unittest.TestCase):
                 'TYPES: #eg-1 Thing\nJSON:\n{"@type": "Thing"}\n',
                 encoding="utf-8",
             )
-            version_registry = Version(versions_path)
+            input_layout = InputLayout(root)
+            version_registry = input_layout.version()
             with (
                 self.assertLogs(
                     buildsite.validate_examples_shacl.log, level="ERROR"
@@ -165,7 +165,7 @@ class TestBuildsiteCli(unittest.TestCase):
                 self.assertRaises(SystemExit) as cm,
             ):
                 buildsite._run_shacl_validation(
-                    input_layout=InputLayout(root),
+                    input_layout=input_layout,
                     releases_layout=OutputLayout(root / "out"),
                     version_registry=version_registry,
                     target_version=version_registry.next(),
