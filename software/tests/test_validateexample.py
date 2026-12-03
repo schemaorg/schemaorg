@@ -55,6 +55,7 @@ class ValidateExampleTests(unittest.TestCase):
     shapes: rdflib.Graph
     ontology: rdflib.Graph
     engine: ExampleValidator
+    LOCAL_CONTEXT: dict[str, str] = {"@vocab": "http://schema.org/"}
     GOOD = '{"@context":"http://schema.org/","@type":"Person","name":"Jane"}'
     BAD = (
         '{"@context":"http://schema.org/","@type":"Person",'
@@ -77,7 +78,9 @@ class ValidateExampleTests(unittest.TestCase):
         cls.shapes.parse(data=shapes_turtle, format="turtle")
         cls.ontology = rdflib.Graph()
         cls.engine = ExampleValidator(
-            shacl_graph=cls.shapes, ont_graph=cls.ontology
+            shacl_graph=cls.shapes,
+            ont_graph=cls.ontology,
+            local_context=cls.LOCAL_CONTEXT,
         )
 
     def validate(self, name: str, jsonld: str) -> ExampleResult:
@@ -168,6 +171,11 @@ class ValidateExampleTests(unittest.TestCase):
         releases.file(
             version.next(), protocol="", scope="subclasses", extension=".shacl"
         ).write_text("", encoding="utf-8")
+        releases.file(
+            version.next(), filename="schemaorgcontext.jsonld"
+        ).write_text(
+            json.dumps({"@context": self.LOCAL_CONTEXT}), encoding="utf-8"
+        )
         return releases, version
 
     def testTaskValidatesExamplesAndSourceOutputOnlyLogsFailures(self) -> None:
@@ -250,6 +258,9 @@ class ValidateExampleTests(unittest.TestCase):
                 )
             self.assertEqual(cm.exception.code, os.EX_CONFIG)
 
+    def testAnonymousPropertyShapesKeepShapeFilteringActive(self) -> None:
+        self.assertFalse(self.engine._has_targeted_bnode_shapes)
+
     def testBnodeShapeValidatesWithoutCrashing(self) -> None:
         bnode_shapes = rdflib.Graph()
         bnode_shapes.parse(
@@ -264,8 +275,11 @@ class ValidateExampleTests(unittest.TestCase):
             format="turtle",
         )
         engine = ExampleValidator(
-            shacl_graph=bnode_shapes, ont_graph=rdflib.Graph()
+            shacl_graph=bnode_shapes,
+            ont_graph=rdflib.Graph(),
+            local_context=self.LOCAL_CONTEXT,
         )
+        self.assertTrue(engine._has_targeted_bnode_shapes)
         good_res = engine.validate(FakeExample("g", self.GOOD))
         bad_res = engine.validate(FakeExample("b", self.BAD))
         self.assertIsNone(good_res.error)
@@ -284,7 +298,11 @@ class ValidateExampleTests(unittest.TestCase):
             format="turtle",
         )
         triples_before = set(ont)
-        engine = ExampleValidator(shacl_graph=self.shapes, ont_graph=ont)
+        engine = ExampleValidator(
+            shacl_graph=self.shapes,
+            ont_graph=ont,
+            local_context=self.LOCAL_CONTEXT,
+        )
         self.assertEqual(set(ont), triples_before)
 
         bad_sub = (
@@ -338,6 +356,7 @@ class ShaclGateLivenessTests(unittest.TestCase):
     SUBCLASSES_FILENAME = "schemaorg-subclasses.shacl"
     result: ExampleResult | None
     shapes: rdflib.Graph
+    engine: ExampleValidator
 
     @classmethod
     def _releases(cls) -> Releases:
@@ -354,19 +373,21 @@ class ShaclGateLivenessTests(unittest.TestCase):
             return
 
         cls.shapes = shapes
-        engine = ExampleValidator(
+        cls.engine = ExampleValidator(
             shacl_graph=shapes,
             ont_graph=ontology,
             local_context=load_local_context(releases),
         )
-        cls.result = engine.validate(FakeExample("canary", cls.canary_payload()))
+        cls.result = cls.engine.validate(
+            FakeExample("canary", cls.canary_payload())
+        )
 
     @classmethod
     def _load(cls, releases: Releases, filename: str) -> rdflib.Graph | None:
         path = releases.file(filename=filename)
         if not path.is_file():
             return None
-        graph = rdflib.Graph()
+        graph = rdflib.Graph(store="SimpleMemory")
         graph.parse(source=path, format="turtle")
         return graph
 
@@ -413,6 +434,9 @@ class ShaclGateLivenessTests(unittest.TestCase):
             "the canary is deliberately invalid (a Person used as a "
             "schema:name) yet it conformed. The shapes constrain nothing.",
         )
+
+    def testReleaseShapesKeepShapeFilteringActive(self) -> None:
+        self.assertFalse(self.engine._has_targeted_bnode_shapes)
 
 
 if __name__ == "__main__":
