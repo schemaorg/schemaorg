@@ -152,8 +152,13 @@ class ExampleValidator:
         _ = self._compiled_shapes.shapes
         _ = self._compiled_shapes.custom_constraints
 
-        self._has_bnode_shapes: bool = any(
+        # pyshacl's options["use_shapes"] wraps every entry in URIRef(), so
+        # only targeted blank-node shapes force a full-graph fallback;
+        # anonymous sh:property / sh:or helpers are still reached from their
+        # parent NodeShape.
+        self._has_targeted_bnode_shapes: bool = any(
             isinstance(s.node, rdflib.BNode)
+            and (any(any(it) for it in s.target()) or bool(s.advanced_target()))
             for s in self._compiled_shapes.shapes
         )
         self._unconditional_shapes: tuple[rdflib.term.Node, ...] = tuple(
@@ -193,7 +198,7 @@ class ExampleValidator:
                 "abort_on_first": False,
                 "max_validation_depth": 200,
             }
-            if not self._has_bnode_shapes:
+            if not self._has_targeted_bnode_shapes:
                 used_shapes = list(
                     dict.fromkeys([
                         *self._unconditional_shapes,
@@ -300,8 +305,12 @@ class ValidateExamplesTask:
         ) as p:
             p.step("loading SHACL shapes")
             try:
-                shacl_graph = rdflib.Graph().parse(shacl_file, format="turtle")
-                ont_graph = rdflib.Graph().parse(subclass_file, format="turtle")
+                shacl_graph = rdflib.Graph(store="SimpleMemory").parse(
+                    shacl_file, format="turtle"
+                )
+                ont_graph = rdflib.Graph(store="SimpleMemory").parse(
+                    subclass_file, format="turtle"
+                )
                 engine = ExampleValidator(
                     shacl_graph=shacl_graph,
                     ont_graph=ont_graph,
