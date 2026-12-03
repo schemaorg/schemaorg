@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 import random
@@ -95,6 +96,52 @@ def _convert_md_docs(doc_dir: Path) -> None:
         md_path.unlink()
 
 
+def validate_clear_target(out_dir: Path, input_root: Path) -> Path:
+    """Validate that out_dir is safe to clear and return its resolved path.
+
+    Refuses symlinks, ancestors of input_root, and any path inside input_root
+    other than software/site (and its descendants).
+    """
+    if out_dir.is_symlink():
+        raise ValueError(f"Refusing to clear symlink: {out_dir}")
+    resolved_out = out_dir.resolve()
+    resolved_in = input_root.resolve()
+    if resolved_in.is_relative_to(resolved_out):
+        raise ValueError(
+            f"Refusing to clear {resolved_out}: contains input root "
+            f"{resolved_in}"
+        )
+    allowed_site = (resolved_in / "software/site").resolve()
+    if resolved_out.is_relative_to(
+        resolved_in
+    ) and not resolved_out.is_relative_to(allowed_site):
+        raise ValueError(
+            f"Refusing to clear {resolved_out}: inside input root "
+            f"{resolved_in} outside {allowed_site}"
+        )
+    return resolved_out
+
+
+def clear_output_dir(
+    out_dir: Path,
+    input_root: Path,
+    *,
+    preserve: Sequence[str] = (),
+) -> None:
+    """Empty out_dir (preserving .gitkeep and any named entries)."""
+    resolved_out = validate_clear_target(out_dir, input_root)
+    if not resolved_out.is_dir():
+        return
+    keep = {".gitkeep", *preserve}
+    for item in resolved_out.iterdir():
+        if item.name in keep:
+            continue
+        if item.is_dir() and not item.is_symlink():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
+
+
 @dataclass(frozen=True)
 class PrepareSiteStaticTask:
     """Clears site dir if requested, copies static docs, and renders GCloud config."""
@@ -105,23 +152,7 @@ class PrepareSiteStaticTask:
     current_version: VersionItem
     clear_first: bool
     progress: ProgressReporter
-
-    def _clear_output_dir(self) -> None:
-        out_dir = self.output_layout.output_dir
-        if self.input_layout.root_dir.is_relative_to(out_dir):
-            raise ValueError(
-                f"Refusing to clear {out_dir}: contains input root "
-                f"{self.input_layout.root_dir}"
-            )
-        if not out_dir.is_dir():
-            return
-        for item in out_dir.iterdir():
-            if item.name == ".gitkeep":
-                continue
-            if item.is_dir() and not item.is_symlink():
-                shutil.rmtree(item)
-            else:
-                item.unlink()
+    preserve_on_clear: tuple[str, ...] = ()
 
     def run(self) -> None:
         total_steps = 5 if self.clear_first else 4
@@ -132,7 +163,11 @@ class PrepareSiteStaticTask:
         ) as p:
             if self.clear_first:
                 p.step("clearing output directory")
-                self._clear_output_dir()
+                clear_output_dir(
+                    self.output_layout.output_dir,
+                    self.input_layout.root_dir,
+                    preserve=self.preserve_on_clear,
+                )
                 p.advance(1)
 
             self.output_layout.dir(Domain.EMPTY)
