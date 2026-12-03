@@ -7,7 +7,10 @@ import unittest
 
 from schemaorg.layout import Domain, InputLayout, OutputLayout
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
-from schemaorg.tasks.prepare_site_static import PrepareSiteStaticTask
+from schemaorg.tasks.prepare_site_static import (
+    PrepareSiteStaticTask,
+    clear_output_dir,
+)
 from schemaorg.version import VersionItem
 
 
@@ -141,6 +144,38 @@ class TestPrepareSiteStaticTask(unittest.TestCase):
                 progress=NullProgressReporter(),
             ).run()
         self.assertTrue(self.in_dir.is_dir())
+
+        # Subdirectories inside input_root other than software/site are refused.
+        data_sub = self.in_dir / "data"
+        data_sub.mkdir()
+        (data_sub / "keep.ttl").write_text("keep", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "inside input root"):
+            clear_output_dir(data_sub, self.in_dir)
+        self.assertTrue((data_sub / "keep.ttl").is_file())
+
+        # Top-level symlinks (existing and broken) are refused before resolving.
+        real_target = self.root / "real_target"
+        real_target.mkdir()
+        (real_target / "precious.txt").write_text("stay", encoding="utf-8")
+        link_out = self.root / "link_out"
+        link_out.symlink_to(real_target)
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            clear_output_dir(link_out, self.in_dir)
+        self.assertTrue((real_target / "precious.txt").is_file())
+
+        broken_link = self.root / "broken_link"
+        broken_link.symlink_to(self.root / "does_not_exist")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            clear_output_dir(broken_link, self.in_dir)
+
+        # preserve keeps named entries (e.g. releases/ in unified -o builds).
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        (self.out_dir / "releases").mkdir()
+        (self.out_dir / "releases/keep.ttl").write_text("ok", encoding="utf-8")
+        (self.out_dir / "stale.html").write_text("drop", encoding="utf-8")
+        clear_output_dir(self.out_dir, self.in_dir, preserve=("releases",))
+        self.assertTrue((self.out_dir / "releases/keep.ttl").is_file())
+        self.assertFalse((self.out_dir / "stale.html").exists())
 
         for f in (self.in_dir / Domain.STATIC_DOC_INSERTS.value).glob("*.html"):
             f.unlink()
