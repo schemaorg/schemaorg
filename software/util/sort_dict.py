@@ -9,18 +9,9 @@ _RDF_ABOUT = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about"
 _RDF_RESOURCE = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"
 
 
-def sort_xml(xml_input: str | ElementTree.Element) -> str:
-    """Sort children of an XML element for deterministic output.
-
-    If the input is a string, it will be parsed as an XML Element.
-    Returns a formatted XML string.
-    """
-    if isinstance(xml_input, str):
-        root = ElementTree.fromstring(xml_input)
-    elif isinstance(xml_input, ElementTree.Element):
-        root = xml_input
-    else:
-        raise TypeError(f"Expected str or ElementTree.Element, got {type(xml_input)}")
+def sort_xml(xml_input: str) -> str:
+    """Sort children of an XML document for deterministic output."""
+    root = ElementTree.fromstring(xml_input)
 
     def get_key(elem: ElementTree.Element) -> tuple[str, str, str]:
         if about := (elem.get(_RDF_ABOUT) or elem.get("about")):
@@ -64,17 +55,10 @@ def list_sort_key(item: Any) -> str:
 def sort_dict(data: Any) -> Any:
     """Recursively sort dictionary keys and list elements for predictability."""
     if isinstance(data, dict):
-        try:
-            sorted_items = sorted(data.items(), key=universal_sort_key)
-            return {k: sort_dict(v) for k, v in sorted_items}
-        except Exception:
-            return {k: sort_dict(v) for k, v in data.items()}
-
+        return {
+            k: sort_dict(v)
+            for k, v in sorted(data.items(), key=universal_sort_key)
+        }
     if isinstance(data, list):
-        try:
-            sorted_list = sorted(data, key=list_sort_key)
-            return [sort_dict(i) for i in sorted_list]
-        except Exception:
-            return [sort_dict(i) for i in data]
-
+        return [sort_dict(i) for i in sorted(data, key=list_sort_key)]
     return data

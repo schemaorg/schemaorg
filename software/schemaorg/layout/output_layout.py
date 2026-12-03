@@ -6,19 +6,20 @@ from schemaorg.layout.domain import Domain
 
 
 class OutputLayout:
-    """Floating layout resolving output paths and ensuring directory creation.
+    """Floating layout resolving output paths and optionally creating directories.
 
     The layout is version-agnostic: ``Domain.RELEASE`` is the directory
     holding *all* releases. Picking a version inside it is ``Releases``' job.
     """
 
-    def __init__(self, output_dir: Path) -> None:
+    def __init__(self, output_dir: Path, *, create: bool = True) -> None:
         self.output_dir: Path = output_dir.resolve()
+        self._create: bool = create
 
-    @staticmethod
-    def _ensure_dir(path: Path) -> Path:
-        """Create directory and its parents if missing."""
-        path.mkdir(parents=True, exist_ok=True)
+    def _ensure_dir(self, path: Path) -> Path:
+        """Create directory and its parents if missing when create=True."""
+        if self._create:
+            path.mkdir(parents=True, exist_ok=True)
         return path
 
     def _domain_path(self, domain: Domain) -> Path:

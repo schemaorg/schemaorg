@@ -11,9 +11,8 @@ from colorama import Fore, Style  # type: ignore[import-untyped]
 from flask import Flask, Response, abort, after_this_request, send_from_directory
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, Releases
-
-_docs: Path = Path(Domain.DOCS)
+from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases
+from schemaorg.tasks.render_term_pages import term_output_path
 
 app: Flask = Flask(
     __name__,
@@ -22,9 +21,18 @@ app: Flask = Flask(
 )
 
 
+def _site_layout() -> OutputLayout:
+    assert app.static_folder is not None
+    return OutputLayout(Path(app.static_folder), create=False)
+
+
 def _send_static(rel_path: Path | str) -> Response:
     print(f"Serving file: {rel_path}")
     return app.send_static_file(str(rel_path))
+
+
+def _send_site_file(path: Path) -> Response:
+    return _send_static(path.relative_to(_site_layout().output_dir))
 
 
 @app.route("/")
@@ -37,52 +45,54 @@ def serve_home() -> Response:
         response.headers["Access-Control-Allow-Methods"] = "GET"
         response.headers["Access-Control-Expose-Headers"] = "Link"
         response.headers["link"] = (
-            '</docs/jsonldcontext.jsonld>; rel="alternate"; type="application/ld+json"'
+            f"</{Domain.DOCS}/jsonldcontext.jsonld>; "
+            'rel="alternate"; type="application/ld+json"'
         )
         return response
 
-    return _send_static(_docs / "home.html")
+    return _send_site_file(_site_layout().file(Domain.DOCS, "home.html"))
 
 
 @app.route("/favicon.ico")
 def serve_favicon() -> Response:
-    return _send_static(_docs / "favicon.ico")
+    return _send_site_file(_site_layout().file(Domain.DOCS, "favicon.ico"))
 
 
 @app.route("/robots.txt")
 def serve_robots() -> Response:
-    return _send_static(_docs / "robots-blockall.txt")
+    return _send_site_file(
+        _site_layout().file(Domain.DOCS, "robots-blockall.txt")
+    )
 
 
-@app.route("/docs/devnote.css")
+@app.route(f"/{Domain.DOCS}/devnote.css")
 def serve_devnote() -> Response:
     filename = (
         "devnotehide.css"
         if app.config.get("PRODUCTION", False)
         else "devnoteshow.css"
     )
-    return _send_static(_docs / filename)
+    return _send_site_file(_site_layout().file(Domain.DOCS, filename))
 
 
 @app.route("/sitemap.xml")
-@app.route("/docs/sitemap.xml")
+@app.route(f"/{Domain.DOCS}/sitemap.xml")
 def serve_sitemap() -> Response:
     filename = (
         "sitemap.xml"
         if app.config.get("PRODUCTION", False)
         else "sitemap.xml_no_serve"
     )
-    return _send_static(_docs / filename)
+    return _send_site_file(_site_layout().file(Domain.DOCS, filename))
 
 
 @app.route("/<path>")
 def serve_terms(path: str) -> Response:
     stem = path.removesuffix(".html")
-    if stem and stem[0].islower():
-        return _send_static(Path("terms/properties") / stem[0] / f"{stem}.html")
-    if stem and (stem[0].isupper() or stem[0].isdigit()):
-        return _send_static(Path("terms/types") / stem[0] / f"{stem}.html")
-    return _send_static(path)
+    try:
+        return _send_site_file(term_output_path(_site_layout(), stem))
+    except ValueError:
+        return _send_static(path)
 
 
 @app.route("/version/<ver>")
@@ -94,21 +104,37 @@ def serve_downloads(ver: str, path: str = "") -> Response:
         resolved = releases.resolve(ver)
     except ValueError:
         abort(404)
-    release_dir = releases.dir(resolved)
+    site = _site_layout()
+    overlay_dir = Releases(site, releases.version).dir(resolved)
+    release_dir = overlay_dir if overlay_dir.is_dir() else releases.dir(resolved)
     if not path:
         if (release_dir / "schema-all.html").is_file():
             print(f"Serving release file: {release_dir / 'schema-all.html'}")
             return send_from_directory(release_dir, "schema-all.html")
-        return _send_static(_docs / "fullrelease.html")
+        return _send_site_file(site.file(Domain.DOCS, "fullrelease.html"))
 
     print(f"Serving release file: {release_dir / path}")
     return send_from_directory(release_dir, path)
 
 
+def configure_app(site_dir: Path, production: bool = False) -> None:
+    """Configure static folder and production mode for Flask."""
+    app.config["PRODUCTION"] = production
+    app.static_folder = str(site_dir.resolve())
+
+
 def main(argv: Sequence[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Local dev server for Schema.org.")
-    parser.add_argument("--host", default="localhost", help="Host (default: localhost)")
-    parser.add_argument("--port", type=int, default=8080, help="Port (default: 8080)")
+    parser = argparse.ArgumentParser(
+        description=f"Local dev server for {constants.SITENAME}."
+    )
+    parser.add_argument("--host", default="localhost", help="Host (default: %(default)s)")
+    parser.add_argument("--port", type=int, default=8080, help="Port (default: %(default)s)")
+    parser.add_argument(
+        "--dir",
+        type=Path,
+        default=constants.PROJECT_ROOT / "software/site",
+        help="Site directory to serve (default: %(default)s)",
+    )
     parser.add_argument(
         "--production",
         action="store_true",
@@ -116,11 +142,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     args_parsed = parser.parse_args(argv)
 
-    app.config["PRODUCTION"] = args_parsed.production
+    configure_app(site_dir=args_parsed.dir, production=args_parsed.production)
 
     version = InputLayout(constants.PROJECT_ROOT).version()
     print(
-        f"Local dev server for Schema.org (default: 'next', latest release: "
+        f"Local dev server for {constants.SITENAME} (default: 'next', latest release: "
         f"{version.current().number()})"
     )
     print(f"Serving files from {app.static_folder}")
@@ -129,7 +155,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     else:
         print(Fore.GREEN + "Running with Development settings" + Style.RESET_ALL)
 
-    app.run(host=args_parsed.host, port=args_parsed.port, debug=True)
+    debug = not args_parsed.production and args_parsed.host in (
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    )
+    app.run(host=args_parsed.host, port=args_parsed.port, debug=debug)
 
 
 if __name__ == "__main__":

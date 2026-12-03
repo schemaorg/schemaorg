@@ -34,6 +34,16 @@ class TestOutputLayout(unittest.TestCase):
         self.assertTrue(f.parent.is_dir())
         self.assertEqual(f, self.output_root / "docs" / "collab" / "w3c.html")
 
+    def test_create_false_resolves_paths_without_mkdir(self) -> None:
+        ro = OutputLayout(self.output_root, create=False)
+        release_dir = ro.dir(Domain.RELEASE)
+        term_file = ro.file(Domain.TERMS, "types/T/Thing.html")
+        self.assertEqual(release_dir, self.output_root / "releases")
+        self.assertEqual(
+            term_file, self.output_root / "terms" / "types" / "T" / "Thing.html"
+        )
+        self.assertFalse(self.output_root.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

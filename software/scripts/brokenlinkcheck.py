@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 import argparse
+from collections import deque
 from collections.abc import Iterator, Sequence
+import contextlib
 from dataclasses import dataclass
 import sys
 from urllib.parse import urldefrag, urljoin, urlparse
@@ -47,65 +49,51 @@ def find_broken_links(
 ) -> tuple[list[BadLink], list[BadLink]]:
     if searched_links is None:
         searched_links = set()
-    if session is None:
-        with requests.Session() as new_session:
-            return find_broken_links(
-                domain_to_search=domain_to_search,
-                target_url=target_url,
-                parent_url=parent_url,
-                depth=depth,
-                targetonly=targetonly,
-                timeout=timeout,
-                session=new_session,
-                searched_links=searched_links,
-            )
 
     broken_links: list[BadLink] = []
     error_links: list[BadLink] = []
-    target_url = urldefrag(target_url).url
+    pending: deque[tuple[str, str, int]] = deque(
+        [(target_url, parent_url, depth)]
+    )
 
-    if (
-        target_url not in searched_links
-        and not target_url.startswith("mailto:")
-        and "javascript:" not in target_url
-        and not target_url.lower().endswith(_SKIPPED_EXTENSIONS)
-    ):
-        searched_links.add(target_url)
-        try:
-            response = session.get(target_url, timeout=timeout)
-            if response.status_code >= 400:
-                broken_links.append(
-                    BadLink(
-                        bad_link=target_url,
-                        source=parent_url,
-                        error=f"Broken ({response.status_code})",
-                    )
-                )
-            elif (
-                urlparse(target_url).netloc == domain_to_search
-                and "text/html"
-                in response.headers.get("Content-Type", "").lower()
-                and (not targetonly or depth == 0)
+    with (
+        requests.Session()
+        if session is None
+        else contextlib.nullcontext(session)
+    ) as active_session:
+        while pending:
+            url, source, cur_depth = pending.popleft()
+            url = urldefrag(url).url
+            if (
+                url in searched_links
+                or url.startswith("mailto:")
+                or "javascript:" in url
+                or url.lower().endswith(_SKIPPED_EXTENSIONS)
             ):
-                for link in getLinksFromHTML(response.text):
-                    b, e = find_broken_links(
-                        domain_to_search=domain_to_search,
-                        target_url=urljoin(target_url, link),
-                        parent_url=target_url,
-                        depth=depth + 1,
-                        targetonly=targetonly,
-                        timeout=timeout,
-                        session=session,
-                        searched_links=searched_links,
+                continue
+            searched_links.add(url)
+            try:
+                response = active_session.get(url, timeout=timeout)
+                if response.status_code >= 400:
+                    broken_links.append(
+                        BadLink(
+                            bad_link=url,
+                            source=source,
+                            error=f"Broken ({response.status_code})",
+                        )
                     )
-                    broken_links.extend(b)
-                    error_links.extend(e)
-        except requests.RequestException as exc:
-            error_links.append(
-                BadLink(
-                    bad_link=target_url, source=parent_url, error=f"Error: {exc}"
+                elif (
+                    urlparse(url).netloc == domain_to_search
+                    and "text/html"
+                    in response.headers.get("Content-Type", "").lower()
+                    and (not targetonly or cur_depth == 0)
+                ):
+                    for link in getLinksFromHTML(response.text):
+                        pending.append((urljoin(url, link), url, cur_depth + 1))
+            except requests.RequestException as exc:
+                error_links.append(
+                    BadLink(bad_link=url, source=source, error=f"Error: {exc}")
                 )
-            )
 
     return broken_links, error_links
 

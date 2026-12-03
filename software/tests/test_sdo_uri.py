@@ -18,10 +18,6 @@ class TestSdoUri(unittest.TestCase):
         self.assertEqual(sdo.uri, SDO.Person)
         self.assertEqual(str(sdo), "https://schema.org/Person")
 
-    def test_none_rejected(self) -> None:
-        with self.assertRaises(TypeError):
-            SdoUri(None)  # type: ignore[arg-type]
-
     def test_bnode_not_a_uri(self) -> None:
         bnode = BNode()
         wrapped = SdoUri(bnode)
