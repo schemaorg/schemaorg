@@ -178,16 +178,16 @@ class ExampleValidator:
                     _inline_local_context(parsed_json, self.local_context)
                 )
 
-            ds = rdflib.Dataset()
-            data_graph = ds.default_graph
-            data_graph.parse(data=raw_jsonld, format="json-ld")
+            ds = rdflib.Dataset(default_union=True)
+            ds.parse(data=raw_jsonld, format="json-ld")
 
             # Materialize superclasses only for types present in this example.
-            for subj, typ in list(data_graph.subject_objects(RDF.type)):
-                for sup in self._superclasses.get(typ, ()):
-                    data_graph.add((subj, RDF.type, sup))
+            for graph in ds.graphs():
+                for subj, typ in list(graph.subject_objects(RDF.type)):
+                    for sup in self._superclasses.get(typ, ()):
+                        graph.add((subj, RDF.type, sup))
 
-            present_types = set(data_graph.objects(None, RDF.type))
+            present_types = set(ds.objects(None, RDF.type))
             targeted = any(
                 str(t) in self.target_classes for t in present_types
             )
