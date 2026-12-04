@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date
 import json
 from pathlib import Path
 import tempfile
@@ -70,8 +70,9 @@ class TestVersion(unittest.TestCase):
         self.assertTrue(curr.number())
         self.assertFalse(curr.is_next())
         self.assertEqual(str(curr), curr.number())
-        assert curr.date() is not None
-        datetime.strptime(curr.date(), "%Y-%m-%d")
+        curr_date = curr.date()
+        assert curr_date is not None
+        date.fromisoformat(curr_date)
 
     def test_versions(self) -> None:
         """Every entry in the shipped versions.json parses."""
@@ -82,15 +83,18 @@ class TestVersion(unittest.TestCase):
         for item in all_vers:
             self.assertIsInstance(item.number(), str)
             self.assertTrue(item.number())
-            assert item.date() is not None
-            datetime.strptime(item.date(), "%Y-%m-%d")
+            item_date = item.date()
+            assert item_date is not None
+            date.fromisoformat(item_date)
 
     def test_version_item(self) -> None:
         item = VersionItem("30.0", "2026-03-19")
         self.assertEqual(item.number(), "30.0")
         self.assertEqual(item.date(), "2026-03-19")
+        self.assertEqual(item.parts, (30, 0))
         self.assertFalse(item.is_next())
         self.assertEqual(str(item), "30.0")
+        self.assertEqual(VersionItem("30.10", "2026-10-01").parts, (30, 10))
 
     def test_next_version_item(self) -> None:
         item = VersionItem(NEXT_VERSION)
@@ -99,11 +103,22 @@ class TestVersion(unittest.TestCase):
         self.assertTrue(item.is_next())
         self.assertEqual(str(item), "next")
         with self.assertRaises(ValueError):
-            VersionItem(NEXT_VERSION, "2026-01-01")
-        with self.assertRaises(ValueError):
-            VersionItem("30.0")
-        with self.assertRaises(ValueError):
-            VersionItem("bogus", "2026-01-01")
+            _ = item.parts
+        for number, release_date in (
+            (NEXT_VERSION, "2026-01-01"),
+            ("30.0", None),
+            ("", "2026-01-01"),
+            ("bogus", "2026-01-01"),
+            ("30", "2026-01-01"),
+            ("30.1.2", "2026-01-01"),
+            ("30.²", "2026-01-01"),
+            ("٣٠.١", "2026-01-01"),
+            ("30.1", "2026-1-5"),
+            ("30.1", "20260101"),
+        ):
+            with self.subTest(number=number, release_date=release_date):
+                with self.assertRaises(ValueError):
+                    VersionItem(number, release_date)
 
     def test_resolve(self) -> None:
         tmp_file = self._write_versions(
@@ -125,17 +140,6 @@ class TestVersion(unittest.TestCase):
         with self.assertRaises(ValueError):
             v.resolve("9.9")
 
-    def test_add_version_rejects_next(self) -> None:
-        tmp_file = self._write_versions(
-            {
-                "schemaversion": "1.0",
-                "releaseLog": {"1.0": "2020-01-01"},
-            }
-        )
-        v = Version(tmp_file)
-        with self.assertRaises(ValueError):
-            v.add_version(NEXT_VERSION, "2026-01-01")
-
     def test_add_version_success(self) -> None:
         tmp_file = self._write_versions(
             {
@@ -153,6 +157,22 @@ class TestVersion(unittest.TestCase):
         self.assertEqual(saved_data["schemaversion"], "1.1")
         self.assertEqual(saved_data["releaseLog"]["1.1"], "2021-01-01")
 
+    def test_add_version_sorts_double_digit_minor_above_single_digit(self) -> None:
+        tmp_file = self._write_versions(
+            {
+                "schemaversion": "30.9",
+                "releaseLog": {"30.9": "2026-09-01", "30.1": "2026-01-01"},
+            }
+        )
+        v = Version(tmp_file)
+        v.add_version("30.10", "2026-10-01")
+
+        saved_data = json.loads(tmp_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved_data["schemaversion"], "30.10")
+        self.assertEqual(
+            list(saved_data["releaseLog"].keys()), ["30.10", "30.9", "30.1"]
+        )
+
     def test_add_older_version(self) -> None:
         tmp_file = self._write_versions(
             {
@@ -167,38 +187,36 @@ class TestVersion(unittest.TestCase):
         self.assertEqual(saved_data["schemaversion"], "2.0")
         self.assertEqual(saved_data["releaseLog"]["1.5"], "2021-06-01")
 
-    def test_add_version_exists_raises(self) -> None:
+    def test_add_version_rejects_invalid_inputs_without_mutating(self) -> None:
         tmp_file = self._write_versions(
             {
                 "schemaversion": "1.0",
-                "releaseLog": {"1.0": "2020-01-01"},
+                "releaseLog": {"1.0": "2020-01-01", "0.01": "2019-01-01"},
             }
         )
+        before_disk = tmp_file.read_text(encoding="utf-8")
         v = Version(tmp_file)
-        with self.assertRaises(ValueError):
-            v.add_version("1.0", "2020-01-01")
-
-    def test_add_version_empty_raises(self) -> None:
-        tmp_file = self._write_versions(
-            {
-                "schemaversion": "1.0",
-                "releaseLog": {"1.0": "2020-01-01"},
-            }
-        )
-        v = Version(tmp_file)
-        with self.assertRaises(ValueError):
-            v.add_version("", "2021-01-01")
-
-    def test_add_version_invalid_date_raises(self) -> None:
-        tmp_file = self._write_versions(
-            {
-                "schemaversion": "1.0",
-                "releaseLog": {"1.0": "2020-01-01"},
-            }
-        )
-        v = Version(tmp_file)
-        with self.assertRaises(ValueError):
-            v.add_version("1.2", "01-01-2021")
+        for number, release_date in (
+            (NEXT_VERSION, "2026-01-01"),
+            ("1.0", "2020-01-01"),
+            ("0.1", "2021-01-01"),
+            ("", "2021-01-01"),
+            ("30", "2026-10-01"),
+            ("30.²", "2026-10-01"),
+            ("٣٠.١", "2026-10-01"),
+            ("1.2", "01-01-2021"),
+            ("1.2", "2026-1-5"),
+            ("1.2", "20260101"),
+        ):
+            with self.subTest(number=number, release_date=release_date):
+                with self.assertRaises(ValueError):
+                    v.add_version(number, release_date)
+                self.assertEqual(
+                    [str(item) for item in v.versions()], ["1.0", "0.01"]
+                )
+                self.assertEqual(
+                    tmp_file.read_text(encoding="utf-8"), before_disk
+                )
 
 
 if __name__ == "__main__":

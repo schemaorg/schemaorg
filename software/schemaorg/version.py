@@ -1,14 +1,17 @@
 """Version and release log management for schema.org."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+import datetime
 import json
+import operator
 from pathlib import Path
+import re
 from typing import Any
 
 
 NEXT_VERSION: str = "next"
 LATEST_RELEASE: str = "latest"
+_VERSION_RE: re.Pattern[str] = re.compile(r"(\d+)\.(\d+)", re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -19,20 +22,21 @@ class VersionItem:
     _date: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
-        if not self._number:
-            raise ValueError(f"version {self._number!r} is not a number")
         if self._number == NEXT_VERSION:
             if self._date is not None:
                 raise ValueError(
                     f"unreleased version '{NEXT_VERSION}' must not have a date"
                 )
         else:
-            float(self._number)
+            _ = self.parts
             if not self._date:
                 raise ValueError(
                     f"version {self._number} requires a release date"
                 )
-            datetime.strptime(self._date, "%Y-%m-%d")
+            if datetime.date.fromisoformat(self._date).isoformat() != self._date:
+                raise ValueError(
+                    f"Expected 'YYYY-MM-DD' release date, got {self._date!r}"
+                )
 
     def is_next(self) -> bool:
         return self._number == NEXT_VERSION
@@ -42,6 +46,15 @@ class VersionItem:
 
     def date(self) -> str | None:
         return self._date
+
+    @property
+    def parts(self) -> tuple[int, int]:
+        """Numeric (major, minor) tuple for a numbered release."""
+        if (match := _VERSION_RE.fullmatch(self._number)) is None:
+            raise ValueError(
+                f"Expected 'MAJOR.MINOR' version, got {self._number!r}"
+            )
+        return int(match[1]), int(match[2])
 
     def __str__(self) -> str:
         return self._number
@@ -97,19 +110,22 @@ class Version:
     def add_version(self, version_number: str, date: str) -> None:
         new_version = VersionItem(version_number, date)
 
-        if any(str(v) == version_number for v in self._versions):
+        if any(v.parts == new_version.parts for v in self._versions):
             raise ValueError(f"Version {version_number} exists already!")
 
-        self._versions.append(new_version)
-        self._versions.sort(key=lambda vi: float(vi.number()), reverse=True)
-        # The newest entry is the current one, on disk and in memory alike.
-        self._current = self._versions[0]
-
+        updated = sorted(
+            [*self._versions, new_version],
+            key=operator.attrgetter("parts"),
+            reverse=True,
+        )
         version_data = {
-            "schemaversion": self._current.number(),
-            "releaseLog": {str(vi): vi.date() for vi in self._versions},
+            "schemaversion": updated[0].number(),
+            "releaseLog": {str(vi): vi.date() for vi in updated},
         }
         self.versions_path.write_text(
             json.dumps(version_data, indent=4) + "\n",
             encoding="utf-8",
         )
+        # Update in-memory state only after persisting to disk.
+        self._versions = updated
+        self._current = updated[0]
