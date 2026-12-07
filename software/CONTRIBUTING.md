@@ -32,8 +32,12 @@ The python parser is in the [`schemaexamples.py`](SchemaExamples/schemaexamples.
 You need to populate at least the `TYPES` and at least one of the following examples section,
 in general it is preferable to prioritise the `JSON` section.
 
-The first value in the `TYPES` line is the key used for this example, use the bug number with a `#` prefix,
-the following comma separated values identify the types the examples apply to.
+The first token in the `TYPES:` line must be a globally unique `#<id>` identifier (required by `schemaexamples.py`),
+followed by comma-separated terms the example applies to. Authors choose the identifier directly, using either a
+zero-padded sequential form (`#eg-NNNN`, e.g. `#eg-0487`; numeric `#eg-N` IDs are formatted to 4 digits) or an
+issue-based identifier (`#eg-<issue>`, with suffixes like `#eg-1234a`, `#eg-1234b` for multiple examples). Identifiers
+are checked for global uniqueness when loading examples and running tests, control lexical display order per term page,
+and serve as persistent HTML anchor deep-links (`#eg-...`). See [`SchemaExamples/README.md`](SchemaExamples/README.md) for details.
 
 The `PRE-MARKUP` contains example HTML with no sematic annotations.
 Use this to show an example of what an un-annotated web page would look like.
@@ -46,7 +50,7 @@ The `JSON` section should contain the JSON-LD data, wrapped in a `<script type="
 
 
 ```
-TYPES: #000 Thing
+TYPES: #eg-1234 Thing
 
 PRE-MARKUP:
 

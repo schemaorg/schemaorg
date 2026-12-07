@@ -59,7 +59,9 @@ class Example:
         keyvalue: str | None = self.exmeta.get("id")
         if not keyvalue:
             raise ValueError(
-                f"Example {exmeta.get('filepos')} in file {exmeta.get('file')} has no identifier"
+                f"Example {exmeta.get('filepos')} in file {exmeta.get('file')} "
+                "has no identifier (add a unique '#id' token after 'TYPES:', "
+                "e.g. 'TYPES: #eg-1234 Person')"
             )
         self.keyvalue: str = keyvalue
         idnum: int = self.getIdNum()
@@ -335,7 +337,9 @@ class ExampleFileParser:
                             boilerplate = True
                 if not boilerplate and "id" not in self.exmeta:
                     raise ValueError(
-                        f"Example {self.filepos} in file {self.file} has no identifier"
+                        f"Example {self.filepos} in file {self.file} "
+                        "has no identifier (add a unique '#id' token after 'TYPES:', "
+                        "e.g. 'TYPES: #eg-1234 Person')"
                     )
             else:
                 # Heuristic to find the start line that will be used by
