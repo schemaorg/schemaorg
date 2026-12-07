@@ -77,7 +77,7 @@ class TestGitRepo(unittest.TestCase):
             self.assertIn("failed", str(ctx.exception))
             self.assertIn("Needed a single revision", str(ctx.exception))
 
-    def test_commit_tag_and_push_commits_and_rejects_duplicate_tag(self) -> None:
+    def test_commit_and_tag_commits_locally_and_rejects_duplicate_tag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             init_repo = GitRepo(root)
@@ -93,29 +93,23 @@ class TestGitRepo(unittest.TestCase):
             init_repo.run(["add", "--", "stray.txt"])
 
             (root / "f.txt").write_text("v2\n", encoding="utf-8")
-            pushed: list[list[str]] = []
+            seen_cmds: list[list[str]] = []
             seen_kwargs: list[dict[str, Any]] = []
 
             def runner(
                 cmd: list[str], **kwargs: Any
             ) -> subprocess.CompletedProcess[str]:
+                seen_cmds.append(cmd)
                 seen_kwargs.append(kwargs)
-                if cmd[:2] == ["git", "push"]:
-                    pushed.append(cmd)
-                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
                 return subprocess.run(cmd, **kwargs)
 
             repo = GitRepo(root, run_cmd=runner)
-            proc = repo.commit_tag_and_push(
+            repo.commit_and_tag(
                 files=["f.txt"],
                 message="Release 2.0",
                 tag_name="v2.0",
             )
-            self.assertEqual(proc.returncode, 0)
-            self.assertEqual(
-                pushed,
-                [["git", "push", "--", "origin", "HEAD", "refs/tags/v2.0"]],
-            )
+            self.assertFalse(any(cmd[:2] == ["git", "push"] for cmd in seen_cmds))
             self.assertEqual(seen_kwargs[-1]["stdin"], subprocess.DEVNULL)
             self.assertEqual(seen_kwargs[-1]["encoding"], "utf-8")
             self.assertEqual(seen_kwargs[-1]["env"]["GIT_TERMINAL_PROMPT"], "0")
@@ -130,13 +124,13 @@ class TestGitRepo(unittest.TestCase):
             # Empty files, invalid tag, and duplicate tag must raise BEFORE committing.
             (root / "f.txt").write_text("v3\n", encoding="utf-8")
             with self.assertRaises(ValueError):
-                repo.commit_tag_and_push(files=[], message="Empty", tag_name="v3.0")
+                repo.commit_and_tag(files=[], message="Empty", tag_name="v3.0")
             with self.assertRaises(ValueError):
-                repo.commit_tag_and_push(
+                repo.commit_and_tag(
                     files=["f.txt"], message="Bad tag", tag_name="v 3.0"
                 )
             with self.assertRaises(ValueError):
-                repo.commit_tag_and_push(
+                repo.commit_and_tag(
                     files=["f.txt"],
                     message="Release 2.0 retry",
                     tag_name="v2.0",

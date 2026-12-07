@@ -124,13 +124,13 @@ class GitRepo:
             )
         return tuple(commits)
 
-    def commit_tag_and_push(
+    def commit_and_tag(
         self,
         files: Sequence[str],
         message: str,
         tag_name: str,
-    ) -> subprocess.CompletedProcess[str]:
-        """Stage files, create commit and annotated tag, then push HEAD and tag."""
+    ) -> None:
+        """Stage files and create a local commit and annotated tag (does not push)."""
         if not files:
             raise ValueError("files must not be empty")
         if (
@@ -145,7 +145,3 @@ class GitRepo:
         self.run(["add", "--", *files])
         self.run(["commit", "-m", message, "--only", "--", *files])
         self.run(["tag", "-a", "-m", message, "--", tag_name])
-        return self.run(
-            ["push", "--", "origin", "HEAD", f"refs/tags/{tag_name}"],
-            check=False,
-        )
