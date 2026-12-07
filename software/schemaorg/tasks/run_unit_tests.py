@@ -105,10 +105,13 @@ class _CollectingTestResult(unittest.TestResult):
         self._saved_root_handlers = list(root.handlers)
         self._saved_root_level = root.level
         capture_level = min(self._saved_root_level, logging.INFO)
+        passthrough = self._saved_root_handlers or (
+            [logging.lastResort] if logging.lastResort is not None else []
+        )
         handler = _TestLogHandler(
             test_id=test_id,
             buffer=self._log_buffer,
-            passthrough=self._saved_root_handlers,
+            passthrough=passthrough,
             passthrough_level=max(logging.WARNING, self._saved_root_level),
         )
         handler.setLevel(capture_level)
@@ -122,6 +125,10 @@ class _CollectingTestResult(unittest.TestResult):
         self._log_buffer = io.StringIO()
         super().stopTest(test)
 
+    def _clear_log_buffer(self) -> None:
+        self._log_buffer.seek(0)
+        self._log_buffer.truncate(0)
+
     def _append_captured_logs(
         self, entries: list[tuple[unittest.TestCase, str]]
     ) -> None:
@@ -131,6 +138,7 @@ class _CollectingTestResult(unittest.TestResult):
             if not logs.endswith("\n"):
                 logs += "\n"
             entries[-1] = (case, f"{tb}\nCaptured logs:\n{logs}")
+        self._clear_log_buffer()
 
     def addError(self, test: unittest.TestCase, err: Any) -> None:
         super().addError(test, err)
@@ -154,6 +162,8 @@ class _CollectingTestResult(unittest.TestResult):
                 else self.errors
             )
             self._append_captured_logs(target)
+        else:
+            self._clear_log_buffer()
 
 def _iter_cases(suite: unittest.TestSuite) -> Iterator[unittest.TestCase]:
     for item in suite:

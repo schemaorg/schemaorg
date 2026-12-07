@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import logging
 from pathlib import Path
 import sys
@@ -40,6 +42,7 @@ class TestRunUnitTestsTask(unittest.TestCase):
                         logging.getLogger("sample.fail").warning("fail-warn-detail")
                         self.assertEqual(1, 2)
                     def test_error(self) -> None:
+                        logging.getLogger("sample.err").info("error-info-detail")
                         raise RuntimeError("boom")
                     def test_subtest_fail(self) -> None:
                         with self.subTest(case="bad-case"):
@@ -93,6 +96,34 @@ class TestRunUnitTestsTask(unittest.TestCase):
         self.assertIn("fail-info-detail", summary.failures[0][1])
         self.assertIn("fail-warn-detail", summary.failures[0][1])
         self.assertIn("subtest-info-detail", summary.failures[1][1])
+        self.assertIn("error-info-detail", summary.errors[0][1])
+        self.assertNotIn("subtest-info-detail", summary.errors[1][1])
+
+    def test_forwards_passing_warnings_to_last_resort_when_root_has_no_handlers(
+        self,
+    ) -> None:
+        root = logging.getLogger()
+        saved_handlers = list(root.handlers)
+        saved_level = root.level
+        self.addCleanup(setattr, root, "handlers", saved_handlers)
+        self.addCleanup(root.setLevel, saved_level)
+        root.handlers = []
+        root.setLevel(logging.WARNING)
+
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf):
+            RunUnitTestsTask(
+                tests_dir=self.tests_dir,
+                skip_basics=False,
+                progress=NullProgressReporter(),
+            ).run()
+
+        err_out = stderr_buf.getvalue()
+        self.assertNotIn("quiet-pass-info", err_out)
+        self.assertIn(
+            "[test_sample_ok.SampleOkTests.test_pass] visible-pass-warn",
+            err_out,
+        )
 
     def test_captures_info_under_warning_root_and_isolates_setup_class_errors(
         self,

@@ -369,21 +369,28 @@ class ValidateExamplesTask:
                 int, bool, bool, str | None, str | None, tuple[str, ...]
             ]:
                 cycles: list[str] = []
-                with warnings.catch_warnings(record=True) as caught:
-                    warnings.simplefilter("always", ShapeRecursionWarning)
-                    res = engine.validate(self.examples[idx])
-                for item in caught:
-                    if issubclass(item.category, ShapeRecursionWarning):
-                        cycles.append(
-                            _format_recursion_cycle(str(item.message))
-                        )
+                prev_showwarning = warnings.showwarning
+
+                def _capture_recursion(
+                    message: Warning | str,
+                    category: type[Warning],
+                    filename: str,
+                    lineno: int,
+                    file: Any = None,
+                    line: str | None = None,
+                ) -> None:
+                    if issubclass(category, ShapeRecursionWarning):
+                        cycles.append(_format_recursion_cycle(str(message)))
                     else:
-                        warnings.warn_explicit(
-                            item.message,
-                            item.category,
-                            item.filename,
-                            item.lineno,
+                        prev_showwarning(
+                            message, category, filename, lineno, file, line
                         )
+
+                warnings.showwarning = _capture_recursion
+                try:
+                    res = engine.validate(self.examples[idx])
+                finally:
+                    warnings.showwarning = prev_showwarning
                 return (
                     idx,
                     res.targeted,
@@ -396,49 +403,51 @@ class ValidateExamplesTask:
             targeted_count = 0
             indexed_failures: list[tuple[int, ExampleResult]] = []
 
-            for (
-                idx,
-                targeted,
-                conforms,
-                report,
-                error,
-                cycles,
-            ) in self.executor.map(_validate_idx, range(len(self.examples))):
-                result = ExampleResult(
-                    example=self.examples[idx],
-                    targeted=targeted,
-                    conforms=conforms,
-                    report=report,
-                    error=error,
-                )
-                p.step(result.name)
-                if result.targeted:
-                    targeted_count += 1
-                if cycles:
-                    p.log(
-                        _summarize_cycles(result.name, cycles),
-                        logging.WARNING,
+            with warnings.catch_warnings():
+                warnings.simplefilter("always", ShapeRecursionWarning)
+                for (
+                    idx,
+                    targeted,
+                    conforms,
+                    report,
+                    error,
+                    cycles,
+                ) in self.executor.map(_validate_idx, range(len(self.examples))):
+                    result = ExampleResult(
+                        example=self.examples[idx],
+                        targeted=targeted,
+                        conforms=conforms,
+                        report=report,
+                        error=error,
                     )
+                    p.step(result.name)
+                    if result.targeted:
+                        targeted_count += 1
+                    if cycles:
+                        p.log(
+                            _summarize_cycles(result.name, cycles),
+                            logging.WARNING,
+                        )
 
-                failed = result.error is not None or not result.conforms
-                if result.error is not None:
-                    indexed_failures.append((idx, result))
-                    p.log(
-                        f"Invalid JSON example {result.name}: {result.error}",
-                        logging.ERROR,
-                    )
-                elif not result.conforms:
-                    indexed_failures.append((idx, result))
-                    p.log(
-                        f"Validation failed for example {result.name}:\n{result.report}",
-                        logging.ERROR,
-                    )
-                if self.source_output and failed:
-                    p.log(
-                        f"Source:\n{format_numbered_source(result.example.getJsonldRaw())}",
-                        logging.INFO,
-                    )
-                p.advance(1)
+                    failed = result.error is not None or not result.conforms
+                    if result.error is not None:
+                        indexed_failures.append((idx, result))
+                        p.log(
+                            f"Invalid JSON example {result.name}: {result.error}",
+                            logging.ERROR,
+                        )
+                    elif not result.conforms:
+                        indexed_failures.append((idx, result))
+                        p.log(
+                            f"Validation failed for example {result.name}:\n{result.report}",
+                            logging.ERROR,
+                        )
+                    if self.source_output and failed:
+                        p.log(
+                            f"Source:\n{format_numbered_source(result.example.getJsonldRaw())}",
+                            logging.INFO,
+                        )
+                    p.advance(1)
 
         indexed_failures.sort(key=lambda pair: pair[0])
         failures = tuple(res for _, res in indexed_failures)

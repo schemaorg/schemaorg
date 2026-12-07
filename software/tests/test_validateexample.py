@@ -442,6 +442,42 @@ class ValidateExampleTests(unittest.TestCase):
             captured.output,
         )
 
+    def testNonRecursionWarningsPassThroughWithDedupIntact(self) -> None:
+        class _WarningExample(FakeExample):
+            def getJsonldRaw(self) -> str:
+                warnings.warn("other-warning", UserWarning, stacklevel=1)
+                return super().getJsonldRaw()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            releases, version = self._write_temp_releases(Path(tmp))
+            examples = (
+                _WarningExample(
+                    "eg-w1",
+                    '{"@context": "http://schema.org/", "@type": "Person", "name": "A"}',
+                ),
+                _WarningExample(
+                    "eg-w2",
+                    '{"@context": "http://schema.org/", "@type": "Person", "name": "B"}',
+                ),
+            )
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("default", UserWarning)
+                summary = ValidateExamplesTask(
+                    releases=releases,
+                    version=version.next(),
+                    examples=examples,
+                    source_output=False,
+                    progress=NullProgressReporter(),
+                ).run()
+
+        self.assertEqual(summary.error_count, 0)
+        user_warnings = [
+            w for w in caught
+            if issubclass(w.category, UserWarning)
+            and str(w.message) == "other-warning"
+        ]
+        self.assertEqual(len(user_warnings), 1)
+
 
 class ShaclGateLivenessTests(unittest.TestCase):
     """The shipped shapes must be able to reject something.
