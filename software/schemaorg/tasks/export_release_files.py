@@ -154,6 +154,7 @@ def plan_release_unscoped(
     owl = OwlRenderer(graph, version)
     shapes = ShapesRenderer(graph)
     rel_file = partial(releases.file, version=version, protocol="")
+    examples_path = rel_file(filename="schemaorg-all-examples.txt")
 
     return [
         Artifact(
@@ -184,8 +185,8 @@ def plan_release_unscoped(
         ),
         Artifact(
             "Examples",
-            rel_file(filename="schemaorg-all-examples.txt"),
-            partial(render_examples, example_files),
+            examples_path,
+            partial(render_examples, example_files, output_path=examples_path),
         ),
     ]
 
