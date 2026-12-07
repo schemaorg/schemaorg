@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from typing import Any
+from unittest import mock
+
+from schemaorg.release.git_repo import GitRepo
+
+
+class TestGitRepo(unittest.TestCase):
+    def test_init_checks_git_binary_and_logs_version(self) -> None:
+        with mock.patch("schemaorg.release.git_repo.shutil.which", return_value=None):
+            with self.assertRaises(FileNotFoundError) as ctx:
+                GitRepo(Path("."))
+        self.assertIn("not found on PATH", str(ctx.exception))
+
+        with self.assertLogs("schemaorg.release.git_repo", level="INFO") as logs:
+            GitRepo(Path("."))
+        self.assertTrue(any("Using git version" in line for line in logs.output))
+
+        def broken_git(
+            cmd: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="broken")
+
+        with self.assertRaises(RuntimeError) as ctx2:
+            GitRepo(Path("."), run_cmd=broken_git)
+        self.assertIn("broken", str(ctx2.exception))
+
+    def test_repo_inspection_annotated_tags_and_history(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = GitRepo(root)
+            repo.run(["init"])
+            repo.run(["config", "user.email", "test@example.com"])
+            repo.run(["config", "user.name", "Tester"])
+
+            (root / "versions.json").write_text('{"v": 1}\n', encoding="utf-8")
+            repo.run(["add", "versions.json"])
+            repo.run(["commit", "-m", "Release 1.0"])
+
+            self.assertEqual(repo.dirty_tracked_files(), [])
+            base = repo.last_commit_for("versions.json")
+            self.assertIsNotNone(base)
+            assert base is not None
+            self.assertIsNone(repo.resolve_tag("v1.0"))
+            # Annotated tags must peel to the underlying commit SHA, not tag object.
+            repo.run(["tag", "-a", "v1.0", "-m", "Release 1.0", base])
+            self.assertEqual(repo.resolve_tag("v1.0"), base)
+            self.assertTrue(base.startswith(repo.short_rev(base)))
+
+            (root / "café.txt").write_text("hello\n", encoding="utf-8")
+            repo.run(["add", "--", "café.txt"])
+            repo.run(["commit", "-m", "Add café\n\nBody detail."])
+
+            commits = repo.commits_since(base)
+            self.assertEqual(len(commits), 1)
+            self.assertEqual(commits[0].subject, "Add café")
+            self.assertEqual(commits[0].body, "Body detail.")
+            self.assertEqual(commits[0].files, ("café.txt",))
+
+            # Flag-like revision must be rejected, not parsed as a git option.
+            with self.assertRaises(RuntimeError):
+                repo.short_rev("--all")
+
+            # Tracked modification reported; untracked ignored.
+            (root / "untracked.txt").write_text("u\n", encoding="utf-8")
+            self.assertEqual(repo.dirty_tracked_files(), [])
+            (root / "café.txt").write_text("changed\n", encoding="utf-8")
+            self.assertEqual(len(repo.dirty_tracked_files()), 1)
+
+            with self.assertRaises(RuntimeError) as ctx:
+                repo.run(["rev-parse", "--verify", "does-not-exist"])
+            self.assertIn("failed", str(ctx.exception))
+            self.assertIn("Needed a single revision", str(ctx.exception))
+
+    def test_commit_tag_and_push_commits_and_rejects_duplicate_tag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_repo = GitRepo(root)
+            init_repo.run(["init"])
+            init_repo.run(["config", "user.email", "test@example.com"])
+            init_repo.run(["config", "user.name", "Tester"])
+            (root / "f.txt").write_text("v1\n", encoding="utf-8")
+            init_repo.run(["add", "f.txt"])
+            init_repo.run(["commit", "-m", "init"])
+
+            # Pre-stage an unrelated file to verify --only does not sweep it in.
+            (root / "stray.txt").write_text("stray\n", encoding="utf-8")
+            init_repo.run(["add", "--", "stray.txt"])
+
+            (root / "f.txt").write_text("v2\n", encoding="utf-8")
+            pushed: list[list[str]] = []
+            seen_kwargs: list[dict[str, Any]] = []
+
+            def runner(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                seen_kwargs.append(kwargs)
+                if cmd[:2] == ["git", "push"]:
+                    pushed.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                return subprocess.run(cmd, **kwargs)
+
+            repo = GitRepo(root, run_cmd=runner)
+            proc = repo.commit_tag_and_push(
+                files=["f.txt"],
+                message="Release 2.0",
+                tag_name="v2.0",
+            )
+            self.assertEqual(proc.returncode, 0)
+            self.assertEqual(
+                pushed,
+                [["git", "push", "--", "origin", "HEAD", "refs/tags/v2.0"]],
+            )
+            self.assertEqual(seen_kwargs[-1]["stdin"], subprocess.DEVNULL)
+            self.assertEqual(seen_kwargs[-1]["encoding"], "utf-8")
+            self.assertEqual(seen_kwargs[-1]["env"]["GIT_TERMINAL_PROMPT"], "0")
+            self.assertEqual(seen_kwargs[-1]["env"]["GIT_PAGER"], "")
+            head_sha = repo.run(["rev-parse", "HEAD"]).stdout.strip()
+            self.assertEqual(repo.resolve_tag("v2.0"), head_sha)
+            committed_files = repo.run(
+                ["show", "--name-only", "--format=", "HEAD"]
+            ).stdout.splitlines()
+            self.assertEqual(committed_files, ["f.txt"])
+
+            # Empty files, invalid tag, and duplicate tag must raise BEFORE committing.
+            (root / "f.txt").write_text("v3\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                repo.commit_tag_and_push(files=[], message="Empty", tag_name="v3.0")
+            with self.assertRaises(ValueError):
+                repo.commit_tag_and_push(
+                    files=["f.txt"], message="Bad tag", tag_name="v 3.0"
+                )
+            with self.assertRaises(ValueError):
+                repo.commit_tag_and_push(
+                    files=["f.txt"],
+                    message="Release 2.0 retry",
+                    tag_name="v2.0",
+                )
+            self.assertEqual(repo.run(["rev-parse", "HEAD"]).stdout.strip(), head_sha)
+
+
+if __name__ == "__main__":
+    unittest.main()
