@@ -21,7 +21,10 @@ from schemaorg.tasks.compare_vocabulary import (
     CompareVocabularyTask,
     VocabularyDiffReport,
 )
-from schemaorg.version import Version, VersionItem
+from schemaorg.version import Version
+
+_PYPROJECT_REL: str = "software/pyproject.toml"
+_RELEASES_HTML_REL: str = f"{Domain.DOCS}/releases.html"
 
 
 def update_pyproject_version(pyproject_path: Path, new_version: str) -> None:
@@ -44,6 +47,12 @@ def update_pyproject_version(pyproject_path: Path, new_version: str) -> None:
 class ReleaseProcess:
     """Non-UI release workflow operating on a Schema.org Git checkout."""
 
+    METADATA_FILES: tuple[str, ...] = (
+        constants.VERSIONS_FILE,
+        _PYPROJECT_REL,
+        _RELEASES_HTML_REL,
+    )
+
     def __init__(
         self,
         repo_root: Path,
@@ -56,24 +65,17 @@ class ReleaseProcess:
     def version_registry(self) -> Version:
         return self.input_layout.version()
 
-    def current_version(self) -> VersionItem:
-        return self.version_registry.current()
-
-    def dirty_tracked_files(self) -> list[str]:
-        return self.repo.dirty_tracked_files()
-
     @staticmethod
     def tag_name(new_version: str) -> str:
         return f"v{new_version}"
 
-    @staticmethod
-    def release_files(new_version: str) -> tuple[str, ...]:
-        return (
-            constants.VERSIONS_FILE,
-            "software/pyproject.toml",
-            f"{Domain.DOCS}/releases.html",
-            f"{Domain.DATA}/{Domain.RELEASE}/{new_version}",
-        )
+    def release_dir_rel(self, new_version: str) -> str:
+        return self.input_layout.relative_file(
+            self.input_layout.dir(Domain.RELEASE) / new_version
+        ).as_posix()
+
+    def release_files(self, new_version: str) -> tuple[str, ...]:
+        return (*self.METADATA_FILES, self.release_dir_rel(new_version))
 
     def check_target_available(self, new_version: str) -> None:
         """Raise ValueError if the target git tag or release directory exists."""
@@ -91,7 +93,7 @@ class ReleaseProcess:
         progress: ProgressReporter,
     ) -> tuple[ChangelogData, str | None]:
         """Collect commits and vocabulary diff since the previous published release."""
-        previous = self.current_version().number()
+        previous = self.version_registry.current().number()
         changes = collect_changes(self.repo, find_baseline(self.repo, previous))
         releases = Releases(self.input_layout, self.version_registry)
         # Prefer checked-in 'next' release graph so external URI stubs match previous release.
@@ -127,10 +129,10 @@ class ReleaseProcess:
         """Update versions.json, software/pyproject.toml, and docs/releases.html."""
         self.version_registry.add_version(new_version, release_date)
         update_pyproject_version(
-            self.input_layout.root_dir / "software/pyproject.toml", new_version
+            self.input_layout.root_dir / _PYPROJECT_REL, new_version
         )
         insert_release_row(
-            self.input_layout.file(Domain.DOCS, "releases.html"), curated_row
+            self.input_layout.root_dir / _RELEASES_HTML_REL, curated_row
         )
 
     def commit_and_tag(self, new_version: str) -> None:

@@ -87,8 +87,13 @@ class TestReleaseProcess(unittest.TestCase):
                 return subprocess.run(cmd, **kwargs)
 
             proc = ReleaseProcess(root, run_cmd=runner)
-            self.assertEqual(proc.dirty_tracked_files(), [])
-            self.assertEqual(proc.current_version().number(), "30.1")
+            self.assertEqual(proc.repo.dirty_tracked_files(), [])
+            self.assertEqual(proc.version_registry.current().number(), "30.1")
+            self.assertEqual(proc.release_dir_rel("30.2"), "data/releases/30.2")
+            self.assertEqual(
+                proc.release_files("30.2"),
+                (*ReleaseProcess.METADATA_FILES, "data/releases/30.2"),
+            )
             proc.check_target_available("30.2")
 
             # Existing tag or release directory is rejected.
