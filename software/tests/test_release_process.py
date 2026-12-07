@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from typing import Any
+
+from schemaorg.progress import NullProgressReporter
+from schemaorg.release.git_repo import GitRepo
+from schemaorg.release.process import ReleaseProcess, update_pyproject_version
+
+_MINI_TTL = """
+@prefix : <https://schema.org/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+:Thing a rdfs:Class ; rdfs:label "Thing" .
+"""
+
+
+def _init_repo(root: Path) -> GitRepo:
+    repo = GitRepo(root)
+    repo.run(["init"])
+    repo.run(["config", "user.email", "test@example.com"])
+    repo.run(["config", "user.name", "Tester"])
+
+    (root / "versions.json").write_text(
+        json.dumps({"schemaversion": "30.1", "releaseLog": {"30.1": "2026-09-16"}}),
+        encoding="utf-8",
+    )
+    (root / "software").mkdir(parents=True)
+    (root / "software/pyproject.toml").write_text(
+        '[project]\nname = "schemaorg"\nversion = "30.1"\n', encoding="utf-8"
+    )
+    (root / "docs").mkdir(parents=True)
+    (root / "docs/releases.html").write_text(
+        '<table><tbody class="release-list">\n<tr><td>30.1</td></tr>\n</tbody></table>\n',
+        encoding="utf-8",
+    )
+    (root / "data/releases/30.1").mkdir(parents=True)
+    (root / "data/releases/30.1/schemaorg-all-https.ttl").write_text(
+        _MINI_TTL, encoding="utf-8"
+    )
+    (root / "data/schema.ttl").write_text(_MINI_TTL, encoding="utf-8")
+
+    repo.run(["add", "."])
+    repo.run(["commit", "-m", "Release 30.1"])
+    repo.run(["tag", "-a", "v30.1", "-m", "Release 30.1"])
+
+    (root / "data/schema.ttl").write_text(
+        _MINI_TTL + ':Widget a rdfs:Class ; rdfs:label "Widget" .\n',
+        encoding="utf-8",
+    )
+    repo.run(["add", "data/schema.ttl"])
+    repo.run(["commit", "-m", "Add Widget (#5001)"])
+    return repo
+
+
+class TestReleaseProcess(unittest.TestCase):
+    def test_update_pyproject_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pyproject = Path(tmp) / "pyproject.toml"
+            pyproject.write_text(
+                '[build-system]\nrequires = ["setuptools"]\n\n'
+                '[project]\nname = "schemaorg"\nversion = "30.1"\n'
+                'dependencies = ["rdflib>=7.0"]\n',
+                encoding="utf-8",
+            )
+            update_pyproject_version(pyproject, "30.2")
+            self.assertIn(
+                'version = "30.2"\n', pyproject.read_text(encoding="utf-8")
+            )
+
+    def test_preconditions_changelog_metadata_and_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _init_repo(root)
+            pushed: list[list[str]] = []
+
+            def runner(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd[:2] == ["git", "push"]:
+                    pushed.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                return subprocess.run(cmd, **kwargs)
+
+            proc = ReleaseProcess(root, run_cmd=runner)
+            self.assertEqual(proc.dirty_tracked_files(), [])
+            self.assertEqual(proc.current_version().number(), "30.1")
+            proc.check_target_available("30.2")
+
+            # Existing tag or release directory is rejected.
+            repo.run(["tag", "-a", "v30.2", "-m", "Existing"])
+            with self.assertRaises(ValueError):
+                proc.check_target_available("30.2")
+            repo.run(["tag", "-d", "v30.2"])
+
+            rel_dir = root / "data/releases/30.2"
+            rel_dir.mkdir(parents=True)
+            with self.assertRaises(ValueError):
+                proc.check_target_available("30.2")
+            rel_dir.rmdir()
+
+            data, note = proc.prepare_changelog(
+                "30.2", "2026-11-20", NullProgressReporter()
+            )
+            self.assertIsNone(note)
+            self.assertEqual(len(data.changes.schema_commits), 1)
+            self.assertIsNotNone(data.vocab_diff)
+            assert data.vocab_diff is not None
+            self.assertIn("https://schema.org/Widget", data.vocab_diff.added)
+
+            proc.apply_metadata("30.2", "2026-11-20", "<tr><td>30.2</td></tr>")
+            rel_dir.mkdir(parents=True)
+            (rel_dir / "schemaorg-all-https.ttl").write_text(_MINI_TTL, encoding="utf-8")
+
+            proc.commit_and_tag("30.2")
+            self.assertEqual(pushed, [])
+            self.assertEqual(
+                repo.run(["log", "-1", "--format=%s"]).stdout.strip(),
+                "Release 30.2",
+            )
+            self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+
+            push_proc = proc.push_release("30.2")
+            self.assertEqual(push_proc.returncode, 0)
+            self.assertEqual(
+                pushed,
+                [["git", "push", "--", "origin", "HEAD", "refs/tags/v30.2"]],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
