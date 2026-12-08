@@ -27,4 +27,6 @@ It can...
 
  * The tool is focused on Schema.org. In the case of JSON-LD, this means that it will not fetch or interpret  other @context URLs.
 
+For programmatic validation using release SHACL and ShEx shape files, see [SHACL and ShEx Validation](/docs/developers.html#shapes).
+
 
