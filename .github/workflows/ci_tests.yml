@@ -45,8 +45,20 @@ jobs:
       - name: Verify data/releases/next is up to date
         run: |
           software/scripts/buildfiles.py
-          git diff --exit-code data/releases/next/
-          test -z "$(git ls-files --others --exclude-standard data/releases/next/)"
+          untracked=$(git ls-files --others --exclude-standard data/releases/next/)
+          if ! git diff --exit-code data/releases/next/ || [ -n "$untracked" ]; then
+            [ -n "$untracked" ] && printf '\nUntracked files in data/releases/next/:\n%s\n' "$untracked" >&2
+            printf '%s\n' \
+              "" \
+              "This PR modified schema definitions, examples, or exporters without regenerating the checked-in 'next' release." \
+              "Run:" \
+              "  build --no-site    # or: ./software/scripts/build.py --no-site" \
+              "  git add data/releases/next/" \
+              "and commit the result. Setup and details:" \
+              "  https://github.com/schemaorg/schemaorg/blob/main/software/SOFTWARE_README.md" >&2
+            echo "::error::data/releases/next/ is out of date"
+            exit 1
+          fi
 
       # Run unit tests and SHACL example validation
       - name: Run local tests and SHACL validation
