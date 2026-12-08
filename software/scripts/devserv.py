@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+import logging
 from pathlib import Path
 
 from colorama import Fore, Style  # type: ignore[import-untyped]
@@ -13,6 +14,8 @@ from flask import Flask, Response, abort, after_this_request, send_from_director
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases
 from schemaorg.tasks.render_term_pages import term_output_path
+
+log: logging.Logger = logging.getLogger(__name__)
 
 app: Flask = Flask(
     __name__,
@@ -27,7 +30,7 @@ def _site_layout() -> OutputLayout:
 
 
 def _send_static(rel_path: Path | str) -> Response:
-    print(f"Serving file: {rel_path}")
+    log.info("Serving file: %s", rel_path)
     return app.send_static_file(str(rel_path))
 
 
@@ -109,11 +112,11 @@ def serve_downloads(ver: str, path: str = "") -> Response:
     release_dir = overlay_dir if overlay_dir.is_dir() else releases.dir(resolved)
     if not path:
         if (release_dir / "schema-all.html").is_file():
-            print(f"Serving release file: {release_dir / 'schema-all.html'}")
+            log.info("Serving release file: %s", release_dir / "schema-all.html")
             return send_from_directory(release_dir, "schema-all.html")
         return _send_site_file(site.file(Domain.DOCS, "fullrelease.html"))
 
-    print(f"Serving release file: {release_dir / path}")
+    log.info("Serving release file: %s", release_dir / path)
     return send_from_directory(release_dir, path)
 
 
@@ -124,6 +127,7 @@ def configure_app(site_dir: Path, production: bool = False) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(
         description=f"Local dev server for {constants.SITENAME}."
     )
@@ -145,15 +149,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     configure_app(site_dir=args_parsed.dir, production=args_parsed.production)
 
     version = InputLayout(constants.PROJECT_ROOT).version()
-    print(
-        f"Local dev server for {constants.SITENAME} (default: 'next', latest release: "
-        f"{version.current().number()})"
+    log.info(
+        "Local dev server for %s (default: 'next', latest release: %s)",
+        constants.SITENAME,
+        version.current().number(),
     )
-    print(f"Serving files from {app.static_folder}")
+    log.info("Serving files from %s", app.static_folder)
     if args_parsed.production:
-        print(Fore.RED + "Running with Production settings" + Style.RESET_ALL)
+        log.info("%sRunning with Production settings%s", Fore.RED, Style.RESET_ALL)
     else:
-        print(Fore.GREEN + "Running with Development settings" + Style.RESET_ALL)
+        log.info("%sRunning with Development settings%s", Fore.GREEN, Style.RESET_ALL)
 
     debug = not args_parsed.production and args_parsed.host in (
         "localhost",

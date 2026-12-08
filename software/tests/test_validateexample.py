@@ -19,7 +19,9 @@ from pathlib import Path
 import tempfile
 import textwrap
 import unittest
+import warnings
 
+from pyshacl.errors import ShapeRecursionWarning  # type: ignore[import-untyped]
 import rdflib
 from rdflib.namespace import SH
 
@@ -388,6 +390,93 @@ class ValidateExampleTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, os.EX_CONFIG)
             self.assertIn("SHACL files not found", "\n".join(logs.output))
             self.assertFalse(fresh_out.exists())
+
+    def testLogsShortWarningForShapeRecursionCycles(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            releases, version = self._write_temp_releases(Path(tmp))
+            shapes = releases.file(
+                version.next(), protocol="", scope="shapes", extension=".shacl"
+            )
+            shapes.write_text(
+                textwrap.dedent("""\
+                    @prefix sh: <http://www.w3.org/ns/shacl#> .
+                    @prefix schema: <http://schema.org/> .
+                    @prefix ex: <http://example.org/> .
+                    ex:ValidSchemaPerson a sh:NodeShape ;
+                        sh:targetClass schema:Person ;
+                        sh:property [ sh:path schema:knows ; sh:node ex:ValidSchemaPerson ] .
+                """),
+                encoding="utf-8",
+            )
+            cyclic = FakeExample(
+                "eg-cycle",
+                '{"@context": "http://schema.org/", "@id": "http://example.org/a", '
+                '"@type": "Person", "knows": {"@id": "http://example.org/a"}}',
+            )
+            logger = logging.getLogger("test.validate_cycle")
+            reporter = LogProgressReporter(logger=logger, log_steps=False)
+            with (
+                warnings.catch_warnings(record=True) as caught,
+                self.assertLogs(logger, level=logging.WARNING) as captured,
+            ):
+                warnings.simplefilter("always")
+                summary = ValidateExamplesTask(
+                    releases=releases,
+                    version=version.next(),
+                    examples=(cyclic,),
+                    source_output=False,
+                    progress=reporter,
+                ).run()
+
+        self.assertEqual(summary.error_count, 0)
+        recursion_warnings = [
+            w for w in caught if issubclass(w.category, ShapeRecursionWarning)
+        ]
+        self.assertEqual(recursion_warnings, [])
+        self.assertTrue(
+            any(
+                "SHACL cycle in eg-cycle: Person -> Person" in line
+                and "\n" not in line
+                for line in captured.output
+            ),
+            captured.output,
+        )
+
+    def testNonRecursionWarningsPassThroughWithDedupIntact(self) -> None:
+        class _WarningExample(FakeExample):
+            def getJsonldRaw(self) -> str:
+                warnings.warn("other-warning", UserWarning, stacklevel=1)
+                return super().getJsonldRaw()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            releases, version = self._write_temp_releases(Path(tmp))
+            examples = (
+                _WarningExample(
+                    "eg-w1",
+                    '{"@context": "http://schema.org/", "@type": "Person", "name": "A"}',
+                ),
+                _WarningExample(
+                    "eg-w2",
+                    '{"@context": "http://schema.org/", "@type": "Person", "name": "B"}',
+                ),
+            )
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("default", UserWarning)
+                summary = ValidateExamplesTask(
+                    releases=releases,
+                    version=version.next(),
+                    examples=examples,
+                    source_output=False,
+                    progress=NullProgressReporter(),
+                ).run()
+
+        self.assertEqual(summary.error_count, 0)
+        user_warnings = [
+            w for w in caught
+            if issubclass(w.category, UserWarning)
+            and str(w.message) == "other-warning"
+        ]
+        self.assertEqual(len(user_warnings), 1)
 
 
 class ShaclGateLivenessTests(unittest.TestCase):

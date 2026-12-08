@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+import copy
 from dataclasses import dataclass
+import io
 import logging
 import math
 from pathlib import Path
 import sys
+from typing import Any
 import unittest
 
 from schemaorg.executor import (
@@ -54,17 +57,113 @@ class _ShardOutcome:
     unexpected_success_ids: tuple[str, ...]
 
 
+class _TestLogHandler(logging.Handler):
+    """Buffers test logs for failures and forwards WARNING+ tagged with test ID."""
+
+    def __init__(
+        self,
+        test_id: str,
+        buffer: io.StringIO,
+        passthrough: list[logging.Handler],
+        passthrough_level: int,
+    ) -> None:
+        super().__init__()
+        self._test_id: str = test_id
+        self._buffer: io.StringIO = buffer
+        self._passthrough: list[logging.Handler] = passthrough
+        self._passthrough_level: int = passthrough_level
+        self._formatter: logging.Formatter = logging.Formatter(
+            "%(levelname)s %(name)s: %(message)s"
+        )
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._buffer.write(self._formatter.format(record) + "\n")
+        if record.levelno >= self._passthrough_level:
+            tagged = copy.copy(record)
+            tagged.msg = f"[{self._test_id}] {record.getMessage()}"
+            tagged.args = ()
+            for handler in self._passthrough:
+                handler.handle(tagged)
+
+
 class _CollectingTestResult(unittest.TestResult):
-    """Collects picklable outcomes for one test shard."""
+    """Collects picklable outcomes and tags WARNING+ logs with test ID."""
 
     def __init__(self) -> None:
         super().__init__()
         self.test_ids: list[str] = []
+        self._log_buffer: io.StringIO = io.StringIO()
+        self._saved_root_handlers: list[logging.Handler] = []
+        self._saved_root_level: int = logging.WARNING
 
     def startTest(self, test: unittest.TestCase) -> None:
         super().startTest(test)
-        self.test_ids.append(test.id())
+        test_id = test.id()
+        self.test_ids.append(test_id)
+        self._log_buffer = io.StringIO()
+        root = logging.getLogger()
+        self._saved_root_handlers = list(root.handlers)
+        self._saved_root_level = root.level
+        capture_level = min(self._saved_root_level, logging.INFO)
+        passthrough = self._saved_root_handlers or (
+            [logging.lastResort] if logging.lastResort is not None else []
+        )
+        handler = _TestLogHandler(
+            test_id=test_id,
+            buffer=self._log_buffer,
+            passthrough=passthrough,
+            passthrough_level=max(logging.WARNING, self._saved_root_level),
+        )
+        handler.setLevel(capture_level)
+        root.setLevel(capture_level)
+        root.handlers = [handler]
 
+    def stopTest(self, test: unittest.TestCase) -> None:
+        root = logging.getLogger()
+        root.handlers = self._saved_root_handlers
+        root.setLevel(self._saved_root_level)
+        self._log_buffer = io.StringIO()
+        super().stopTest(test)
+
+    def _clear_log_buffer(self) -> None:
+        self._log_buffer.seek(0)
+        self._log_buffer.truncate(0)
+
+    def _append_captured_logs(
+        self, entries: list[tuple[unittest.TestCase, str]]
+    ) -> None:
+        logs = self._log_buffer.getvalue()
+        if logs and entries:
+            case, tb = entries[-1]
+            if not logs.endswith("\n"):
+                logs += "\n"
+            entries[-1] = (case, f"{tb}\nCaptured logs:\n{logs}")
+        self._clear_log_buffer()
+
+    def addError(self, test: unittest.TestCase, err: Any) -> None:
+        super().addError(test, err)
+        self._append_captured_logs(self.errors)
+
+    def addFailure(self, test: unittest.TestCase, err: Any) -> None:
+        super().addFailure(test, err)
+        self._append_captured_logs(self.failures)
+
+    def addSubTest(
+        self,
+        test: unittest.TestCase,
+        subtest: unittest.TestCase,
+        err: Any,
+    ) -> None:
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            target = (
+                self.failures
+                if issubclass(err[0], test.failureException)
+                else self.errors
+            )
+            self._append_captured_logs(target)
+        else:
+            self._clear_log_buffer()
 
 def _iter_cases(suite: unittest.TestSuite) -> Iterator[unittest.TestCase]:
     for item in suite:
