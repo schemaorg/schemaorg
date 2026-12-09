@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 SDO = Namespace(constants.SCHEMA_URI)
 SCHEMA_URL: ParseResult = urlparse(constants.SCHEMA_URI)
+SDO_HTTP = Namespace(SCHEMA_URL._replace(scheme="http").geturl())
 
 
 class SdoUri:
@@ -26,6 +27,7 @@ class SdoUri:
 
     def __init__(self, uri: Node | str | ParseResult) -> None:
         self._is_non_uri = isinstance(uri, (BNode, Literal))
+        self.was_upgraded: bool = False
         if self._is_non_uri:
             self._parsed = ParseResult("", "", str(uri), "", "", "")
             return
@@ -47,6 +49,7 @@ class SdoUri:
                 SCHEMA_URL.scheme,
                 self._parsed.geturl(),
             )
+            self.was_upgraded = True
             self._parsed = self._parsed._replace(scheme=SCHEMA_URL.scheme)
 
     @property

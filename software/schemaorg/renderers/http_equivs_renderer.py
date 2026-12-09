@@ -6,11 +6,7 @@ import rdflib
 from rdflib.namespace import OWL
 
 from schemaorg.model import SchemaProperty, Vocabulary
-from schemaorg.sdo_uri import SCHEMA_URL, SDO
-
-SDO_HTTP: rdflib.Namespace = rdflib.Namespace(
-    SCHEMA_URL._replace(scheme="http").geturl()
-)
+from schemaorg.sdo_uri import SDO, SDO_HTTP
 
 
 def render_http_equivs(vocab: Vocabulary) -> str:

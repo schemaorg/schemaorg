@@ -52,7 +52,11 @@ def validate_schema_namespaces(
         sdo = SdoUri(ns_uri)
         if prefix != constants.SCHEMA_PREFIX and not sdo.is_sdo():
             continue
-        if prefix not in ("", constants.SCHEMA_PREFIX) or sdo != _SCHEMA_ROOT:
+        if (
+            prefix not in ("", constants.SCHEMA_PREFIX)
+            or sdo != _SCHEMA_ROOT
+            or sdo.was_upgraded
+        ):
             raise ValueError(
                 f"Invalid schema namespace binding '{prefix}:' -> <{ns_uri}>; "
                 f"expected '{constants.SCHEMA_PREFIX}:' <-> <{_SCHEMA_ROOT}>{where}"

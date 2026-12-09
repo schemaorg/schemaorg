@@ -14,6 +14,7 @@ class TestSdoUri(unittest.TestCase):
     def test_schema_org_uri(self) -> None:
         sdo = SdoUri(SDO.Person)
         self.assertTrue(sdo.is_sdo())
+        self.assertFalse(sdo.was_upgraded)
         self.assertEqual(sdo.term_name(), "Person")
         self.assertEqual(sdo.uri, SDO.Person)
         self.assertEqual(str(sdo), "https://schema.org/Person")
@@ -147,6 +148,7 @@ class TestSdoUri(unittest.TestCase):
         with self.assertLogs("schemaorg.sdo_uri", level="WARNING"):
             upgraded = SdoUri("http://schema.org/Person")
         self.assertTrue(upgraded.is_sdo())
+        self.assertTrue(upgraded.was_upgraded)
         self.assertEqual(upgraded.uri, SDO.Person)
         self.assertEqual(upgraded.term_name(), "Person")
         self.assertEqual(str(upgraded), "https://schema.org/Person")
