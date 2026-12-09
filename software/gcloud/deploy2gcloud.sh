@@ -76,12 +76,12 @@ do
     read -r -p "Project: " response
     P="$response"
     case "$P" in
-        "webschemas-g")
-            echo "WARNING deployment to project 'webschemas-g' only via 'deploy2staging.schema.org.sh' script"
+        "schemaorg-staging")
+            echo "WARNING deployment to project 'schemaorg-staging' only via 'deploy2staging.schema.org.sh' script"
             P=""
             ;;
         "schemaorgae")
-            echo "WARNING deployment to project 'webschemas-g' only via 'deploy2schema.org.sh' script"
+            echo "WARNING deployment to project 'schemaorgae' only via 'deploy2schema.org.sh' script"
             P=""
             ;;
     esac
