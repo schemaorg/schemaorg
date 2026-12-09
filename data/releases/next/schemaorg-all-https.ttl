@@ -290,7 +290,8 @@ schema:AmpStory a rdfs:Class ;
 schema:AmusementPark a rdfs:Class ;
     rdfs:label "AmusementPark" ;
     rdfs:comment "An amusement park." ;
-    rdfs:subClassOf schema:EntertainmentBusiness .
+    rdfs:subClassOf schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:AnalysisNewsArticle a rdfs:Class ;
     rdfs:label "AnalysisNewsArticle" ;
@@ -1033,7 +1034,8 @@ schema:CollegeOrUniversity a rdfs:Class ;
 schema:ComedyClub a rdfs:Class ;
     rdfs:label "ComedyClub" ;
     rdfs:comment "A comedy club." ;
-    rdfs:subClassOf schema:EntertainmentBusiness .
+    rdfs:subClassOf schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:ComedyEvent a rdfs:Class ;
     rdfs:label "ComedyEvent" ;
@@ -1842,7 +1844,7 @@ schema:EngineSpecification a rdfs:Class ;
 schema:EntertainmentBusiness a rdfs:Class ;
     rdfs:label "EntertainmentBusiness" ;
     rdfs:comment "A business providing entertainment." ;
-    rdfs:subClassOf schema:LocalBusiness .
+    rdfs:subClassOf schema:Organization .
 
 schema:EntryPoint a rdfs:Class ;
     rdfs:label "EntryPoint" ;
@@ -3408,7 +3410,8 @@ schema:MovieTheater a rdfs:Class ;
     rdfs:label "MovieTheater" ;
     rdfs:comment "A movie theater." ;
     rdfs:subClassOf schema:CivicStructure,
-        schema:EntertainmentBusiness .
+        schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:MovingCompany a rdfs:Class ;
     rdfs:label "MovingCompany" ;
@@ -3546,7 +3549,8 @@ schema:Newspaper a rdfs:Class ;
 schema:NightClub a rdfs:Class ;
     rdfs:label "NightClub" ;
     rdfs:comment "A nightclub or discotheque." ;
-    rdfs:subClassOf schema:EntertainmentBusiness .
+    rdfs:subClassOf schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:NonprofitType a rdfs:Class ;
     rdfs:label "NonprofitType" ;
