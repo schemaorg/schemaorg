@@ -55,8 +55,6 @@ Additional standalone scripts under `software/scripts/`:
 | Script                                | Purpose                                                                 |
 | ------------------------------------- | ----------------------------------------------------------------------- |
 | `./software/scripts/compareterms.py`  | Diff vocabulary terms and triples between two releases or sources       |
-| `./software/scripts/examples4term.py` | Export a CSV summary of examples linked to one or more terms            |
-| `./software/scripts/inputconvert.py`  | Convert RDF vocabulary files across formats (stripping legacy category) |
 | `./software/scripts/brokenlinkcheck.py` | Crawl an `http(s)://` URL (e.g. a live site or `dev_server`) to report broken links |
 
 Legacy script paths (`buildfiles.py`, `buildsite.py`, `runtests.py`, `validate_examples_shacl.py`, and `schemaversion.py`) remain temporarily as thin deprecation shims pointing to `build`/`release`.
