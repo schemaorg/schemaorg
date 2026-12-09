@@ -160,7 +160,7 @@ If the published version has changed and you want `software/site` rendered again
 Vocabulary Definition and Examples Files
 ========================================
 
-Definitions of the vocabulary terms are held in `.ttl` files stored either in the `./data` or `./data/ext/*` directories.  The vocabulary produced is the result of combining the contents of all `.ttl` files found in those directories into a single RDF graph.
+Definitions of the vocabulary terms are held in `.ttl` files stored either in the `./data` or `./data/ext/*` directories.  The vocabulary produced is the result of combining the contents of all `.ttl` files found in those directories into a single RDF graph. See [CONTRIBUTING.md](CONTRIBUTING.md) (and [how we work](https://schema.org/docs/howwework.html#whenpending)) for where to put new or modified term definitions.
 
 Files containing the examples used on the term pages are held in files of the pattern `*examples.txt` stored either in the `./data` or `./data/ext/*` directories. Every example must start its `TYPES:` line with a globally unique authored `#<id>` token (such as `#eg-NNNN` zero-padded to 4 digits or `#eg-<issue>`); IDs are validated for uniqueness on load, determine lexical ordering per term page, and serve as persistent `#eg-...` anchor deep-links. See `software/SchemaExamples/README.md` for format details.
 
