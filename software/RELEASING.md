@@ -1,151 +1,90 @@
-Contents
-========
-- [RELEASING NOTES](#releasing-notes)
-- [PRE-RELEASE STEPS](#pre-release-steps)
-- [DEPLOY RELEASE](#deploy-release)
-- [POST-RELEASE STEPS](#post-release-steps)
-- [GENERAL PRE-Release conditions](#general-pre-release-conditions)
-- [DEPLOY TO SCHEMA.ORG SITE](#deploy-to-schemaorg-site)
+# Releasing Schema.org
 
+This document covers cutting and deploying an official numbered release of
+Schema.org. For everyday local builds and CLI aliases, see
+[SOFTWARE_README.md](SOFTWARE_README.md).
 
-RELEASING NOTES
-===============
+## Prerequisites
 
-See [SOFTWARE_README.md](SOFTWARE_README.md) for commandline scripts. This
-document covers the larger release process.
+- **Governance:** Steering Group sign-off on the release scope, with no open
+  blocking disputes in the Community Group.
+- **Clean `main`:** Start from an up-to-date, clean checkout of `main` with
+  dependencies synced via `pip install -e software`.
+- **Permissions:** GitHub push/tag access to `schemaorg/schemaorg` and Google
+  Cloud App Engine deployment permissions (`gcloud` CLI on `PATH`).
 
-**Note**:  These instructions assume the user has sufficient permissions for both github functions and Google Cloud Appengine deployments.
+## Cutting and Deploying a Release
 
+The `release` command (`./software/scripts/release.py`) orchestrates the entire
+release lifecycle with explicit confirmation gates before every destructive
+step.
 
-**Technical pre-conditions for release**
+Preview the full flow without modifying files, git, or App Engine:
 
-Overview
+```bash
+release --dry-run
+```
 
-Code, schema, examples and supporting documentation should be in a stable state.
+When ready to cut the release:
 
-Pay particular attention to release-specific structures and docs/releases.html
-(e.g. no stray '2.x', '2.*' etc. in hidden markup or tables)
+```bash
+release
+```
 
-We declare the current version. This should match the number
-chosen in /docs/releases.html (check markup assigns an HTML ID too).
+Pass `--date YYYY-MM-DD` to override today's release date, or `-j N` to cap
+parallel worker count.
 
-The following steps assume a general healthy freeze (tested / QA as below).
+### What `release` Does
 
-in versions.json:
+1. **Pre-flight & version selection:** Verifies the tracked working tree is
+   clean, prompts for a minor (`X.Y+1`) or major (`X+1.0`) bump from the current
+   version in `versions.json`, and checks that neither git tag `vX.Y` nor
+   `data/releases/X.Y/` already exists.
+2. **Changelog brief & `docs/releases.html`:** Collects commits and vocabulary
+   diffs since the previous release, writes an LLM-ready changelog brief to a
+   temporary file, opens the starter `<tr>` row in `$VISUAL`/`$EDITOR` (or uses
+   it unedited with a warning if neither is set), and displays a release summary
+   before asking to proceed. Nothing in the repo is modified until you confirm.
+3. **Release artifacts, checks & site build:** Updates `versions.json`,
+   `software/pyproject.toml`, and `docs/releases.html`, exports all 35 files
+   under `data/releases/X.Y/`, runs the unit test suite and SHACL example
+   validation against `X.Y`, and builds the static site in `software/site/`
+   targeting `X.Y`. If any check fails, it stops before committing/deploying and
+   prints the `git checkout`/`rm -rf` command to revert the local edits.
+4. **Git commit, tag & push:** Shows the modified files (`versions.json`,
+   `software/pyproject.toml`, `docs/releases.html`, `data/releases/X.Y/`) and
+   asks before committing and tagging `vX.Y` locally, then asks separately
+   before pushing `HEAD` and `refs/tags/vX.Y` to `origin` (which triggers
+   `.github/workflows/create-release.yml` to publish the GitHub Release).
+5. **App Engine deployment:** Offers to deploy `software/site/` (staging
+   `data/releases/` automatically) to `staging.schema.org` and/or `schema.org`
+   using the dotted version with `-` (e.g. `30-2`) as the App Engine version ID.
+   Asks once before uploading whether to migrate live traffic immediately
+   (default: yes), and pauses for staging QA before uploading to `schema.org`.
 
-    "schemaversion": "3.9",
-    "releaseLog": {
-.
-.
-        "3.9": "2019-08-01",
-        "3.8": "2019-07-01",
-    }
-becomes
-    "schemaversion": "4.0",
-    "releaseLog": {
-.
-.
-        "4.0": "2019-10-01",
-        "3.9": "2019-08-01",
-        "3.8": "2019-07-01",
-    }
+## QA and Post-Deploy Notes
 
-... this should have an `YYYY-MM-DD` release date for the current release and all
-previous published releases archived under `data/releases/{version}/*`. Ongoing
-unreleased changes live under `data/releases/next/` and do not appear in
-`versions.json`.
+- Deploy to **`staging.schema.org`** first and inspect
+  `https://staging.schema.org/docs/qa.html` and
+  `https://staging.schema.org/docs/releases.html` before deploying or migrating
+  traffic on `schema.org`.
+- **Caching delay:** Google Cloud caching can take ~10 minutes after traffic
+  migration before all HTML, CSS, and JavaScript assets serve the new release
+  consistently. Perform a hard reload after waiting before verifying live pages.
 
+## Manual / Personal App Engine Deploys
 
-e.g.
-    data/releases/30.1/schemaorg-all-https.ttl
-    data/releases/30.1/schemaorg-all-https.nq
-    data/releases/30.1/schemaorg-all-https.jsonld
-    data/releases/30.1/schemaorg-current-https.ttl
-    data/releases/30.1/schemaorgcontext.jsonld
-    data/releases/30.1/schemaorg.owl
-    data/releases/30.1/schemaorg-shapes.shacl
+To deploy a local preview build to a personal Google Cloud App Engine project
+(outside `staging`/`prod`), run from the `schemaorg/` repository root:
 
-PRE-RELEASE STEPS
-=================
-Before building a release, confirm your Python environment is using the correct versions of Python libraries using the following command:
-`pip install -e software`
+1. Install the [Google Cloud SDK](https://cloud.google.com/sdk/docs/install) and
+   run `gcloud init`.
+2. Build the site (`build` for `next`, or `build_site --version latest` for the
+   latest published release).
+3. Run `./software/gcloud/deploy2gcloud.sh` (accepting `other.yaml` when
+   prompted).
 
-In a checked out version of the _main_ branch:
-
-* Record the new numbered release and date in `versions.json`:
-  `./software/scripts/schemaversion.py --add X.Y --date YYYY-MM-DD`
-* Build and validate the numbered release schema files under `data/releases/X.Y/`:
-  `./software/scripts/buildsite.py --release --version X.Y`
-  (or `./software/scripts/buildfiles.py --version X.Y` followed by `./software/scripts/runtests.py` and `./software/scripts/validate_examples_shacl.py --version X.Y`).
-* Build the static site targeting the new published release when preparing deployment:
-  `./software/scripts/buildsite.py -a --version latest`
-* Commit `versions.json`, `docs/releases.html`, and `data/releases/X.Y/`, push to GitHub, and verify CI tests pass.
-
-DEPLOY RELEASE
-==============
-
-Use command `./software/gcloud/deploy2schema.org.sh`
-
-**Note**: Supplying the `-m` option to the `deploy2schema.org.sh` command will disable the step in the deploy process that migrates web traffic to the newly deployed version.  This step can be undertaken manually later via the google cloud appengine console.
-
-Please use the release version as the Appengine Version ID. Update the `.` to `-` for dot releases.
-
-**Warning**: Because of Google cloud caching processes it may take several minutes before new versions of _all_ released files are supplied in response to a browser request.  As this includes javascript and css files, initial unusual behavior may be experienced.  It is recommended that a full reload of pages, at least 10 minutes after deployment and migration, is performed before analysing a new release.
-
-
-POST-RELEASE STEPS
-==================
-
-* Tag github version vXX.X-release
-
-`git tag [tagname] [commit code]` 
-
-eg. `git tag v14.0-release 9d691a8` Note capitalisation
-
-Then push
-`git push origin [tag name]`
-
-After push, release should be auto created and be visible on the repo home page (takes a few minutes)
-
-GENERAL PRE-Release conditions
-==============================
-
-1) General preconditions / process and QA for release.
-
-1-a) Steering Group have signed off on changes and release plan,
-and no active and unresolved disputes in the Community Group.
-
-1-b) All code is committed to appropriate release branch at Github (usually
-configured as the current default github branch for /schemaorg/ project).
-
-1-c) All tests pass.
-It is best to test against a fresh checkout to avoid depending on uncommitted
-files. 
-
-To run tests: `./software/scripts/runtests.py`
-
- Example transcript:
-
-  $ git clone https://github.com/schemaorg/schemaorg.git
-  Cloning into 'schemaorg'...
-  ...
-
-  ....
-  $ cd schemaorg/
-  $ ./software/scripts/runtests.py
-  [...]
-
-  Ran 70 tests in 21.168s
-
-  OK (expected failures=3)
-
-1-d) Latest candidate release branch is pushed to the generic unstable upstream site
-(i.e. staging.schema.org).
-
-Use command `./software/gcloud/deploy2staging.schema.org.sh`
-
-1-e) The manual QA page /docs/qa.html has been reviewed to ensure
-representative pages of each type appear to be in a healthy state.
-
-e.g. see http://staging.schema.org/docs/qa.html
-
+For manual deploys directly to `staging.schema.org` or `schema.org` outside the
+`release` wizard, the corresponding wrappers are
+`./software/gcloud/deploy2staging.schema.org.sh` and
+`./software/gcloud/deploy2schema.org.sh`.

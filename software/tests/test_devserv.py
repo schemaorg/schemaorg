@@ -24,6 +24,12 @@ class TestDevservVersionRoutes(unittest.TestCase):
         (self.site_dir / "docs" / "fullrelease.html").write_text(
             "<html>fullrelease</html>", encoding="utf-8"
         )
+        (self.site_dir / "docs" / "robots.txt").write_text(
+            "User-agent: *\nAllow: /\n", encoding="utf-8"
+        )
+        (self.site_dir / "docs" / "robots-blockall.txt").write_text(
+            "User-agent: *\nDisallow: /\n", encoding="utf-8"
+        )
 
         versions_path = self.root / "versions.json"
         versions_path.write_text(
@@ -103,6 +109,16 @@ class TestDevservVersionRoutes(unittest.TestCase):
     def test_undeclared_version_returns_404(self) -> None:
         with self.client.get("/version/99.9/schemaorg-all-https.ttl") as resp:
             self.assertEqual(resp.status_code, 404)
+
+    def test_robots_txt_respects_production_mode(self) -> None:
+        with patch.dict(devserv.app.config, {"PRODUCTION": False}):
+            with self.client.get("/robots.txt") as resp:
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn("Disallow: /", resp.get_data(as_text=True))
+        with patch.dict(devserv.app.config, {"PRODUCTION": True}):
+            with self.client.get("/robots.txt") as resp:
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn("Allow: /", resp.get_data(as_text=True))
 
     def test_configure_app_dir_overlays_releases_and_falls_back(self) -> None:
         custom_dir = self.root / "custom_build"

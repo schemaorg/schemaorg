@@ -102,6 +102,10 @@ def parse_args(
     *,
     prog: str = "build",
     description: str | None = None,
+    default_schema: bool = True,
+    default_site: bool = True,
+    default_tests: bool = True,
+    default_validate: bool = True,
 ) -> BuildOptions:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -115,7 +119,7 @@ def parse_args(
     parser.add_argument(
         "--schema",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_schema,
         help=(
             "Generate schema release artifacts (default: %(default)s; with "
             "--no-schema, reads existing artifacts from <output-dir>/releases/<ver>/ "
@@ -125,19 +129,19 @@ def parse_args(
     parser.add_argument(
         "--site",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_site,
         help="Build static site pages and metadata (default: %(default)s).",
     )
     parser.add_argument(
         "--tests",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_tests,
         help="Run the unit test suite (default: %(default)s).",
     )
     parser.add_argument(
         "--validate",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_validate,
         help="Validate JSON-LD examples against SHACL shapes (default: %(default)s).",
     )
     parser.add_argument(
@@ -420,10 +424,22 @@ def main(
     *,
     prog: str = "build",
     description: str | None = None,
+    default_schema: bool = True,
+    default_site: bool = True,
+    default_tests: bool = True,
+    default_validate: bool = True,
 ) -> None:
     console = Console()
     configure_rich_logging(console, level=logging.WARNING)
-    options = parse_args(argv, prog=prog, description=description)
+    options = parse_args(
+        argv,
+        prog=prog,
+        description=description,
+        default_schema=default_schema,
+        default_site=default_site,
+        default_tests=default_tests,
+        default_validate=default_validate,
+    )
     checkDataDirectories()
 
     cpu_executor = TaskExecutor(options.jobs)
@@ -439,45 +455,58 @@ def main(
         sys.exit(exit_code)
 
 
-def _main_with_defaults(
-    defaults: Sequence[str],
+def _main_stage_alias(
     prog: str,
     argv: Sequence[str] | None = None,
+    *,
+    schema: bool = False,
+    site: bool = False,
+    tests: bool = False,
+    validate: bool = False,
 ) -> None:
-    extra = list(sys.argv[1:] if argv is None else argv)
+    disabled = [
+        f"--no-{name}"
+        for name, enabled in (
+            ("schema", schema),
+            ("site", site),
+            ("tests", tests),
+            ("validate", validate),
+        )
+        if not enabled
+    ]
     desc = (
-        f"Alias for `build {' '.join(defaults)}`. "
-        "Any extra flags are forwarded and override the defaults."
+        f"Alias for `build {' '.join(disabled)}`. "
+        "Pass any `--<stage>` flag to re-enable additional stages."
     )
-    main([*defaults, *extra], prog=prog, description=desc)
+    main(
+        argv,
+        prog=prog,
+        description=desc,
+        default_schema=schema,
+        default_site=site,
+        default_tests=tests,
+        default_validate=validate,
+    )
 
 
 def main_schema(argv: Sequence[str] | None = None) -> None:
     """Console alias `build_schema`: regenerate release schema files only."""
-    _main_with_defaults(
-        ("--no-site", "--no-tests", "--no-validate"), "build_schema", argv
-    )
+    _main_stage_alias("build_schema", argv, schema=True)
 
 
 def main_site(argv: Sequence[str] | None = None) -> None:
     """Console alias `build_site`: build static site pages and metadata only."""
-    _main_with_defaults(
-        ("--no-schema", "--no-tests", "--no-validate"), "build_site", argv
-    )
+    _main_stage_alias("build_site", argv, site=True)
 
 
 def main_tests(argv: Sequence[str] | None = None) -> None:
     """Console alias `run_tests`: run the unit test suite only."""
-    _main_with_defaults(
-        ("--no-schema", "--no-site", "--no-validate"), "run_tests", argv
-    )
+    _main_stage_alias("run_tests", argv, tests=True)
 
 
 def main_validate(argv: Sequence[str] | None = None) -> None:
     """Console alias `validate_examples`: run SHACL example validation only."""
-    _main_with_defaults(
-        ("--no-schema", "--no-site", "--no-tests"), "validate_examples", argv
-    )
+    _main_stage_alias("validate_examples", argv, validate=True)
 
 
 if __name__ == "__main__":
