@@ -22,7 +22,7 @@ source .venv/bin/activate
 pip install -e software
 ```
 
-To include development linters and type checks (`mypy`, `pytest`):
+To include development type checks (`mypy`):
 
 ```bash
 pip install -e "software[dev]"
