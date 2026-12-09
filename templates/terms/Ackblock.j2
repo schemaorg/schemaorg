@@ -26,7 +26,7 @@
     {% if loop.first %}
 	<h4  id="source" class="jumptarget" title="Source">Source</h4>
     {% endif %}
-	<p><a href="{{href_prefix}}{{source}}">{{source|safe}}</a></p>
+	<p><a href="{{source}}">{{source|safe}}</a></p>
     {% if loop.last %}<br/>{% endif %}
 {% endfor %}
 

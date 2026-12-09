@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 import jinja2
@@ -26,11 +26,9 @@ class TemplateRenderer:
         self,
         input_layout: InputLayout,
         version: VersionItem,
-        build_opts: Sequence[str],
     ) -> None:
         self.input_layout: InputLayout = input_layout
         self.version: VersionItem = version
-        self.build_opts: tuple[str, ...] = tuple(build_opts)
 
         self._env: jinja2.Environment = jinja2.Environment(
             loader=jinja2.FileSystemLoader(
@@ -54,7 +52,6 @@ class TemplateRenderer:
             "versiondate": self.version.date() or "",
             "sitename": constants.SITENAME,
             "docsdir": f"/{Domain.DOCS}",
-            "BUILDOPTS": self.build_opts,
         }
         tvars.update(extra_vars)
         compiled = (

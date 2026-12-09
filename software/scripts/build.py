@@ -397,7 +397,6 @@ def run_build(
             RenderTermPagesTask(
                 bundle=bundle,
                 output_layout=plan.site_out,
-                build_opts=(),
                 term_ids=term_ids,
                 progress=progress,
                 executor=cpu_executor,
@@ -406,7 +405,6 @@ def run_build(
             RenderDocsPagesTask(
                 bundle=bundle,
                 output_layout=plan.site_out,
-                build_opts=(),
                 page_names=page_names,
                 progress=progress,
             ).run()

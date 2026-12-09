@@ -57,7 +57,6 @@ class TestRenderDocsPagesTask(unittest.TestCase):
             RenderDocsPagesTask(
                 bundle=self.bundle,
                 output_layout=out,
-                build_opts=(),
                 page_names=("",),
                 progress=NullProgressReporter(),
             ).run(),
@@ -70,7 +69,6 @@ class TestRenderDocsPagesTask(unittest.TestCase):
             written = RenderDocsPagesTask(
                 bundle=self.bundle,
                 output_layout=out,
-                build_opts=(),
                 page_names=(
                     "Home",
                     "PendingHome",
@@ -119,21 +117,6 @@ class TestRenderDocsPagesTask(unittest.TestCase):
         self.assertFalse(org_biz.repeat)
         self.assertTrue(place_biz.repeat)
 
-        # notermfinder suppresses TermFind output.
-        RenderDocsPagesTask(
-            bundle=self.bundle,
-            output_layout=out,
-            build_opts=("notermfinder",),
-            page_names=("TermFind",),
-            progress=NullProgressReporter(),
-        ).run()
-        self.assertEqual(
-            out.file(Domain.DOCS_TERMFIND, "termlist.txt").read_text(
-                encoding="utf-8"
-            ),
-            "",
-        )
-
     def test_real_docs_templates_render_cleanly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
@@ -148,7 +131,6 @@ class TestRenderDocsPagesTask(unittest.TestCase):
             written = RenderDocsPagesTask(
                 bundle=real_bundle,
                 output_layout=out,
-                build_opts=(),
                 page_names=pages,
                 progress=NullProgressReporter(),
             ).run()
@@ -178,7 +160,6 @@ class TestRenderDocsPagesTask(unittest.TestCase):
         written = RenderDocsPagesTask(
             bundle=self.bundle,
             output_layout=out,
-            build_opts=(),
             page_names=("ALL",),
             progress=NullProgressReporter(),
         ).run()

@@ -1,6 +1,6 @@
 <!-- Properties for Term: {{propertiesFor.id}}-->
 
-{% for prop in propertiesFor.properties.terms %}
+{% for prop in propertiesFor.properties %}
     {% if loop.first %}
         <tr class="supertype"><th class="supertype-name" colspan="3">Properties from {{ sdotermlink(propertiesFor)|safe }}</th></tr>
     {% endif %}

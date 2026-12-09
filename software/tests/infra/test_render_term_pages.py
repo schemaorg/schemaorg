@@ -78,7 +78,6 @@ class TestRenderTermPagesTask(unittest.TestCase):
             RenderTermPagesTask(
                 bundle=self.bundle,
                 output_layout=out,
-                build_opts=(),
                 term_ids=("",),
                 progress=NullProgressReporter(),
             ).run(),
@@ -91,7 +90,6 @@ class TestRenderTermPagesTask(unittest.TestCase):
             count = RenderTermPagesTask(
                 bundle=self.bundle,
                 output_layout=out,
-                build_opts=(),
                 term_ids=("ALL",),
                 progress=reporter,
             ).run()
@@ -112,14 +110,13 @@ class TestRenderTermPagesTask(unittest.TestCase):
             unknown_count = RenderTermPagesTask(
                 bundle=self.bundle,
                 output_layout=out,
-                build_opts=(),
                 term_ids=("NoSuchTerm",),
                 progress=reporter,
             ).run()
         self.assertEqual(unknown_count, 0)
         self.assertIn("No such term: NoSuchTerm", "\n".join(err_logs.output))
 
-    def test_real_term_page_template_escapes_examples_and_applies_build_opts(
+    def test_real_term_page_template_escapes_examples(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -135,7 +132,6 @@ class TestRenderTermPagesTask(unittest.TestCase):
             written = RenderTermPagesTask(
                 bundle=real_bundle,
                 output_layout=out,
-                build_opts=("goto",),
                 term_ids=("Person",),
                 progress=NullProgressReporter(),
             ).run()
@@ -144,7 +140,6 @@ class TestRenderTermPagesTask(unittest.TestCase):
                 encoding="utf-8"
             )
             self.assertIn("Ada &amp; Grace", html)
-            self.assertIn("jumpmenu.js", html)
             self.assertIn("30.1", html)
             self.assertNotIn("google-public-stats-badge-container", html)
 

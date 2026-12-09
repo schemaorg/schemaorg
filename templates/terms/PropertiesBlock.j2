@@ -4,7 +4,7 @@
 
 {{ set_local_var(local_vars,"propstodisplay", False)}}
 {% if term.properties|length > 0 %}{{set_local_var(local_vars,"propstodisplay", True)}}{% endif %}
-{% for t in term.termStack.terms %}
+{% for t in term.termStack %}
     {% if t.properties|length > 0 %}{{set_local_var(local_vars,"propstodisplay", True)}}{% endif %}
 {% endfor %}
 
@@ -15,7 +15,7 @@
     </thead>
     {% set propertiesFor = term %}{% include 'terms/PropertiesForTerm.j2' with context %}
 
-    {% for t in term.termStack.terms %}
+    {% for t in term.termStack %}
         {% set propertiesFor = t %}{% include 'terms/PropertiesForTerm.j2' with context %}
     {% endfor %}
 

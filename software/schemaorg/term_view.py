@@ -34,14 +34,10 @@ class TermKind(enum.StrEnum):
 
 
 class TermSeq(tuple[Any, ...]):
-    """Tuple exposing .terms and .ids for legacy Jinja2 template loops."""
+    """Tuple of TermView/ReferenceView items exposing a convenience .ids tuple."""
 
     def __new__(cls, items: Iterable[Any] = ()) -> TermSeq:
         return super().__new__(cls, items)
-
-    @property
-    def terms(self) -> TermSeq:
-        return self
 
     @property
     def ids(self) -> tuple[str, ...]:
