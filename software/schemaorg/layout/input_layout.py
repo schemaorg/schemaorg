@@ -1,9 +1,7 @@
 """Input layout management for schema.org sources."""
 
 from collections.abc import Sequence
-import os
 from pathlib import Path
-import sys
 
 from schemaorg import constants
 from schemaorg.layout.domain import Domain
@@ -54,15 +52,8 @@ class InputLayout:
         except ValueError:
             return target.resolve().relative_to(self.root_dir)
 
-    def _is_complete(self) -> bool:
-        """Check that root_dir contains all required data directories and files.
-
-        Raises:
-            FileNotFoundError: If any required paths are missing.
-
-        Returns:
-            True if all required paths exist.
-        """
+    def check_complete(self) -> None:
+        """Raise FileNotFoundError if required source directories or versions.json are missing."""
         required = (Domain.DOCS, Domain.GCLOUD, Domain.DATA, Domain.TEMPLATES)
         missing = [
             self.dir(dom) for dom in required if not self.dir(dom).is_dir()
@@ -74,14 +65,3 @@ class InputLayout:
             raise FileNotFoundError(
                 f"Required paths not found: {', '.join(str(d) for d in missing)}"
             )
-        return True
-
-
-def checkDataDirectories() -> bool:
-    """Legacy helper checking that PROJECT_ROOT contains required directories."""
-    layout = InputLayout(constants.PROJECT_ROOT)
-    try:
-        return layout._is_complete()
-    except FileNotFoundError as e:
-        sys.stderr.write(str(e))
-        sys.exit(os.EX_CONFIG)

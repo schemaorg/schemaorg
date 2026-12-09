@@ -41,11 +41,7 @@ from rich.text import Text
 
 from schemaorg import constants
 from schemaorg.executor import TaskExecutor
-from schemaorg.layout import (
-    Domain,
-    InputLayout,
-    checkDataDirectories,
-)
+from schemaorg.layout import Domain, InputLayout
 from schemaorg.progress import ProgressReporter, make_progress_reporter
 from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.release.changelog import (
@@ -797,7 +793,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     console = Console(emoji=False)
     configure_rich_logging(console, level=logging.WARNING)
     args = parse_args(argv)
-    checkDataDirectories()
+    try:
+        InputLayout(constants.PROJECT_ROOT).check_complete()
+    except FileNotFoundError as exc:
+        sys.stderr.write(f"{exc}\n")
+        sys.exit(os.EX_CONFIG)
 
     try:
         exit_code = run_release(

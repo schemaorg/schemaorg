@@ -44,7 +44,6 @@ from schemaorg.layout import (
     NEXT_VERSION,
     OutputLayout,
     Releases,
-    checkDataDirectories,
 )
 from schemaorg.progress import ProgressReporter, make_progress_reporter
 from schemaorg.rich_ext import configure_rich_logging
@@ -443,12 +442,17 @@ def main(
         default_tests=default_tests,
         default_validate=default_validate,
     )
-    checkDataDirectories()
+    input_layout = InputLayout(constants.PROJECT_ROOT)
+    try:
+        input_layout.check_complete()
+    except FileNotFoundError as exc:
+        sys.stderr.write(f"{exc}\n")
+        sys.exit(os.EX_CONFIG)
 
     cpu_executor = TaskExecutor(options.jobs)
     exit_code = run_build(
         options=options,
-        input_layout=InputLayout(constants.PROJECT_ROOT),
+        input_layout=input_layout,
         default_site_dir=constants.PROJECT_ROOT / "software/site",
         tests_dir=constants.PROJECT_ROOT / "software/tests",
         progress=make_progress_reporter(console),
