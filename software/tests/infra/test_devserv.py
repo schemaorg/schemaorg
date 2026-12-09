@@ -25,10 +25,10 @@ class TestDevservVersionRoutes(unittest.TestCase):
             "<html>fullrelease</html>", encoding="utf-8"
         )
         (self.site_dir / "docs" / "robots.txt").write_text(
-            "User-agent: *\nAllow: /\n", encoding="utf-8"
+            "Allow: /\n", encoding="utf-8"
         )
         (self.site_dir / "docs" / "robots-blockall.txt").write_text(
-            "User-agent: *\nDisallow: /\n", encoding="utf-8"
+            "Disallow: /\n", encoding="utf-8"
         )
 
         versions_path = self.root / "versions.json"
@@ -56,6 +56,17 @@ class TestDevservVersionRoutes(unittest.TestCase):
         (latest_dir / "schemaorg-all-https.ttl").write_text(
             "# 30.1 ttl\n", encoding="utf-8"
         )
+        (latest_dir / "schema-all.html").write_text(
+            "<html>legacy 30.1</html>", encoding="utf-8"
+        )
+        (latest_dir / "schemaorg.owl").write_text("<rdf/>", encoding="utf-8")
+        (latest_dir / "schemaorg-shapes.shacl").write_text(
+            "# shacl\n", encoding="utf-8"
+        )
+        (latest_dir / "schemaorg-shapes.shexj").write_text(
+            "{}", encoding="utf-8"
+        )
+        (latest_dir / "schema.rdfa").write_text("<html/>", encoding="utf-8")
 
         legacy_dir = self.root / "data" / "releases" / "15.0"
         legacy_dir.mkdir(parents=True)
@@ -89,6 +100,34 @@ class TestDevservVersionRoutes(unittest.TestCase):
         with self.client.get("/version/latest/schemaorg-all-https.ttl") as resp:
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp.get_data(as_text=True), "# 30.1 ttl\n")
+        # /version/latest serves docs/fullrelease.html (matching handlers-template.yaml),
+        # even when the latest release directory still has schema-all.html.
+        with self.client.get("/version/latest") as resp:
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(
+                resp.get_data(as_text=True), "<html>fullrelease</html>"
+            )
+
+    def test_robots_and_release_mime_types_match_production_handlers(self) -> None:
+        with patch.dict(devserv.app.config, {"PRODUCTION": False}):
+            with self.client.get("/robots.txt") as resp:
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.get_data(as_text=True), "Disallow: /\n")
+        with patch.dict(devserv.app.config, {"PRODUCTION": True}):
+            with self.client.get("/robots.txt") as resp:
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.get_data(as_text=True), "Allow: /\n")
+
+        expected_mimes = {
+            "/version/latest/schemaorg.owl": "application/rdf+xml",
+            "/version/latest/schemaorg-shapes.shacl": "text/turtle",
+            "/version/latest/schemaorg-shapes.shexj": "application/json+shexschema",
+            "/version/latest/schema.rdfa": "text/html",
+        }
+        for route, expected_mime in expected_mimes.items():
+            with self.subTest(route=route), self.client.get(route) as resp:
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.mimetype, expected_mime)
 
     def test_empty_path_falls_back_to_docs_fullrelease_when_no_schema_all(
         self,
@@ -109,16 +148,6 @@ class TestDevservVersionRoutes(unittest.TestCase):
     def test_undeclared_version_returns_404(self) -> None:
         with self.client.get("/version/99.9/schemaorg-all-https.ttl") as resp:
             self.assertEqual(resp.status_code, 404)
-
-    def test_robots_txt_respects_production_mode(self) -> None:
-        with patch.dict(devserv.app.config, {"PRODUCTION": False}):
-            with self.client.get("/robots.txt") as resp:
-                self.assertEqual(resp.status_code, 200)
-                self.assertIn("Disallow: /", resp.get_data(as_text=True))
-        with patch.dict(devserv.app.config, {"PRODUCTION": True}):
-            with self.client.get("/robots.txt") as resp:
-                self.assertEqual(resp.status_code, 200)
-                self.assertIn("Allow: /", resp.get_data(as_text=True))
 
     def test_configure_app_dir_overlays_releases_and_falls_back(self) -> None:
         custom_dir = self.root / "custom_build"
