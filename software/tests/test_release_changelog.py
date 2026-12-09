@@ -71,8 +71,10 @@ class TestReleaseChangelog(unittest.TestCase):
             repo.run(["add", "versions.json"])
             repo.run(["commit", "-m", "Release 30.1"])
 
-            base = find_baseline(repo, "30.1")
-            self.assertTrue(len(base) >= 7)
+            # Missing tag must raise rather than silently falling back to versions.json.
+            with self.assertRaises(RuntimeError):
+                find_baseline(repo, "30.1")
+            base = repo.run(["rev-parse", "HEAD"]).stdout.strip()
 
             (root / "data/ext/pending").mkdir(parents=True)
             (root / "data/ext/pending/issue-9.ttl").write_text(

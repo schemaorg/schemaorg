@@ -68,15 +68,14 @@ class ChangelogData:
 
 
 def find_baseline(repo: GitRepo, previous_version: str) -> str:
-    """Locate baseline commit via v<prev>, v<prev>-release, or versions.json edit."""
-    sha = (
-        repo.resolve_tag(f"v{previous_version}")
-        or repo.resolve_tag(f"v{previous_version}-release")
-        or repo.last_commit_for(constants.VERSIONS_FILE)
+    """Locate baseline commit via v<prev> or legacy v<prev>-release tag."""
+    sha = repo.resolve_tag(f"v{previous_version}") or repo.resolve_tag(
+        f"v{previous_version}-release"
     )
     if sha is None:
         raise RuntimeError(
-            f"Cannot locate baseline commit for release {previous_version}"
+            f"Cannot locate baseline commit for release {previous_version} "
+            f"(no v{previous_version} or v{previous_version}-release tag)"
         )
     return sha
 

@@ -13,6 +13,9 @@ _TBODY_INSERT_RE: re.Pattern[str] = re.compile(
 )
 
 
+# TODO: Replace this basic regex wrapper check with an html.parser.HTMLParser
+# validator (enforcing balanced tags, safe tag/href allowlists, and rejecting
+# comments/event handlers) for stronger robustness on edited rows.
 def validate_release_row(row_html: str) -> str:
     """Return a stripped <tr>...</tr> block or raise ValueError."""
     trimmed = row_html.strip()
