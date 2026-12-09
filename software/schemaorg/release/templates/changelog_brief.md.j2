@@ -1,0 +1,79 @@
+{% macro commit_list(commits, empty_label, show_files=False) %}
+{% for c in commits %}
+- `{{ c.sha }}`{% if c.pr_number %} [PR #{{ c.pr_number }}]({{ repo_url }}/pull/{{ c.pr_number }}){% endif %}: {{ c.subject }}
+{% if show_files and c.data_files %}
+  Files: {{ c.data_files | join(", ") }}
+{% endif %}
+{% if c.first_body_line %}
+  Note: {{ c.first_body_line }}
+{% endif %}
+{% else %}
+- *(No {{ empty_label }} commits in this range.)*
+{% endfor %}
+{% endmacro %}
+# {{ sitename }} Release {{ data.next_version }} Changelog Brief
+
+## Context
+- **Repository:** {{ repo_url }}
+- **Release:** {{ data.next_version }} (previous: {{ data.previous_version }})
+- **Release date:** {{ data.release_date }}
+- **Commit range:** `{{ data.changes.baseline_sha }}..{{ data.changes.head_sha }}`
+- **Audience:** {{ sitename }} vocabulary users and implementers. Prioritize
+  semantic vocabulary changes (new/updated types, properties, enum values,
+  examples). Summarize infrastructure/tooling changes concisely.
+
+## Target HTML Row Format (`docs/releases.html`)
+```html
+<tr>
+  <td class="release">{{ data.next_version }}<br/>{{ data.release_date }}</td>
+  <td>
+  <span id="v{{ data.next_version }}"></span>
+  <p>
+  Version {{ data.next_version }} - One-to-two sentence summary of headline
+  schema additions plus a brief nod to tooling/doc updates.</p>
+  </td>
+  <td>
+  <ul>
+    <li id="g1234">
+      <a href="{{ repo_url }}/pull/1234">PR #1234</a>:
+      Add enum value <a href="/ExampleTerm">ExampleTerm</a> to
+      <a href="/ParentType">ParentType</a>.
+    </li>
+  </ul>
+  </td>
+</tr>
+```
+{% if data.vocab_diff %}
+
+## Vocabulary Term Diff (`CompareVocabularyTask`)
+- Terms: {{ data.vocab_diff.previous_count }} -> {{ data.vocab_diff.current_count }} (+{{ data.vocab_diff.added | length }} added, -{{ data.vocab_diff.dropped | length }} dropped, {{ data.vocab_diff.changed_count }} changed)
+{% if data.vocab_diff.added %}
+- Added terms: {{ data.vocab_diff.added | join(", ") }}
+{% endif %}
+{% if data.vocab_diff.dropped %}
+- Dropped terms: {{ data.vocab_diff.dropped | join(", ") }}
+{% endif %}
+{% set report = data.vocab_diff.formatted_report.strip() %}
+{% if report %}
+```text
+{{ report }}
+```
+{% endif %}
+{% endif %}
+
+## Group 1: Schema & Examples Changes (`data/...`, {{ data.changes.schema_commits | length }} commits)
+{{ commit_list(data.changes.schema_commits, "schema/data", show_files=True) }}
+## Group 2: Infrastructure & Tooling Changes (`software/...`, {{ data.changes.infra_commits | length }} commits)
+{{ commit_list(data.changes.infra_commits, "infrastructure/tooling") }}
+## Group 3: Documentation, Stats & Other Changes ({{ data.changes.other_commits | length }} commits)
+{{ commit_list(data.changes.other_commits, "documentation, stats, or other") }}
+## Instructions
+1. Produce a single well-formed HTML `<tr>...</tr>` block matching the
+   format above, ready to paste directly into `docs/releases.html`.
+2. Group related PRs into a single `<li>` item where appropriate; use
+   `<a href="{{ repo_url }}/pull/NNNN">PR #NNNN</a>` for PR links and
+   `<a href="/TermName">TermName</a>` for {{ sitename }} terms.
+3. Highlight Group 1 (schema/vocabulary semantics) using exact term names
+   from the Vocabulary Term Diff. Roll Group 2 (infrastructure/tooling) into
+   one or two concise bullets listing their PR links, and mention notable
+   Group 3 items (docs/stats/other; skip routine automated stats dumps).

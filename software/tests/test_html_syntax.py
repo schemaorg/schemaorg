@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 from html.parser import HTMLParser
+from pathlib import Path
 import re
+import shutil
+import tempfile
 import unittest
 
 from schemaorg import constants
+from schemaorg.release.changelog import (
+    ChangelogData,
+    CommitChange,
+    ReleaseChanges,
+    render_default_row,
+)
+from schemaorg.release.releases_html import insert_release_row
 from schemaorg.tasks import prepare_site_static
 
 _VOID_TAGS: frozenset[str] = frozenset({
@@ -170,6 +180,42 @@ class TestHtmlSyntax(unittest.TestCase):
             f"{prepare_site_static._MD_DOC_END}"
         )
         self.assertEqual(_audit_html(wrapped), [])
+
+    def test_release_changelog_row_produces_valid_html(self) -> None:
+        populated = ChangelogData(
+            previous_version="30.1",
+            next_version="30.2",
+            release_date="2026-12-08",
+            changes=ReleaseChanges(
+                baseline_sha="aaaa111",
+                head_sha="bbbb222",
+                schema_commits=(
+                    CommitChange("c1", "Add <Term> & stuff", "", "4975", ("data/schema.ttl",)),
+                    CommitChange("c2", "Fix example", "", None, ("data/examples.txt",)),
+                ),
+                infra_commits=(CommitChange("c3", "Refactor", "", "4973", ()),),
+                other_commits=(CommitChange("c4", "Update docs", "", "4843", ()),),
+            ),
+        )
+        empty = ChangelogData(
+            previous_version="30.1",
+            next_version="30.2",
+            release_date="2026-12-08",
+            changes=ReleaseChanges("aaaa111", "bbbb222", (), (), ()),
+        )
+        populated_row = render_default_row(populated)
+        self.assertEqual(_audit_html(populated_row), [])
+        self.assertEqual(_audit_html(render_default_row(empty)), [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            releases_copy = Path(tmp) / "releases.html"
+            shutil.copyfile(
+                constants.PROJECT_ROOT / "docs/releases.html", releases_copy
+            )
+            insert_release_row(releases_copy, populated_row)
+            self.assertEqual(
+                _audit_html(releases_copy.read_text(encoding="utf-8")), []
+            )
 
 
 if __name__ == "__main__":

@@ -39,3 +39,6 @@ dev_server = "scripts.devserv:main"
 
 [tool.setuptools]
 packages = { find = { where = ["."], include = ["*"], exclude = ["gcloud*", "site*", "tests*"] } }
+
+[tool.setuptools.package-data]
+"schemaorg.release" = ["templates/*.j2"]
