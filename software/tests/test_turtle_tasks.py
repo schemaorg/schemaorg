@@ -186,7 +186,7 @@ class TestTurtleTasks(unittest.TestCase):
                 progress=NullProgressReporter(),
             )
 
-    def test_write_preserves_existing_mode_and_sets_readable_mode_for_new_files(
+    def test_write_preserves_existing_mode_and_respects_umask_for_new_files(
         self,
     ) -> None:
         src = self.root / "mode.ttl"
@@ -205,13 +205,17 @@ class TestTurtleTasks(unittest.TestCase):
         ).run()
         self.assertEqual(stat.S_IMODE(src.stat().st_mode), 0o644)
 
+        baseline = self.root / "baseline.ttl"
+        baseline.write_bytes(b"")
+        expected_mode = stat.S_IMODE(baseline.stat().st_mode)
+
         merged_out = self.root / "merged.ttl"
         MergeTurtleTask(
             files=[src],
             output=merged_out,
             progress=NullProgressReporter(),
         ).run()
-        self.assertEqual(stat.S_IMODE(merged_out.stat().st_mode) & 0o444, 0o444)
+        self.assertEqual(stat.S_IMODE(merged_out.stat().st_mode), expected_mode)
 
         ro_dir = self.root / "ro"
         ro_dir.mkdir()

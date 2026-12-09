@@ -38,7 +38,8 @@ schema:AlignmentObject rdfs:subClassOf schema:Intangible .
 schema:AmpStory rdfs:subClassOf schema:CreativeWork,
         schema:MediaObject .
 
-schema:AmusementPark rdfs:subClassOf schema:EntertainmentBusiness .
+schema:AmusementPark rdfs:subClassOf schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:AnalysisNewsArticle rdfs:subClassOf schema:NewsArticle .
 
@@ -258,7 +259,8 @@ schema:Code rdfs:subClassOf schema:CreativeWork .
 
 schema:CollegeOrUniversity rdfs:subClassOf schema:EducationalOrganization .
 
-schema:ComedyClub rdfs:subClassOf schema:EntertainmentBusiness .
+schema:ComedyClub rdfs:subClassOf schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:ComedyEvent rdfs:subClassOf schema:Event .
 
@@ -919,7 +921,8 @@ schema:MovieRentalStore rdfs:subClassOf schema:Store .
 schema:MovieSeries rdfs:subClassOf schema:CreativeWorkSeries .
 
 schema:MovieTheater rdfs:subClassOf schema:CivicStructure,
-        schema:EntertainmentBusiness .
+        schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:MovingCompany rdfs:subClassOf schema:HomeAndConstructionBusiness .
 
@@ -963,7 +966,8 @@ schema:NewsMediaOrganization rdfs:subClassOf schema:Organization .
 
 schema:Newspaper rdfs:subClassOf schema:Periodical .
 
-schema:NightClub rdfs:subClassOf schema:EntertainmentBusiness .
+schema:NightClub rdfs:subClassOf schema:EntertainmentBusiness,
+        schema:LocalBusiness .
 
 schema:Notary rdfs:subClassOf schema:LegalService .
 
@@ -1902,7 +1906,7 @@ schema:ControlAction rdfs:subClassOf schema:Action .
 schema:CreativeWorkSeries rdfs:subClassOf schema:CreativeWork,
         schema:Series .
 
-schema:EntertainmentBusiness rdfs:subClassOf schema:LocalBusiness .
+schema:EntertainmentBusiness rdfs:subClassOf schema:Organization .
 
 schema:LodgingBusiness rdfs:subClassOf schema:LocalBusiness .
 
@@ -1956,14 +1960,14 @@ schema:Event rdfs:subClassOf schema:Thing .
 
 schema:MedicalBusiness rdfs:subClassOf schema:LocalBusiness .
 
-schema:LocalBusiness rdfs:subClassOf schema:Organization,
-        schema:Place .
-
 schema:Store rdfs:subClassOf schema:LocalBusiness .
 
 schema:StructuredValue rdfs:subClassOf schema:Intangible .
 
 schema:CivicStructure rdfs:subClassOf schema:Place .
+
+schema:LocalBusiness rdfs:subClassOf schema:Organization,
+        schema:Place .
 
 schema:Enumeration rdfs:subClassOf schema:Intangible .
 
