@@ -244,6 +244,7 @@ webmaster-focussed <a href="faq.html">schema.org FAQ</a>.
   <dd>
     <p>Accompanying this document, we also have a <a href="https://www.w3.org/community/schemaorg/how-we-work/">"how we work" section</a> of the Schema.org <a href="https://www.w3.org/community/schemaorg/">community group</a>. Practical day-to-day details are organized around those pages.
     </p>
+  </dd>
     <dt id="devpending">What is the difference between the "pending" schemas mechanism and the development version of the site?</dt>
     <dd>
 <p> The "<a href="#pending">pending schemas extension</a>" and the development version of the site are two mechanisms we use for making works-in-progress available. </p>
@@ -281,6 +282,13 @@ The pending extension can be considered an integration-oriented "melting pot" wh
 generally originate in community discussions, the project webmaster is responsible for coordinating and synthesising related proposals, as well as
 encouraging discussion amongst their contributors.
 </p>
+<p>In practice, all <code>.ttl</code> files under <code>data/</code> and <code>data/ext/</code> merge into a single RDF graph (pending files do not overwrite <code>data/schema.ttl</code>). When updating pre-existing terms:</p>
+<ul>
+  <li><strong>Additive changes to core terms</strong> (such as expanding <code>:domainIncludes</code> or <code>:rangeIncludes</code>): create <code>data/ext/pending/issue-&lt;N&gt;.ttl</code> starting with <code>@prefix : &lt;https://schema.org/&gt; .</code> and containing only the added triple(s) and <code>:source &lt;https://github.com/schemaorg/schemaorg/issues/&lt;N&gt;&gt;</code>; do not add <code>:isPartOf</code> (core terms have none; adding it reclassifies them as pending) and do not repeat <code>rdfs:label</code>.</li>
+  <li><strong>Changes to existing pending terms:</strong> edit the term's existing file in <code>data/ext/pending/</code> directly and cite the relevant issue.</li>
+  <li><strong>Non-additive changes to core terms</strong> (such as editing <code>rdfs:comment</code>, restricting <code>:domainIncludes</code>/<code>:rangeIncludes</code>, or changing <code>rdfs:subClassOf</code>): edit <code>data/schema.ttl</code> directly in a pull request, because pending files cannot remove or override core triples.</li>
+</ul>
+<p>After editing vocabulary files, regenerate the unreleased snapshot in <code>data/releases/next/</code> using <code>./software/scripts/buildfiles.py</code> (see <a href="https://github.com/schemaorg/schemaorg/blob/main/software/SOFTWARE_README.md">SOFTWARE_README.md</a> for setup).</p>
 </dd>
 <dt id="extfreq">Hosted Extensions: how are they versioned, published etc.?</dt>
   <dd>

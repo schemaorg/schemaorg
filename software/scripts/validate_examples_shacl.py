@@ -1,111 +1,114 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""Validate JSON-LD examples against the generated SHACL schema."""
 
-"""
-Tool that validates the JSON-LD in the examples against the generated SHACL schema.
-This replaces the legacy Ruby validation tests.
-"""
+from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 import logging
 import os
 from pathlib import Path
 import sys
 
-import pyshacl
-import rdflib
-
-if os.getcwd() not in sys.path:
-    sys.path.insert(1, os.getcwd())
-import software
-
+from schemaorg import constants
+from schemaorg.executor import TaskExecutor
+from schemaorg.layout import (
+    InputLayout,
+    NEXT_VERSION,
+    OutputLayout,
+    Releases,
+)
+from schemaorg.layout.releases import VersionRef
+from schemaorg.progress import LogProgressReporter
+from schemaorg.tasks.validate_examples import (
+    ShaclConfigError,
+    ValidatableExample,
+    ValidateExamplesTask,
+)
 import SchemaExamples.schemaexamples as schemaexamples
-import util.paths as paths
-import util.schema as schema
-
 
 log: logging.Logger = logging.getLogger(__name__)
 
 
-def load_examples() -> list:
-    """Finds and loads all examples."""
-    schemaexamples.SchemaExamples.loadExamplesFiles("default")
-    log.info(f"Loaded {schemaexamples.SchemaExamples.count()} examples, processing JSON-LD variants")
-
-    examples = [ex for ex in schemaexamples.SchemaExamples.allExamples(sort=True) if ex.hasJsonld()]
-    return examples
+def load_examples(input_layout: InputLayout) -> list[schemaexamples.Example]:
+    """Find and load all JSON-LD examples."""
+    loaded = schemaexamples.SchemaExamples.from_layout(input_layout)
+    log.info("Loaded %d examples, processing JSON-LD variants", len(loaded))
+    return [ex for ex in loaded.allExamples() if ex.hasJsonld()]
 
 
-def validate_examples(examples: list, invalid_only: bool, source_output: bool) -> None:
-    """Validates the provided examples against the generated SHACL shapes."""
-    version: str = schema.getVersion()
-    shacl_file: Path = paths.DefaultOutputLayout().domain_file(paths.Domain.RELEASE, "schemaorg-shapes.shacl")
-    subclass_file: Path = paths.DefaultOutputLayout().domain_file(paths.Domain.RELEASE, "schemaorg-subclasses.shacl")
-
-    if not shacl_file.exists() or not subclass_file.exists():
-        log.error(f"SHACL files not found at {shacl_file} or {subclass_file} – check site build")
+def validate_examples(
+    examples: Sequence[ValidatableExample],
+    invalid_only: bool,
+    source_output: bool,
+    releases: Releases | None = None,
+    version: VersionRef = NEXT_VERSION,
+    executor: TaskExecutor | None = None,
+) -> None:
+    """Validate examples via ValidateExamplesTask and map failures to exit codes."""
+    if releases is None:
+        rel = Releases(InputLayout(constants.PROJECT_ROOT))
+    else:
+        rel = releases
+    reporter = LogProgressReporter(logger=log, log_steps=not invalid_only)
+    try:
+        summary = ValidateExamplesTask(
+            releases=rel,
+            version=version,
+            examples=examples,
+            source_output=source_output,
+            progress=reporter,
+            executor=executor if executor is not None else TaskExecutor(),
+        ).run()
+    except ShaclConfigError as exc:
+        log.error("%s", exc)
         sys.exit(os.EX_CONFIG)
 
-    log.info("Loading SHACL shapes and subclass graphs...")
-    shacl_graph: rdflib.Graph = rdflib.Graph()
-    shacl_graph.parse(source=str(shacl_file), format="turtle")
-
-    ont_graph: rdflib.Graph = rdflib.Graph()
-    ont_graph.parse(source=str(subclass_file), format="turtle")
-
-    count: int = 0
-    error_count: int = 0
-
-    for ex in examples:
-        count += 1
-        name = ex.getKey()
-
-        if not invalid_only:
-            log.info(f"Validating example {name}")
-
-        try:
-            data_graph: rdflib.Graph = rdflib.Graph()
-            data_graph.parse(data=ex.getJsonldRaw(), format="json-ld")
-
-            conforms, results_graph, results_text = pyshacl.validate(
-                data_graph,
-                shacl_graph=shacl_graph,
-                ont_graph=ont_graph,
-                inference="rdfs",
-                abort_on_first=False,
-                max_validation_depth=200
-            )
-
-            if not conforms:
-                error_count += 1
-                log.error(f"Validation failed for example {name}:\n{results_text}")
-                if source_output:
-                    source = "\n".join([f"{i:4d}: {x.rstrip()}" for i, x in enumerate(ex.getJsonldRaw().splitlines(), start=1)])
-                    log.info(f"Source:\n{source}")
-        except Exception as exception:
-            error_count += 1
-            log.error(f"Invalid JSON example {name}: {exception}")
-            if source_output:
-                source = "\n".join([f"{i:4d}: {x.rstrip()}" for i, x in enumerate(ex.getJsonldRaw().splitlines(), start=1)])
-                log.info(f"Source:\n{source}")
-
-    log.info(f"Done: Processed {count} examples")
-    if error_count:
-        log.error(f"Found {error_count} invalid examples")
+    if summary.error_count:
+        log.error("Found %d invalid examples", summary.error_count)
         sys.exit(1)
-    else:
-        log.info("All examples validated successfully.")
+    log.info("All examples validated successfully.")
 
-if __name__ == "__main__":
+
+def main(argv: Sequence[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-i", "--invalidonly", default=False, action="store_true", help="Only report invalid examples")
-    parser.add_argument("-s", "--sourceoutput", default=False, action="store_true", help="Output invalid example source")
-    parser.add_argument("-o", "--output", help="Output site directory")
-    args = parser.parse_args()
+    parser.add_argument(
+        "-i",
+        "--invalidonly",
+        action="store_true",
+        help="Only report invalid examples",
+    )
+    parser.add_argument(
+        "-s",
+        "--sourceoutput",
+        action="store_true",
+        help="Output invalid example source",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        help="Optional output root containing releases/ (defaults to checked-in data/releases/)",
+    )
+    parser.add_argument(
+        "--version",
+        default=NEXT_VERSION,
+        help="Release version whose shapes to validate against (default: 'next')",
+    )
+    args = parser.parse_args(argv)
 
-    if args.output:
-        schema.config.OUTPUTDIR = args.output
+    input_layout = InputLayout(constants.PROJECT_ROOT)
+    releases_layout: InputLayout | OutputLayout = (
+        OutputLayout(Path(args.output)) if args.output else input_layout
+    )
+    validate_examples(
+        examples=load_examples(input_layout),
+        invalid_only=args.invalidonly,
+        source_output=args.sourceoutput,
+        releases=Releases(releases_layout, input_layout.version()),
+        version=args.version,
+    )
 
-    examples = load_examples()
-    validate_examples(examples=examples, invalid_only=args.invalidonly, source_output=args.sourceoutput)
+
+if __name__ == "__main__":
+    main()

@@ -48,7 +48,7 @@ This page provides basic developer-oriented information about Schema.org. In par
 
 <h2 id="defs">Vocabulary Definition Files</h2>
 
-<p>To assist developers, files containing the definition of the current version of the Schema.org vocabulary is available for download in common RDF formats. In addition to the links below, older release versions can be found (under <code>data/releases/</code>) in <a href="https://github.com/schemaorg/schemaorg">GitHub</a>.
+<p>To assist developers, files containing the definition of the current version of the Schema.org vocabulary is available for download in common RDF formats. In addition to the links below, older release versions can be found (under <code>data/releases/</code>) in <a href="https://github.com/schemaorg/schemaorg">GitHub</a>.</p>
 
 <p>Select the file and format required and click Download.  The CSV format downloads are split across two files: <em>Types</em> includes definitions of Types and Enumeration Values, including lists of associated properties; <em>Properties</em> contains property definitions.<br/>
 <br/>
@@ -95,6 +95,7 @@ File <em>schemaorg-current-https</em> contains the definition of all terms in, a
 	</tr>
 	<tr><td colspan="3">
 		<div id="label"  style="padding: 5px;"></div>
+	</td></tr>
 	<tr><td colspan="3" style="text-align: center;">
 		<input type="button" onclick="dowloadfunc();" value="Download"/>
 	</td></tr>
@@ -130,6 +131,67 @@ File <em>schemaorg-current-https</em> contains the definition of all terms in, a
     <p>This file has been made available to enable the representation of the vocabulary in some OWL-based modeling tools.
       The mapping into OWL is an approximation, and should not be considered an authoritative definition for Schema.org's terms; see <a href="/docs/datamodel.html">datamodel page</a> for details.
       As an experimental feature, there are no expectations as to its interpretation by any third party tools.</p>
+
+   <h3 id="shapes">SHACL and ShEx Validation</h3>
+    <p>Each release includes experimental <a href="https://www.w3.org/TR/shacl/">SHACL</a> and <a href="https://shex.io/">ShEx</a>
+      shape files for validating RDF data against Schema.org's vocabulary. For the latest published release, these artifacts are
+      available under <code>/version/latest/</code> (and in GitHub under <code>data/releases/&lt;version&gt;/</code>):</p>
+    <ul>
+      <li><code><a href="/version/latest/schemaorg-shapes.shacl">schemaorg-shapes.shacl</a></code> - SHACL <code>sh:NodeShape</code> definitions (<code>http://schema.org/validation#ValidSchema&lt;Type&gt;</code>) targeting <code>http://schema.org/&lt;Type&gt;</code>, reflecting Schema.org's permissive <a href="/docs/datamodel.html">data model</a>.</li>
+      <li><code><a href="/version/latest/schemaorg-subclasses.shacl">schemaorg-subclasses.shacl</a></code> - <code>rdfs:subClassOf</code> triples (using <code>http://schema.org/</code> IRIs) needed so shapes on supertypes apply to subtypes.</li>
+      <li><code><a href="/version/latest/schemaorg-shapes.shexj">schemaorg-shapes.shexj</a></code> - ShExJ schema defining the corresponding <code>ValidSchema&lt;Type&gt;</code> shapes.</li>
+      <li><code><a href="/version/latest/schemaorgcontext.jsonld">schemaorgcontext.jsonld</a></code> - the Schema.org JSON-LD context (which sets <code>"@vocab": "http://schema.org/"</code>).</li>
+      <li><code><a href="/version/latest/httpequivs.ttl">httpequivs.ttl</a></code> - <code>owl:equivalentClass</code> and <code>owl:equivalentProperty</code> mappings between <code>http://schema.org/</code> and <code>https://schema.org/</code> IRIs.</li>
+    </ul>
+    <p><strong>Validation scope (SHACL):</strong> These experimental SHACL shapes are open-world and do not enforce
+      literal datatypes (<code>sh:datatype</code>), class constraints (<code>sh:class</code>), or closed-shape property lists
+      (<code>sh:closed</code>). Because every property constraint permits <code>:ValidSchemaText</code> (<code>sh:IRIOrLiteral</code>),
+      any literal or IRI is accepted on every property—validation mainly catches blank-node shape errors, and graphs with
+      zero nodes matching a target shape return <code>Conforms: True</code>.</p>
+    <p><strong>HTTP vs. HTTPS IRIs:</strong> The generated shapes target <code>http://schema.org/</code> IRIs. JSON-LD parsed with
+      <code>schemaorgcontext.jsonld</code> expands to <code>http://schema.org/</code> automatically. For Turtle or other RDF inputs
+      that use <code>https://schema.org/</code> IRIs, normalize term IRIs to <code>http://schema.org/</code> before validating
+      (the fastest option), or include <code>httpequivs.ttl</code> when running with OWL-RL equivalence reasoning.</p>
+    <p><strong>Validating with pySHACL:</strong> Pass <code>schemaorg-shapes.shacl</code> as <code>shacl_graph</code>,
+      <code>schemaorg-subclasses.shacl</code> as <code>ont_graph</code>, <code>inference="rdfs"</code>, and a raised
+      <code>max_validation_depth</code> (such as <code>200</code>) to avoid hitting pySHACL's default depth limit on
+      cross-linked cyclic graphs (cyclic graphs still emit <code>ShapeRecursionWarning</code> while returning
+      <code>Conforms: True</code>). For high-throughput batch validation, you can instead pre-materialize transitive
+      <code>rdf:type</code> superclasses from <code>schemaorg-subclasses.shacl</code> and run with <code>inference="none"</code>:</p>
+    <pre><code>import json
+from pathlib import Path
+import rdflib
+from pyshacl import validate
+
+context = json.loads(Path("schemaorgcontext.jsonld").read_text(encoding="utf-8"))
+doc = {
+    "@context": context["@context"],
+    "@type": "Person",
+    "name": "Jane Doe",
+    "email": "jane-doe@example.com",
+}
+
+data_graph = rdflib.Graph().parse(data=json.dumps(doc), format="json-ld")
+shacl_graph = rdflib.Graph().parse("schemaorg-shapes.shacl", format="turtle")
+ont_graph = rdflib.Graph().parse("schemaorg-subclasses.shacl", format="turtle")
+
+conforms, results_graph, results_text = validate(
+    data_graph,
+    shacl_graph=shacl_graph,
+    ont_graph=ont_graph,
+    inference="rdfs",
+    max_validation_depth=200,
+)
+print("Conforms:", conforms)
+if not conforms:
+    print(results_text)</code></pre>
+    <p><strong>Validating with ShEx:</strong> Load <code>schemaorg-shapes.shexj</code> into a ShEx 2.2-capable ShExJ validator
+      (such as <code>shex.js</code>) against RDF data using <code>http://schema.org/</code> IRIs. The generated schema uses
+      ShEx 2.2 <code>ShapeDecl</code> and <code>extends</code> constructs and omits top-level <code>@context</code> and
+      <code>start</code> declarations, so single-node validation requires specifying both a focus node and the target shape
+      <code>http://schema.org/validation#ValidSchema&lt;Type&gt;</code> (for example,
+      <code>http://schema.org/validation#ValidSchemaPerson</code>).</p>
+</section>
 
 		</article>
 

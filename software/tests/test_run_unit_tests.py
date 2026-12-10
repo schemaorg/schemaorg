@@ -1,0 +1,272 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import logging
+from pathlib import Path
+import sys
+import tempfile
+import textwrap
+import unittest
+from unittest.mock import patch
+
+from schemaorg.executor import TaskExecutor
+from schemaorg.progress import LogProgressReporter, NullProgressReporter
+from schemaorg.tasks.run_unit_tests import RunUnitTestsTask, _build_shards
+import scripts.runtests as runtests
+
+
+class TestRunUnitTestsTask(unittest.TestCase):
+    def setUp(self) -> None:
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.tests_dir = Path(temp_dir.name)
+        self.addCleanup(
+            lambda: [
+                sys.modules.pop(m, None)
+                for m in ("test_sample_ok", "test_sample_graphs")
+            ]
+        )
+
+        (self.tests_dir / "test_sample_ok.py").write_text(
+            textwrap.dedent("""\
+                import logging
+                import unittest
+                class SampleOkTests(unittest.TestCase):
+                    def test_pass(self) -> None:
+                        logging.getLogger("sample.pass").info("quiet-pass-info")
+                        logging.getLogger("sample.pass").warning("visible-pass-warn")
+                        self.assertEqual(1 + 1, 2)
+                    def test_fail(self) -> None:
+                        logging.getLogger("sample.fail").info("fail-info-detail")
+                        logging.getLogger("sample.fail").warning("fail-warn-detail")
+                        self.assertEqual(1, 2)
+                    def test_error(self) -> None:
+                        logging.getLogger("sample.err").info("error-info-detail")
+                        raise RuntimeError("boom")
+                    def test_subtest_fail(self) -> None:
+                        with self.subTest(case="bad-case"):
+                            logging.getLogger("sample.sub").info("subtest-info-detail")
+                            self.assertEqual("a", "b")
+                        with self.subTest(case="err-case"):
+                            raise ValueError("subtest exploded")
+                    @unittest.expectedFailure
+                    def test_unexpected_pass(self) -> None:
+                        self.assertEqual(1, 1)
+            """),
+            encoding="utf-8",
+        )
+        (self.tests_dir / "test_sample_graphs.py").write_text(
+            textwrap.dedent("""\
+                import unittest
+                class SampleGraphsTests(unittest.TestCase):
+                    def test_graph_check(self) -> None:
+                        self.assertTrue(True)
+            """),
+            encoding="utf-8",
+        )
+
+    def test_runs_all_tests_and_logs_failures_errors_and_subtests(self) -> None:
+        logger = logging.getLogger("test.run_unit_tests")
+        reporter = LogProgressReporter(logger=logger, log_steps=True)
+        with self.assertLogs(None, level=logging.INFO) as captured:
+            summary = RunUnitTestsTask(
+                tests_dir=self.tests_dir,
+                skip_basics=False,
+                progress=reporter,
+            ).run()
+
+        joined = "\n".join(captured.output)
+        self.assertEqual(summary.total_run, 6)
+        self.assertEqual(summary.failure_count, 2)
+        self.assertEqual(summary.error_count, 2)
+        self.assertEqual(summary.unexpected_success_count, 1)
+        self.assertFalse(summary.ok)
+        self.assertIn("(6/6 tests)", joined)
+        self.assertIn("ERROR in", joined)
+        self.assertIn("boom", joined)
+        self.assertIn("case='bad-case'", joined)
+        self.assertIn("subtest exploded", joined)
+        self.assertIn("UNEXPECTED SUCCESS in", joined)
+        self.assertNotIn("quiet-pass-info", joined)
+        self.assertIn(
+            "[test_sample_ok.SampleOkTests.test_pass] visible-pass-warn",
+            joined,
+        )
+        self.assertIn("fail-info-detail", summary.failures[0][1])
+        self.assertIn("fail-warn-detail", summary.failures[0][1])
+        self.assertIn("subtest-info-detail", summary.failures[1][1])
+        self.assertIn("error-info-detail", summary.errors[0][1])
+        self.assertNotIn("subtest-info-detail", summary.errors[1][1])
+
+    def test_forwards_passing_warnings_to_last_resort_when_root_has_no_handlers(
+        self,
+    ) -> None:
+        root = logging.getLogger()
+        saved_handlers = list(root.handlers)
+        saved_level = root.level
+        self.addCleanup(setattr, root, "handlers", saved_handlers)
+        self.addCleanup(root.setLevel, saved_level)
+        root.handlers = []
+        root.setLevel(logging.WARNING)
+
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf):
+            RunUnitTestsTask(
+                tests_dir=self.tests_dir,
+                skip_basics=False,
+                progress=NullProgressReporter(),
+            ).run()
+
+        err_out = stderr_buf.getvalue()
+        self.assertNotIn("quiet-pass-info", err_out)
+        self.assertIn(
+            "[test_sample_ok.SampleOkTests.test_pass] visible-pass-warn",
+            err_out,
+        )
+
+    def test_captures_info_under_warning_root_and_isolates_setup_class_errors(
+        self,
+    ) -> None:
+        iso_dir = self.tests_dir / "iso"
+        iso_dir.mkdir()
+        self.addCleanup(sys.modules.pop, "test_iso_logs", None)
+        (iso_dir / "test_iso_logs.py").write_text(
+            textwrap.dedent("""\
+                import logging
+                import unittest
+                class APassTests(unittest.TestCase):
+                    def test_warn_pass(self) -> None:
+                        logging.getLogger("iso.pass").info("pass-info-hidden")
+                        logging.getLogger("iso.pass").warning("pass-warn-stale")
+                class BFailTests(unittest.TestCase):
+                    def test_fail_info(self) -> None:
+                        logging.getLogger("iso.fail").info("fail-info-captured")
+                        self.fail("expected")
+                class CBrokenSetupTests(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        raise RuntimeError("setup boom")
+                    def test_never(self) -> None:
+                        pass
+            """),
+            encoding="utf-8",
+        )
+        root = logging.getLogger()
+        with self.assertLogs(None, level=logging.WARNING) as captured:
+            summary = RunUnitTestsTask(
+                tests_dir=iso_dir,
+                skip_basics=False,
+                progress=NullProgressReporter(),
+            ).run()
+            self.assertEqual(root.level, logging.WARNING)
+
+        joined = "\n".join(captured.output)
+        self.assertNotIn("pass-info-hidden", joined)
+        self.assertIn("pass-warn-stale", joined)
+        self.assertEqual(summary.failure_count, 1)
+        self.assertIn("fail-info-captured", summary.failures[0][1])
+        self.assertEqual(summary.error_count, 1)
+        self.assertNotIn("pass-warn-stale", summary.errors[0][1])
+        self.assertNotIn("fail-info-captured", summary.errors[0][1])
+
+    def test_skip_basics_runs_only_graphs_pattern(self) -> None:
+        summary = RunUnitTestsTask(
+            tests_dir=self.tests_dir,
+            skip_basics=True,
+            progress=NullProgressReporter(),
+        ).run()
+        self.assertEqual(summary.total_run, 1)
+        self.assertTrue(summary.ok)
+
+    def test_empty_directory_fails_and_restores_sys_path(self) -> None:
+        empty_dir = self.tests_dir / "empty"
+        empty_dir.mkdir()
+        path_before = list(sys.path)
+        logger = logging.getLogger("test.run_unit_tests.empty")
+        with self.assertLogs(logger, level=logging.ERROR) as captured:
+            summary = RunUnitTestsTask(
+                empty_dir, False, LogProgressReporter(logger, log_steps=False)
+            ).run()
+        self.assertEqual((summary.total_run, summary.ok), (0, False))
+        self.assertIn("No unit tests", "\n".join(captured.output))
+        self.assertEqual(sys.path, path_before)
+
+    def test_build_shards_respects_effective_workers_and_class_fixtures(
+        self,
+    ) -> None:
+        class _FixtureCase(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls) -> None:
+                pass
+
+            def test_1(self) -> None:
+                pass
+
+            def test_2(self) -> None:
+                pass
+
+            def test_3(self) -> None:
+                pass
+
+            def test_4(self) -> None:
+                pass
+
+            def test_5(self) -> None:
+                pass
+
+            def test_6(self) -> None:
+                pass
+
+            def test_7(self) -> None:
+                pass
+
+        class _PlainCase(unittest.TestCase):
+            def test_1(self) -> None:
+                pass
+
+            def test_2(self) -> None:
+                pass
+
+            def test_3(self) -> None:
+                pass
+
+            def test_4(self) -> None:
+                pass
+
+            def test_5(self) -> None:
+                pass
+
+            def test_6(self) -> None:
+                pass
+
+            def test_7(self) -> None:
+                pass
+
+        loader = unittest.TestLoader()
+        suite = unittest.TestSuite([
+            loader.loadTestsFromTestCase(_FixtureCase),
+            loader.loadTestsFromTestCase(_PlainCase),
+        ])
+
+        # Fallback (effective_workers == 1) keeps the whole suite in one shard.
+        ex = TaskExecutor(4)
+        with patch.object(TaskExecutor, "_can_fork", return_value=False):
+            single = _build_shards(suite, ex)
+        self.assertEqual(len(single), 1)
+        self.assertEqual(single[0].countTestCases(), 14)
+
+        # Parallel mode keeps setUpClass classes intact and shards plain ones.
+        with patch.object(TaskExecutor, "_can_fork", return_value=True):
+            parallel = _build_shards(suite, ex)
+        sizes = sorted(s.countTestCases() for s in parallel)
+        self.assertEqual(sizes, [3, 4, 7])
+
+    def test_runtests_cli_maps_summary_to_exit_code(self) -> None:
+        with self.assertLogs(runtests.log, level=logging.INFO):
+            self.assertEqual(runtests.main(str(self.tests_dir), argv=["--skipbasics"]), 0)
+            self.assertEqual(runtests.main(str(self.tests_dir), argv=[]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

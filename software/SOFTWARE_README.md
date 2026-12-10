@@ -30,36 +30,79 @@ To work on the vocabulary and run locally firstly clone the repository on a loca
 
 **_Note:_** The python application only runs under **_Python 3.11 or above_** which should be preinstalled on the local system.
 
-It is recommended that a Python virtual environment is created to avoid conflicts with other python activities on your system. For further information on how to create virtual environments see: https://docs.python.org/3.7/library/venv.html
+It is recommended that a Python virtual environment is created to avoid conflicts with other python activities on your system. For further information on how to create virtual environments see: https://docs.python.org/3/library/venv.html
 
+    python3 -m venv .venv
+    source .venv/bin/activate
 
-The python environment for schemaorg depends on a small number of python libraries. To install these run the following command in the root `schemaorg` directory:
+**Installing the software**
 
-    pip install -r software/requirements.txt
+The project is described by `software/pyproject.toml`, which declares both the
+third-party dependencies and the schema.org packages themselves. Install it in
+editable mode so that your local edits take effect immediately:
 
-All commands and scripts should be run from in the root `schemaorg` directory.
+    pip install -e software
+
+The editable install puts the `software` directory on the Python path, which is
+what allows the scripts to import `schemaorg`, `SchemaExamples`
+and `util` regardless of where you invoke them from.
+
+To also get the development tooling (`mypy`, `pytest`), install the `dev` extra:
+
+    pip install -e "software[dev]"
+
+All commands and scripts should be run from in the root `schemaorg` directory,
+with the virtual environment activated.
+
+**Script aliases**
+
+The install also creates a set of command aliases in the virtual environment,
+which can be used instead of the script paths:
+
+| Alias             | Equivalent script                     |
+| ----------------- | ------------------------------------- |
+| `build_site`      | `./software/scripts/buildsite.py`     |
+| `build_schema`    | `./software/scripts/buildfiles.py`    |
+| `build_term_list` | `./software/scripts/buildtermlist.py` |
+| `reorg`           | `./software/scripts/reorg.py`         |
+| `run_tests`       | `./software/scripts/runtests.py`      |
+| `dev_server`      | `./software/scripts/devserv.py`       |
+
+Both forms are equivalent; the script paths are used throughout the rest of this
+document.
 
 **Module Not Found Errors**
 If when running local scripts you receive an error of this form:
 
     ModuleNotFoundError: No module named 'module_name'
 
-There are two common causes. Either your Python environment is not correctly set to 3.11 or above, or it does not contain all the required modules which may be because new dependencies have been added or changed.  To confirm you have the correct modules loaded, run again the command:
+There are three common causes. Either your Python environment is not correctly
+set to 3.11 or above, or your virtual environment is not activated, or the
+install is stale because dependencies or packages have been added or changed.
+To confirm you have the correct modules loaded, run again the command:
 
-    pip install -r software/requirements.txt
+    pip install -e software
 
 **Initial Build**
 Once a local version of the repository has been cloned, in to an appropriate python environment, initially run the following command:
 
     ./software/scripts/buildsite.py -a
 
-This will create a local working copy of the schema.org website in the local `site` directory. Dependent on the configuration of your system, this will take between 5-20 minutes. Note, this full build is only needed initially, or when significant changes have been made and prior to deploying a new version.  See below for details on how to build individual files and pages.
+This will create a local working copy of the schema.org website (targeting `next` by default) in `software/site`. Dependent on the configuration of your system, this will take between 5-20 minutes. Note, this full build is only needed initially or when significant changes have been made; prior to deploying a published production release, run `./software/scripts/buildsite.py -a --version latest`. See below for details on how to build individual files and pages.
 
-**buildsite.py**
+**buildfiles.py (`build_schema`)**
 
-The `buildsite.py` script creates and manages a local image of the Schema.org website as a set of static html pages and download files in the `site` directory. It constructs these from local working copies of the files in the repository. The contents of the `site` directory are **not** committed and stored in the repository.  The `site` directory image has two main purposes:
+The checked-in directory `data/releases/next/` tracks the 9 generated `next` schema files (`schemaorg-all-https.ttl`, `schemaorg-current-https.ttl`, JSON-LD context, OWL, HTTP equivalents, ShEx/SHACL shapes, and examples) corresponding to the current `.ttl` definitions, examples, and exporter code (official numbered releases via `--version X.Y` generate all 35 files across protocols and formats). Whenever you modify schema definitions, examples, or renderers, regenerate `data/releases/next/` before committing:
+
+    ./software/scripts/buildfiles.py
+
+CI verifies that running `buildfiles.py` produces zero diff in `data/releases/next/`.
+
+**buildsite.py (`build_site`)**
+
+The `buildsite.py` script creates and manages a local image of the Schema.org website as static HTML pages and `docs/*` supporting files in `software/site` (defaulting to `--version next`; pass `--version latest` or `--version X.Y` to render against a published release). The contents of `software/site` are **not** committed to the repository. The `site` directory image has two main purposes:
     1) It provides a local work-in-progress representation of the website for local testing and debug (see below) and;
-    2) It provides an image of the website that is used for deployment to GCloud for wider access and the production Schema.org site.
+    2) It provides an image of the website that is used for deployment to GCloud (`deploy2gcloud.sh` stages `data/releases/` automatically during upload).
 
 Running Locally
 ===============
@@ -68,7 +111,7 @@ To locally serve as a website, run:
 
     ./software/scripts/devserv.py
 
-This will serve the site from the `localhost:8080` address. Use options `--host` and `--port` to change this.
+This serves `software/site` on `localhost:8080` and maps `/version/<ver>/...` (including `/version/next/...` and `/version/latest/...`) directly to `data/releases/<ver>/...` without copying release archives into `software/site`. Use options `--host` and `--port` to change the bind address.
 
 Open a browser, on the same system, to `localhost:8080` to see the locally served site.
 
@@ -76,12 +119,15 @@ Open a browser, on the same system, to `localhost:8080` to see the locally serve
 Testing Locally
 ===============
 
-Locally one can run tests that assert that the schema is self-consistent, and that examples actually satisfy the schema defined in RDF:
+Locally one can regenerate `data/releases/next/`, run unit tests, and validate all JSON-LD examples against the generated SHACL shapes:
 
-    software/scripts/buildsite.py -a -r --shacltests
+    ./software/scripts/buildfiles.py
+    ./software/scripts/runtests.py
+    ./software/scripts/validate_examples_shacl.py
 
-This will auto-build the entire site (`-a`), run the tests (`-r`) as well as
-validate the examples (`--shacltests`).
+To also auto-build the full HTML site and run both test suites in one pass:
+
+    ./software/scripts/buildsite.py -a -r --shacltests
 
 
 Deploying to GCloud
@@ -105,18 +151,18 @@ the Turtle format (`.ttl`) subset that we use to represent schemas.
 
 See also wiki: https://github.com/schemaorg/schemaorg/wiki/Contributing
 
-The build scripts use a single configuration file `versions.json` to control the version of schema.org release that is built.  To change that version the `schemaversion` value should be set to the new version and a matching entry should be added to the `releaseLog` section.  If a version is not yet ready for release, the convention is to substitute `XX` in the date section.  eg. `"11.2": "2020-XX-XX",`.
+`versions.json` records published numbered releases (`schemaversion` and `releaseLog`). Ongoing unreleased edits target `data/releases/next/` by default without modifying `versions.json`. When cutting an official numbered release, record it via `./software/scripts/schemaversion.py --add X.Y --date YYYY-MM-DD` and generate `data/releases/X.Y/` via `./software/scripts/buildfiles.py --version X.Y`.
 
-If the version number or date has been changed, a full build of the site is required, to reflect that change:
+If the published version has changed and you want `software/site` rendered against that published release:
 
-    ./software/scripts/buildsite.py -a
+    ./software/scripts/buildsite.py -a --version latest
 
 Vocabulary Definition and Examples Files
 ========================================
 
-Definitions of the vocabulary terms are held in `.ttl` files stored either in the `./data` or `./data/ext/*` directories.  The vocabulary produced is the result of combining the contents of all `.ttl` files found in those directories into a single RDF graph.
+Definitions of the vocabulary terms are held in `.ttl` files stored either in the `./data` or `./data/ext/*` directories.  The vocabulary produced is the result of combining the contents of all `.ttl` files found in those directories into a single RDF graph. See [CONTRIBUTING.md](CONTRIBUTING.md) (and [how we work](https://schema.org/docs/howwework.html#whenpending)) for where to put new or modified term definitions.
 
-Files containing the examples used on the term pages are held in files of the pattern `*examples.txt` stored either in the `./data` or `./data/ext/*` directories.
+Files containing the examples used on the term pages are held in files of the pattern `*examples.txt` stored either in the `./data` or `./data/ext/*` directories. Every example must start its `TYPES:` line with a globally unique authored `#<id>` token (such as `#eg-NNNN` zero-padded to 4 digits or `#eg-<issue>`); IDs are validated for uniqueness on load, determine lexical ordering per term page, and serve as persistent `#eg-...` anchor deep-links. See `software/SchemaExamples/README.md` for format details.
 
 Building Individual Files Documents and Term Pages
 ==================================================
@@ -126,20 +172,22 @@ For details see the output of the command `./software/scripts/buildsite.py -h`. 
 
 * `./software/scripts/buildsite.py -t Book sameAs`  Would rebuild the *Book* and *sameAs* term pages.
 * `./software/scripts/buildsite.py -t All`  Would rebuild all term pages.
-* `./software/scripts/buildsite.py -f Owl` Would rebuild the file `docs/schemaorg.owl` file.
-* `./software/scripts/buildsite.py -f RDFExport.turtle` Would rebuild the Turtle format vocabulary definition files.
-* `./software/scripts/buildsite.py -f All` Would rebuild all output and definition files.
+* `./software/scripts/buildsite.py -f All` Would rebuild all `docs/*` supporting files (`docs/schemaorg.owl`, `docs/jsonldcontext.jsonld`, `docs/sitemap.xml`, `docs/tree.jsonld`, `docs/jsoncounts.json`).
+* `./software/scripts/buildfiles.py` Rebuilds the 9 `next` schema release files in `data/releases/next/` (use `--version X.Y` for all 35 numbered release files).
 * `./software/scripts/buildsite.py -s` Would copy any static docs pages, css files etc. into the `site`.
 * `./software/scripts/buildsite.py -d PendingHome` Would rebuild the home page for the pending section (`docs/pending.home.html`).
 * `./software/scripts/buildsite.py -d All` Would rebuild all dynamically created docs files.
 
 Changes to created pages are immediately reflected in the output of the local `./software/scripts/devserv.py` server, without the need for a restart. You may need to do a full refresh of a page to see changes, because of browser caching.
 
-Whenever any changes or additions are made to .ttl files, examples files, documents or other files in the docs directory, these will need to be reflected into the `site` directory using `buildsite.py`.
+Whenever any changes or additions are made to `.ttl` files, examples files, documents, or other files in `docs/`, reflect them into `software/site` using `buildsite.py`. Because site builds read vocabulary terms from `data/releases/<version>/schemaorg-all-https.ttl` (default `next`), regenerate `data/releases/next/` first after editing `.ttl` files:
 
-In a local development process, defining new types, properties, or changing wording for instance, it would only be necessary to build/rebuild the relevant term pages to see the effects via the website locally served by`./software/scripts/devserv.py`.
+    ./software/scripts/buildfiles.py
+    ./software/scripts/buildsite.py -t <Term>
 
-_Note:_ **Remember** to run the `buildsite.py` with the `-a` option prior to a deployment or release, to reflect all potential changes (including those pulled from the repository) in the local system into the `site` website image.
+For example-only or wording changes once `data/releases/next/` is up to date, rebuilding just the affected term pages with `./software/scripts/buildsite.py -t <Term>` is sufficient to preview them via `./software/scripts/devserv.py`.
+
+_Note:_ **Remember** to run `./software/scripts/buildsite.py -a --version latest` prior to a production deployment or release (or `./software/scripts/buildsite.py -a` for a `next` preview deployment) so `software/site` reflects all current changes.
 
 Releasing New Production Releases of the Site
 =============================================
@@ -177,10 +225,11 @@ From Amazon AWS Management Console - https://console.aws.amazon.com
 
 Command line commands:
  * `sudo apt-get update && sudo apt-get upgrade`
- * `sudo apt-get install git python3-pip`
+ * `sudo apt-get install git python3-pip python3-venv`
  * `git clone https://github.com/schemaorg/schemaorg.git`
  * `cd schemaorg`
- * `pip3 install -r software/requirements.txt`
+ * `python3 -m venv .venv && source .venv/bin/activate`
+ * `pip install -e software`
  * `./software/scripts/buildsite.py -a`
 
  To serve local version of Schema.org site for web access:

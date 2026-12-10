@@ -1,131 +1,59 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""Export a CSV summary of examples linked to one or more schema.org terms."""
+
+from __future__ import annotations
 
 import argparse
-import csv
-import io
-import os
-import sys
+from collections.abc import Sequence
+import logging
+from pathlib import Path
 
-if os.getcwd() not in sys.path:
-    sys.path.insert(1, os.getcwd())
-import software
-
+from schemaorg import constants
+from schemaorg.graph_loader import GraphLoader
+from schemaorg.layout import InputLayout, Issues
+from schemaorg.model import VocabularyLoader
+from schemaorg.progress import LogProgressReporter
+from schemaorg.tasks.export_term_examples import ExportTermExamplesTask
 from SchemaExamples.schemaexamples import SchemaExamples
-from SchemaTerms.sdotermsource import SdoTermSource
-import util.textutils as textutils
 
-if not SdoTermSource.SOURCEGRAPH:
-    print("Loading triples files")
-    SdoTermSource.loadSourceGraph("default")
-    print(
-        "loaded %s triples - %s terms"
-        % (len(SdoTermSource.sourceGraph()), len(SdoTermSource.getAllTerms()))
-    )
-
-workingterms = []
+log: logging.Logger = logging.getLogger(__name__)
 
 
-def getterms(term, recursive):
-    global workingterms
-
-    termlist = []
-    for ts in term:
-        termlist.extend(ts)
-
-    for t in termlist:
-        term = SdoTermSource.getTerm(t)
-        if not term:
-            print("No such term: %s" % t)
-            continue
-        addtoworking(term.id)
-
-        if recursive:
-            addrecursive(term)
-
-
-def addtoworking(term):
-    global workingterms
-    if term not in workingterms:
-        workingterms.append(term)
-
-
-def addrecursive(term):
-    for t in term.subs:
-        addtoworking(t)
-        addrecursive(SdoTermSource.getTerm(t))
-
-
-def getexamples(terms):
-    for t in terms:
-        examples = SchemaExamples.examplesForTerm(t)
-        addtoworkingex(examples)
-
-
-workingex = []
-
-
-def addtoworkingex(examples):
-    for e in examples:
-        if e not in workingex:
-            workingex.append(e)
-
-
-def buildoutput(workingex, fname):
-    workingex = sorted(workingex, key=lambda x: (x.keyvalue))
-
-    buildcsvoutput(workingex, fname)
-
-
-def buildcsvoutput(workingex, fname):
-    if not fname.endswith(".csv"):
-        fname = fname + ".csv"
-
-    data = []
-    fields = ["Example Id", "Source File", "Linked to Terms"]
-    for e in workingex:
-        row = {}
-        row["Example Id"] = e.keyvalue
-        row["Source File"] = e.getMeta("source")
-        row["Linked to Terms"] = textutils.Array2String(e.terms)
-        data.append(row)
-
-    csvout = io.StringIO()
-    print("examples4term: Writing to: %s" % fname)
-
-    csvfile = open(fname, "w")
-    writer = csv.DictWriter(
-        csvout, fieldnames=fields, quoting=csv.QUOTE_ALL, lineterminator="\n"
-    )
-    writer.writeheader()
-    for row in data:
-        writer.writerow(row)
-    csvfile.write(csvout.getvalue())
-    csvfile.close()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+def main(argv: Sequence[str] | None = None) -> None:
+    logging.basicConfig(level=logging.INFO)
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "-t",
         "--term",
         required=True,
         default=[],
-        action="append",
-        nargs="*",
-        help="Term to use(repeatable)",
+        action="extend",
+        nargs="+",
+        help="Term to use (repeatable)",
     )
     parser.add_argument(
         "-r",
         "--recursive",
-        default=False,
         action="store_true",
-        help="Use tern=m and subtypes",
+        help="Use term and subtypes",
     )
-    parser.add_argument("-o", "--output", required=True, help="csv output file")
-    args = parser.parse_args()
+    parser.add_argument("-o", "--output", required=True, help="CSV output file")
+    args = parser.parse_args(argv)
 
-    getterms(args.term, args.recursive)
-    getexamples(workingterms)
-    fname = args.output
-    buildoutput(workingex, fname)
+    input_layout = InputLayout(constants.PROJECT_ROOT)
+    graph = GraphLoader.load(Issues(input_layout).get_ttl_files())
+    vocab = VocabularyLoader(graph).load()
+    examples = SchemaExamples.from_layout(input_layout)
+
+    ExportTermExamplesTask(
+        vocab=vocab,
+        examples=examples,
+        term_names=args.term,
+        recursive=args.recursive,
+        output_path=Path(args.output),
+        progress=LogProgressReporter(logger=log, log_steps=False),
+    ).run()
+
+
+if __name__ == "__main__":
+    main()

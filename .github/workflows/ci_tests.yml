@@ -4,13 +4,11 @@ name: CI
 
 # Controls when the action will run. 
 on:
-  # Triggers the workflow on push or pull request events but only for the main branch
+  # Triggers the workflow on all pull requests and on pushes to main
   push:
-    branches: 
-      - "*"
+    branches:
+      - main
   pull_request:
-    branches: 
-      - "*"
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -21,31 +19,49 @@ jobs:
   build:
     # The type of runner that the job will run on
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '>=3.12']
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Setup python environment
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.x'
+          python-version: ${{ matrix.python-version }}
       
       # Install python dependencies
       - name: Install python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r software/requirements.txt
+          pip install -e software
 
-      # Local tests prepare
-      - name: Local Tests prepare
+      # Verify checked-in 'next' release artifacts match current sources
+      - name: Verify data/releases/next is up to date
         run: |
-          software/scripts/buildsite.py -e -f RDFExport.nquads Context Examples
-          mkdir software/site/releases/LATEST
-          (cd software/site/releases/`software/scripts/schemaversion.py`; cp -r * ../LATEST)
-      
-      # Run local tests
-      - name: Run local tests
-        run: software/scripts/buildsite.py -r --shacltests
+          software/scripts/buildfiles.py
+          untracked=$(git ls-files --others --exclude-standard data/releases/next/)
+          if ! git diff --exit-code data/releases/next/ || [ -n "$untracked" ]; then
+            [ -n "$untracked" ] && printf '\nUntracked files in data/releases/next/:\n%s\n' "$untracked" >&2
+            printf '%s\n' \
+              "" \
+              "This PR modified schema definitions, examples, or exporters without regenerating the checked-in 'next' release." \
+              "Run:" \
+              "  build --no-site    # or: ./software/scripts/build.py --no-site" \
+              "  git add data/releases/next/" \
+              "and commit the result. Setup and details:" \
+              "  https://github.com/schemaorg/schemaorg/blob/main/software/SOFTWARE_README.md" >&2
+            echo "::error::data/releases/next/ is out of date"
+            exit 1
+          fi
+
+      # Run unit tests and SHACL example validation
+      - name: Run local tests and SHACL validation
+        run: |
+          software/scripts/runtests.py
+          software/scripts/validate_examples_shacl.py

@@ -1,210 +1,94 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
+"""Compare vocabulary terms and triples between two schema.org releases or sources."""
+
+from __future__ import annotations
 
 import argparse
-import codecs
-import dev_appserver
-import io
+from collections.abc import Sequence
 import logging
-from os import getenv
-from os.path import expanduser
-import os
-from rdflib import Graph, RDF, RDFS
-from rdflib.term import URIRef
-import rdflib
-import sdoapp
 import sys
 
-if os.getcwd() not in sys.path:
-    sys.path.insert(1, os.getcwd())
-import software
+from schemaorg import constants
+from schemaorg.layout import InputLayout
+from schemaorg.progress import LogProgressReporter
+from schemaorg.tasks.compare_vocabulary import CompareVocabularyTask
 
-# Ensure that the google.appengine.* packages are available
-# in tests as well as all bundled third-party packages.
-dev_appserver.fix_sys_path()
-
-from api import *
-from api import (
-    getMasterStore,
-    read_extensions,
-    read_schemas,
-)
-from apirdflib import getNss
-
-logging.basicConfig(level=logging.INFO)
-log = logging.getLogger(__name__)
-
-parser = argparse.ArgumentParser()
-parser.add_argument(
-    "-e",
-    "--exclude",
-    default=[[]],
-    action="append",
-    nargs="*",
-    help="Exclude graph(s) [core|extensions|bib|auto|meta|{etc} (Repeatable)",
-)
-parser.add_argument(
-    "-i",
-    "--include",
-    default=[[]],
-    action="append",
-    nargs="*",
-    help="Include graph(s) [core|extensions|bib|auto|meta|{etc} (Repeatable) overrides exclude",
-)
-parser.add_argument(
-    "-t", "--triples", default="No", help="Show triple differences Yes|No. Default No"
-)
-parser.add_argument(
-    "-n", "--names", default="No", help="List term names Yes|No. Default No"
-)
-args = parser.parse_args()
-showDiffs = False
-if args.triples.lower() == "yes":
-    showDiffs = True
-showNames = False
-if args.names.lower() == "yes":
-    showNames = True
+log: logging.Logger = logging.getLogger(__name__)
 
 
-def getCurrentGraph():
-    currentGraph = Graph()
-    skiplist = []
-    for e in args.exclude:
-        for s in e:
-            if s == "core":
-                skiplist.append("http://schema.org/")
-            elif s == "extensions":
-                for i in sdoapp.ENABLED_EXTENSIONS:
-                    skiplist.append(getNss(i))
-            else:
-                skiplist.append(getNss(s))
-
-    for e in args.include:
-        for s in e:
-            if s == "core" and "http://schema.org/" in skiplist:
-                skiplist.remove("http://schema.org/")
-            elif s == "extensions":
-                for i in sdoapp.ENABLED_EXTENSIONS:
-                    if getNss(i) in skiplist:
-                        skiplist.remove(getNss(i))
-            elif getNss(s) in skiplist:
-                skiplist.remove(getNss(s))
-
-    store = getMasterStore()
-    read_schemas(loadExtensions=True)
-    read_extensions(sdoapp.ENABLED_EXTENSIONS)
-    graphs = list(store.graphs())
-
-    gs = sorted(list(store.graphs()), key=lambda u: u.identifier)
-
-    for g in gs:  # Put core first
-        if str(g.identifier) == "http://schema.org/":
-            gs.remove(g)
-            gs.insert(0, g)
-            break
-
-    for g in gs:
-        id = str(g.identifier)
-        if not id.startswith("http://"):  # skip some internal graphs
-            continue
-        if id in skiplist:  # Skip because we have been asked to
-            continue
-
-        currentGraph += g
-    return currentGraph
+def _parse_bool_arg(value: str | bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    lowered = value.strip().lower()
+    if lowered in ("yes", "true", "1", "y"):
+        return True
+    if lowered in ("no", "false", "0", "n"):
+        return False
+    raise argparse.ArgumentTypeError(f"Expected Yes or No, got {value!r}")
 
 
-def getPreviousGraph(sources):
-    graph = Graph()
-    parse_errors = rdflib.Graph()
-    for s in sources:
-        graph.parse(s, format="rdfa", pgraph=parse_errors)
+def main(argv: Sequence[str] | None = None) -> None:
+    logging.basicConfig(level=logging.INFO)
 
-    return graph
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "-p",
+        "--previous",
+        help="Previous release version or path (default: previous release in versions.json)",
+    )
+    parser.add_argument(
+        "-c",
+        "--current",
+        help="Current release version, 'source', or path (default: working-tree source TTLs)",
+    )
+    parser.add_argument(
+        "-e",
+        "--exclude",
+        default=[],
+        action="extend",
+        nargs="*",
+        help="Exclude layer(s) [core|extensions|pending|attic|meta|auto|bib|...] (repeatable)",
+    )
+    parser.add_argument(
+        "-i",
+        "--include",
+        default=[],
+        action="extend",
+        nargs="*",
+        help="Include layer(s), overriding --exclude (repeatable)",
+    )
+    parser.add_argument(
+        "-t",
+        "--triples",
+        nargs="?",
+        const=True,
+        default=False,
+        type=_parse_bool_arg,
+        help="Show triple differences (Yes/No or flag)",
+    )
+    parser.add_argument(
+        "-n",
+        "--names",
+        nargs="?",
+        const=True,
+        default=False,
+        type=_parse_bool_arg,
+        help="List added, dropped, and changed term names (Yes/No or flag)",
+    )
+    args = parser.parse_args(argv)
 
-
-def termsInGraph(g):
-    """terms that are not defined as properties or types, stringified."""
-    _terms = []
-    # g.bind("rdf",RDF)
-    # g.bind("rdfs",RDFS)
-    for s, p, o in g.triples((None, RDF.type, None)):
-        if s not in _terms:
-            _terms.append(str(s))
-    return _terms
-
-
-def compareCommonTerms(terms, buff):
-    global currentGraph, previousGraph, showDiffs
-    currentGraph.bind("schema", "http://schema.org/")
-    currentGraph.bind("dc", "http://purl.org/dc/terms/")
-    currentGraph.bind("rdf", RDF)
-    currentGraph.bind("rdfs", RDFS)
-    changedCount = 0
-    for t in sorted(terms):
-        c = Graph()
-        p = Graph()
-        for trip in currentGraph.triples((URIRef(t), None, None)):
-            c.add(trip)
-        for trip in previousGraph.triples((URIRef(t), None, None)):
-            p.add(trip)
-        newg = c - p
-        dropg = p - c
-        if len(newg) > 0 or len(dropg) > 0:
-            changedCount += 1
-            buff.write("   Changed term: %s\n" % t)
-            if showDiffs:
-                for s, p, o in newg.triples((None, None, None)):
-                    buff.write(
-                        "       New:     %s %s %s\n"
-                        % (str(s), currentGraph.qname(p), o)
-                    )
-                for s, p, o in dropg.triples((None, None, None)):
-                    buff.write(
-                        "       Dropped: %s %s %s\n"
-                        % (str(s), currentGraph.qname(p), o)
-                    )
-    return changedCount
-
-
-currentGraph = None
-previousGraph = None
-
-UTF8Writer = codecs.getwriter("utf8")
-sys.stdout = UTF8Writer(sys.stdout)
+    report = CompareVocabularyTask(
+        input_layout=InputLayout(constants.PROJECT_ROOT),
+        previous_spec=args.previous,
+        current_spec=args.current,
+        exclude_layers=args.exclude,
+        include_layers=args.include,
+        show_names=args.names,
+        show_triples=args.triples,
+        progress=LogProgressReporter(logger=log, log_steps=False),
+    ).run()
+    sys.stdout.write(report.formatted_report)
 
 
 if __name__ == "__main__":
-    currentGraph = getCurrentGraph()
-    previousGraph = getPreviousGraph(
-        [
-            "https://raw.github.com/schemaorg/schemaorg/sdo-phobos/data/schema.rdfa",
-            "https://raw.github.com/schemaorg/schemaorg/sdo-phobos/data/ext/auto/auto.rdfa",
-            "https://raw.github.com/schemaorg/schemaorg/sdo-phobos/data/ext/bib/bsdo-1.0.rdfa",
-            "https://raw.github.com/schemaorg/schemaorg/sdo-phobos/data/ext/bib/comics.rdfa",
-        ]
-    )
-
-    curTypes = set(termsInGraph(currentGraph))
-    prevTypes = set(termsInGraph(previousGraph))
-
-    print("Current terms count %s" % len(curTypes))
-    print("Previous terms Count %s" % len(prevTypes))
-
-    new = curTypes.difference(prevTypes)
-    dropped = prevTypes.difference(curTypes)
-    common = curTypes.intersection(prevTypes)
-
-    print("==========   Terms  ================")
-    print("Dropped terms %s" % len(dropped))
-    if showNames:
-        for i in sorted(dropped):
-            print("   Dropped term %s" % i)
-    print("New terms %s" % len(new))
-    if showNames:
-        for i in sorted(new):
-            print("   New term %s" % i)
-
-    buff = io.StringIO()
-    print("Changed terms %s" % compareCommonTerms(common, buff))
-    if showNames:
-        print(buff.getvalue())
+    main()

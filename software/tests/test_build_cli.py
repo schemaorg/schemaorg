@@ -1,0 +1,508 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from schemaorg.executor import SEQUENTIAL
+from schemaorg.layout import InputLayout
+from schemaorg.progress import NullProgressReporter
+import scripts.build as build_cli
+
+_MINI_TTL = """
+@prefix : <https://schema.org/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+:Thing a rdfs:Class ; rdfs:label "Thing" ; rdfs:comment "Generic item." .
+:DataType a rdfs:Class ; rdfs:label "DataType" ; rdfs:subClassOf rdfs:Class .
+:Text a :DataType, rdfs:Class ; rdfs:label "Text" .
+:name a rdf:Property ; rdfs:label "name" ; :domainIncludes :Thing ; :rangeIncludes :Text .
+"""
+
+_MINI_EXAMPLE = """TYPES: #eg-1 Thing
+PRE-MARKUP:
+A thing.
+JSON:
+{
+  "@context": "https://schema.org/",
+  "@type": "Thing",
+  "name": "Widget"
+}
+"""
+
+_DOCS_TEMPLATES = (
+    "Home.j2",
+    "PendingHome.j2",
+    "AtticHome.j2",
+    "AutoHome.j2",
+    "BibHome.j2",
+    "Health-lifesciHome.j2",
+    "MetaHome.j2",
+    "Schemas.j2",
+    "Full.j2",
+    "FullRelease.j2",
+    "Collabs.j2",
+    "Collab.j2",
+)
+
+
+def _create_mini_repo(root: Path, test_passes: bool = True) -> tuple[Path, Path]:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "versions.json").write_text(
+        json.dumps({
+            "schemaversion": "30.1",
+            "releaseLog": {"30.1": "2026-09-16"},
+        }),
+        encoding="utf-8",
+    )
+    data_dir = root / "data"
+    data_dir.mkdir(parents=True)
+    (data_dir / "schema.ttl").write_text(_MINI_TTL, encoding="utf-8")
+    (data_dir / "examples.txt").write_text(_MINI_EXAMPLE, encoding="utf-8")
+
+    docs_dir = root / "docs"
+    docs_dir.mkdir(parents=True)
+    (docs_dir / "about.html").write_text("<html>about</html>", encoding="utf-8")
+
+    gcloud_dir = root / "software/gcloud"
+    gcloud_dir.mkdir(parents=True)
+    (gcloud_dir / "handlers-template.yaml").write_text(
+        "ver: {{ver}}\n", encoding="utf-8"
+    )
+
+    templates_dir = root / "templates"
+    inserts_dir = templates_dir / "static-doc-inserts"
+    inserts_dir.mkdir(parents=True)
+    (inserts_dir / "sdi-head.html").write_text("", encoding="utf-8")
+    (templates_dir / "terms").mkdir(parents=True)
+    (templates_dir / "terms/TermPage.j2").write_text(
+        "<h1>{{ term.id }}</h1>", encoding="utf-8"
+    )
+    docs_tpl = templates_dir / "docs"
+    docs_tpl.mkdir(parents=True)
+    for tpl_name in _DOCS_TEMPLATES:
+        (docs_tpl / tpl_name).write_text("<html>{{ title|default('') }}</html>", encoding="utf-8")
+
+    tests_dir = root / "software/tests"
+    tests_dir.mkdir(parents=True)
+    body = "self.assertTrue(True)" if test_passes else "self.fail('boom')"
+    mod_name = f"test_mini_{'pass' if test_passes else 'fail'}_{abs(hash(root))}"
+    (tests_dir / f"{mod_name}.py").write_text(
+        "import unittest\n"
+        "class MiniTest(unittest.TestCase):\n"
+        f"    def test_one(self):\n        {body}\n",
+        encoding="utf-8",
+    )
+    return root / "software/site", tests_dir
+
+
+class TestBuildCliParsing(unittest.TestCase):
+    def test_defaults_enable_all_four_stages(self) -> None:
+        opts = build_cli.parse_args([])
+        self.assertTrue(opts.schema)
+        self.assertTrue(opts.site)
+        self.assertTrue(opts.tests)
+        self.assertTrue(opts.validate)
+        self.assertIsNone(opts.output_dir)
+        self.assertEqual(opts.version, "next")
+        self.assertTrue(opts.clean)
+        self.assertEqual(opts.terms, ())
+        self.assertEqual(opts.pages, ())
+        self.assertIsNone(opts.jobs)
+
+    def test_boolean_toggles_and_custom_flags(self) -> None:
+        opts = build_cli.parse_args([
+            "--no-schema",
+            "--no-site",
+            "--no-tests",
+            "--no-validate",
+            "-o",
+            "/tmp/custom-sdo",
+            "--version",
+            "30.1",
+            "--no-clean",
+            "--terms",
+            "Person",
+            "Event",
+            "--pages",
+            "Home",
+            "-j",
+            "2",
+        ])
+        self.assertFalse(opts.schema)
+        self.assertFalse(opts.site)
+        self.assertFalse(opts.tests)
+        self.assertFalse(opts.validate)
+        self.assertEqual(opts.output_dir, Path("/tmp/custom-sdo"))
+        self.assertEqual(opts.version, "30.1")
+        self.assertFalse(opts.clean)
+        self.assertEqual(opts.terms, ("Person", "Event"))
+        self.assertEqual(opts.pages, ("Home",))
+        self.assertEqual(opts.jobs, 2)
+
+    def test_rejects_empty_output_dir(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                build_cli.parse_args(["-o", ""])
+            with self.assertRaises(SystemExit):
+                build_cli.parse_args(["-o", "   "])
+
+
+class TestBuildCliExecution(unittest.TestCase):
+    def test_custom_output_dir_redirects_schema_and_site_without_self_wipe(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            out_dir = Path(tmp) / "custom_out"
+            default_site, tests_dir = _create_mini_repo(root)
+
+            out_dir.mkdir()
+            (out_dir / ".gitkeep").write_text("", encoding="utf-8")
+            stale = out_dir / "stale.txt"
+            stale.write_text("old", encoding="utf-8")
+
+            opts = build_cli.parse_args(["-o", str(out_dir), "-j", "1"])
+            seq = SEQUENTIAL
+            rc = build_cli.run_build(
+                options=opts,
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=seq,
+            )
+
+            self.assertEqual(rc, 0)
+            self.assertFalse(stale.exists())
+            self.assertTrue((out_dir / ".gitkeep").is_file())
+            # Schema artifacts landed in custom_out/releases/next/ and survived Stage 4.
+            self.assertTrue(
+                (out_dir / "releases/next/schemaorg-all-https.ttl").is_file()
+            )
+            self.assertTrue(
+                (out_dir / "releases/next/schemaorgcontext.jsonld").is_file()
+            )
+            # Site artifacts landed in custom_out/ using fresh context/OWL.
+            self.assertTrue((out_dir / "docs/home.html").is_file())
+            self.assertTrue((out_dir / "docs/jsonldcontext.jsonld").is_file())
+            self.assertTrue((out_dir / "terms/types/T/Thing.html").is_file())
+            # Source repo data/releases and software/site stayed untouched.
+            self.assertFalse((root / "data/releases").exists())
+            self.assertFalse(default_site.exists())
+
+    def test_default_layout_writes_data_releases_and_software_site(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+
+            opts = build_cli.parse_args(["--no-tests", "-j", "1"])
+            seq = SEQUENTIAL
+            rc = build_cli.run_build(
+                options=opts,
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=seq,
+            )
+
+            self.assertEqual(rc, 0)
+            self.assertTrue(
+                (root / "data/releases/next/schemaorg-all-https.ttl").is_file()
+            )
+            self.assertTrue((default_site / "docs/home.html").is_file())
+            self.assertTrue(
+                (default_site / "terms/types/T/Thing.html").is_file()
+            )
+
+    def test_partial_terms_preserves_existing_site_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+            seq = SEQUENTIAL
+
+            # Build schema once into data/releases/next/.
+            rc0 = build_cli.run_build(
+                options=build_cli.parse_args(
+                    ["--no-site", "--no-tests", "--no-validate", "-j", "1"]
+                ),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=seq,
+            )
+            self.assertEqual(rc0, 0)
+
+            default_site.mkdir(parents=True)
+            keep_file = default_site / "existing.html"
+            keep_file.write_text("keep", encoding="utf-8")
+
+            rc = build_cli.run_build(
+                options=build_cli.parse_args([
+                    "--no-schema",
+                    "--no-tests",
+                    "--no-validate",
+                    "--terms",
+                    "Thing",
+                    "-j",
+                    "1",
+                ]),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=seq,
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(keep_file.is_file())
+            self.assertTrue(
+                (default_site / "terms/types/T/Thing.html").is_file()
+            )
+            self.assertFalse((default_site / "docs/home.html").exists())
+
+    def test_output_dir_containing_repo_refuses_to_clear(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+
+            with self.assertRaisesRegex(ValueError, "contains input root"):
+                build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["-o", str(root), "--no-tests", "--no-validate", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertTrue((root / "versions.json").is_file())
+
+    def test_failing_unit_tests_stops_build_early(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root, test_passes=False)
+            default_site.mkdir(parents=True)
+            keep_file = default_site / "existing.html"
+            keep_file.write_text("keep", encoding="utf-8")
+
+            with self.assertLogs("scripts.build", level="ERROR"):
+                rc = build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["--no-schema", "--no-validate", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertEqual(rc, 1)
+            self.assertTrue(keep_file.is_file())
+            self.assertFalse((default_site / "docs/home.html").exists())
+
+    def test_missing_shacl_files_returns_ex_config(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+            seq = SEQUENTIAL
+
+            with self.assertLogs("scripts.build", level="ERROR"):
+                rc = build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["--no-schema", "--no-site", "--no-tests", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=seq,
+                )
+            self.assertEqual(rc, os.EX_CONFIG)
+
+    def test_refuses_overwriting_existing_declared_release_in_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+            rel_30_1 = root / "data/releases/30.1"
+            rel_30_1.mkdir(parents=True)
+            (rel_30_1 / "schemaorg-all-https.ttl").write_text(
+                _MINI_TTL, encoding="utf-8"
+            )
+            (rel_30_1 / "schemaorgcontext.jsonld").write_text(
+                '{"@context":{}}', encoding="utf-8"
+            )
+            (rel_30_1 / "schemaorg-all-examples.txt").write_text(
+                _MINI_EXAMPLE, encoding="utf-8"
+            )
+            (rel_30_1 / "schemaorg.owl").write_text("<owl/>", encoding="utf-8")
+            schema_all = rel_30_1 / "schema-all.html"
+            schema_all.write_text("<html>historical</html>", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "published release"):
+                build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["--version", "30.1", "--no-tests", "--no-validate", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertTrue(schema_all.is_file())
+
+            # --no-schema renders the published release cleanly without touching it.
+            rc = build_cli.run_build(
+                options=build_cli.parse_args([
+                    "--version", "30.1", "--no-schema", "--no-tests",
+                    "--no-validate", "-j", "1",
+                ]),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=SEQUENTIAL,
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(schema_all.is_file())
+            self.assertTrue((default_site / "docs/home.html").is_file())
+
+    def test_two_step_output_dir_reads_staged_releases_and_preserves_site_on_no_site(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            out_dir = Path(tmp) / "custom_out"
+            default_site, tests_dir = _create_mini_repo(root)
+
+            # Seed prior site file to confirm --no-site never wipes it.
+            (out_dir / "docs").mkdir(parents=True)
+            prior_doc = out_dir / "docs/prior.html"
+            prior_doc.write_text("prior", encoding="utf-8")
+
+            # Step 1: export schema into -o with --no-site.
+            rc1 = build_cli.run_build(
+                options=build_cli.parse_args([
+                    "-o", str(out_dir), "--no-site", "--no-tests",
+                    "--no-validate", "-j", "1",
+                ]),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=SEQUENTIAL,
+            )
+            self.assertEqual(rc1, 0)
+            self.assertTrue(prior_doc.is_file())
+            self.assertTrue((out_dir / "releases/next/schemaorg-shapes.shacl").is_file())
+
+            # Step 2: --no-schema reads -o/releases/next/ and keeps releases/ on Stage 4 clean.
+            rc2 = build_cli.run_build(
+                options=build_cli.parse_args([
+                    "-o", str(out_dir), "--no-schema", "--no-tests", "-j", "1",
+                ]),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=SEQUENTIAL,
+            )
+            self.assertEqual(rc2, 0)
+            self.assertFalse(prior_doc.exists())
+            self.assertTrue((out_dir / "releases/next/schemaorg-shapes.shacl").is_file())
+            self.assertTrue((out_dir / "docs/home.html").is_file())
+            self.assertFalse((root / "data/releases").exists())
+
+    def test_output_dir_guards_no_schema_fallback_and_tests_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+
+            # Repo subdir like -o data is rejected before Stage 1 writes anything.
+            with self.assertRaisesRegex(ValueError, "inside input root"):
+                build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["-o", str(root / "data"), "--no-tests", "--no-validate", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertFalse((root / "data/releases").exists())
+
+            # Symlink -o is rejected before OutputLayout resolves or creates target.
+            broken_link = Path(tmp) / "broken_out"
+            broken_link.symlink_to(Path(tmp) / "missing_target")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["-o", str(broken_link), "--no-tests", "--no-validate", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertFalse((Path(tmp) / "missing_target").exists())
+
+            # Failing tests with -o leave prior site files intact (no pre-clean) and warn.
+            fail_root = Path(tmp) / "fail_repo"
+            fail_site, fail_tests = _create_mini_repo(fail_root, test_passes=False)
+            out_dir = Path(tmp) / "fail_out"
+            out_dir.mkdir()
+            keep_site = out_dir / "existing.html"
+            keep_site.write_text("keep", encoding="utf-8")
+            with self.assertLogs("scripts.build", level="WARNING") as logs:
+                rc = build_cli.run_build(
+                    options=build_cli.parse_args(
+                        ["-o", str(out_dir), "--no-validate", "-j", "1"]
+                    ),
+                    input_layout=InputLayout(fail_root),
+                    default_site_dir=fail_site,
+                    tests_dir=fail_tests,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertEqual(rc, 1)
+            self.assertTrue(keep_site.is_file())
+            self.assertIn("ignoring -o/--version", "\n".join(logs.output))
+
+            # Fresh -o with --no-schema falls back to checked-in data/releases/next/.
+            build_cli.run_build(
+                options=build_cli.parse_args(
+                    ["--no-site", "--no-tests", "--no-validate", "-j", "1"]
+                ),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=SEQUENTIAL,
+            )
+            fresh_out = Path(tmp) / "fresh_out"
+            rc_fb = build_cli.run_build(
+                options=build_cli.parse_args(
+                    ["-o", str(fresh_out), "--no-schema", "--no-tests", "-j", "1"]
+                ),
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=NullProgressReporter(),
+                cpu_executor=SEQUENTIAL,
+            )
+            self.assertEqual(rc_fb, 0)
+            self.assertTrue((fresh_out / "docs/home.html").is_file())
+            self.assertFalse((fresh_out / "releases").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

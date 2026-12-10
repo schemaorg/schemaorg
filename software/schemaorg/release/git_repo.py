@@ -1,0 +1,147 @@
+"""Floating Git repository wrapper and commit-history helpers."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+import logging
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+log: logging.Logger = logging.getLogger(__name__)
+CmdRunner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+@dataclass(frozen=True)
+class GitCommit:
+    """Raw metadata and changed file paths for one git commit."""
+
+    sha: str
+    subject: str
+    body: str
+    files: tuple[str, ...]
+
+
+class GitRepo:
+    """Floating interface to a local Git checkout."""
+
+    def __init__(
+        self,
+        root: Path,
+        run_cmd: CmdRunner = subprocess.run,
+    ) -> None:
+        if run_cmd is subprocess.run and shutil.which("git") is None:
+            raise FileNotFoundError(
+                "'git' executable not found on PATH; "
+                "install Git and ensure it is on PATH"
+            )
+        self.root: Path = root
+        self._run_cmd: CmdRunner = run_cmd
+        log.info("Using %s", self.run(["--version"]).stdout.strip())
+
+    def run(
+        self, args: Sequence[str], check: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        proc = self._run_cmd(
+            ["git", *args],
+            cwd=str(self.root),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": ""},
+            check=False,
+        )
+        if check and proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout).strip()
+            raise RuntimeError(
+                f"git {' '.join(args)} failed (exit {proc.returncode})"
+                + (f": {detail}" if detail else "")
+            )
+        return proc
+
+    def _stdout_or_none(self, args: Sequence[str]) -> str | None:
+        proc = self.run(args, check=False)
+        return proc.stdout.strip() or None if proc.returncode == 0 else None
+
+    def resolve_tag(self, tag_name: str) -> str | None:
+        """Return full commit SHA for a local tag (peeling annotated tags), or None."""
+        return self._stdout_or_none(
+            ["rev-parse", "--verify", "--quiet", f"refs/tags/{tag_name}^{{commit}}"]
+        )
+
+    def last_commit_for(self, rel_path: str) -> str | None:
+        """Return full SHA of the latest commit touching rel_path, or None."""
+        return self._stdout_or_none(
+            ["log", "-n", "1", "--format=%H", "--", rel_path]
+        )
+
+    def short_rev(self, rev: str = "HEAD") -> str:
+        """Return abbreviated commit SHA for rev."""
+        return self.run(
+            ["rev-parse", "--short", "--verify", "--end-of-options", rev]
+        ).stdout.strip()
+
+    def dirty_tracked_files(self) -> list[str]:
+        """Return git status porcelain lines for modified tracked files."""
+        proc = self.run(["status", "--porcelain", "--untracked-files=no"])
+        return [line for line in proc.stdout.splitlines() if line.strip()]
+
+    def commits_since(self, baseline_sha: str) -> tuple[GitCommit, ...]:
+        """Return non-merge commits in <baseline_sha>..HEAD with touched paths."""
+        log_out = self.run([
+            "-c",
+            "core.quotepath=false",
+            "log",
+            "--no-merges",
+            "--format=%x1e%h%x1f%s%x1f%b%x1f",
+            "--name-only",
+            "--end-of-options",
+            f"{baseline_sha}..HEAD",
+            "--",
+        ]).stdout
+
+        commits: list[GitCommit] = []
+        for record in log_out.split("\x1e"):
+            record = record.strip("\n")
+            if not record:
+                continue
+            sha, subject, body, files_blob = record.split("\x1f", maxsplit=3)
+            files = tuple(
+                line.strip()
+                for line in files_blob.splitlines()
+                if line.strip()
+            )
+            commits.append(
+                GitCommit(
+                    sha=sha.strip(),
+                    subject=subject.strip(),
+                    body=body.strip(),
+                    files=files,
+                )
+            )
+        return tuple(commits)
+
+    def commit_and_tag(
+        self,
+        files: Sequence[str],
+        message: str,
+        tag_name: str,
+    ) -> None:
+        """Stage files and create a local commit and annotated tag (does not push)."""
+        if not files:
+            raise ValueError("files must not be empty")
+        if (
+            self.run(
+                ["check-ref-format", f"refs/tags/{tag_name}"], check=False
+            ).returncode
+            != 0
+        ):
+            raise ValueError(f"Invalid git tag name: {tag_name!r}")
+        if self.resolve_tag(tag_name) is not None:
+            raise ValueError(f"Git tag {tag_name!r} already exists")
+        self.run(["add", "--", *files])
+        self.run(["commit", "-m", message, "--only", "--", *files])
+        self.run(["tag", "-a", "-m", message, "--", tag_name])

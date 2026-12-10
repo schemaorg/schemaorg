@@ -1,61 +1,51 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""CLI orchestrator that builds the schema.org release files and website."""
 
-"""Program that builds the whole schema.org website."""
+from __future__ import annotations
 
 import argparse
-import contextlib
-import datetime
-import glob
-import json
+from collections.abc import Sequence
 import logging
-import os
 from pathlib import Path
-import shutil
-import subprocess
 import sys
-from typing import Any, Dict, Generator, Iterable, List, Optional, Sequence, Tuple, Type, Union
 
-if os.getcwd() not in sys.path:
-    sys.path.insert(1, os.getcwd())
-import software
-
-import SchemaExamples.schemaexamples as schemaexamples
-import SchemaExamples.utils.assign_example_ids
-import SchemaTerms.localmarkdown
-import SchemaTerms.sdocollaborators as sdocollaborators
-import SchemaTerms.sdotermsource as sdotermsource
-import scripts.buildfiles as buildfiles
-import scripts.runtests as runtests_lib
-import util.buildocspages as buildocspages
-import util.buildtermpages as buildtermpages
-import util.copystaticdocsplusinsert as copystaticdocsplusinsert
-import util.fileutils as fileutils
-import util.paths as paths
+from schemaorg import constants
+from schemaorg.executor import SEQUENTIAL, TaskExecutor
+from schemaorg.layout import (
+    Domain,
+    InputLayout,
+    NEXT_VERSION,
+    OutputLayout,
+    Releases,
+    checkDataDirectories,
+)
+from schemaorg.progress import LogProgressReporter
+from schemaorg.site_bundle import SiteBundle
+from schemaorg.tasks.export_release_files import ExportReleaseFilesTask
+from schemaorg.tasks.export_site_metadata import ExportSiteMetadataTask
+from schemaorg.tasks.prepare_site_static import PrepareSiteStaticTask
+from schemaorg.tasks.render_docs_pages import RenderDocsPagesTask
+from schemaorg.tasks.render_term_pages import RenderTermPagesTask
+from schemaorg.tasks.run_unit_tests import RunUnitTestsTask
+from schemaorg.version import Version, VersionItem
+from SchemaExamples.schemaexamples import SchemaExamples
+import scripts.validate_examples_shacl as validate_examples_shacl
 import util.pretty_logger as pretty_logger
-import util.schema as schema
-import util.stats as stats
-
 
 log: logging.Logger = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO)
 
-args: argparse.Namespace
 
-def initialize() -> argparse.Namespace:
-    """Initialize various systems, returns the args object"""
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
+def _parse_args(args_list: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "-a",
         "--autobuild",
-        default=False,
         action="store_true",
-        help="clear output directory and build all components - overrides all other settings (except -examplesnum)",
+        help="clear output directory and build all components - overrides all other settings",
     )
     parser.add_argument(
         "-c",
         "--clearfirst",
-        default=False,
         action="store_true",
         help="clear output directory before creating contents",
     )
@@ -63,39 +53,32 @@ def initialize() -> argparse.Namespace:
         "-d",
         "--docspages",
         default=[],
-        action="append",
+        action="extend",
         nargs="*",
         help="create docs page(repeatable) - ALL = all pages",
-    )
-    parser.add_argument(
-        "-e",
-        "--examplesnum",
-        default=False,
-        action="store_true",
-        help="Add missing example ids",
     )
     parser.add_argument(
         "-f",
         "--files",
         default=[],
-        action="append",
+        action="extend",
         nargs="*",
-        help="create files(repeatable) - ALL = all files",
+        help="create the release files (always the complete set; any value such as ALL triggers it)",
     )
     parser.add_argument(
-        "-o", "--output", help="output site directory (default: ./software/site)"
+        "-o",
+        "--output",
+        help="output site directory (default: ./software/site)",
     )
     parser.add_argument(
         "-r",
         "--runtests",
-        default=False,
         action="store_true",
         help="run test scripts before creating contents",
     )
     parser.add_argument(
         "-s",
         "--static",
-        default=False,
         action="store_true",
         help="Refresh static docs in site image",
     )
@@ -103,7 +86,7 @@ def initialize() -> argparse.Namespace:
         "-t",
         "--terms",
         default=[],
-        action="append",
+        action="extend",
         nargs="*",
         help="create page for term (repeatable) - ALL = all terms",
     )
@@ -111,314 +94,198 @@ def initialize() -> argparse.Namespace:
         "-b",
         "--buildoption",
         default=[],
-        action="append",
+        action="extend",
         nargs="*",
         help="build option(repeatable) - flags to be passed to build code",
     )
     parser.add_argument(
         "--shacltests",
-        default=False,
         action="store_true",
         help="run the post generation SHACL tests",
     )
     parser.add_argument(
         "-release",
         "--release",
-        default=False,
-        action="store_true",
-        help="create page for term (repeatable) - ALL = all terms",
-    )
-    parser.add_argument(
         "--buildrelease",
-        default=False,
+        dest="release",
         action="store_true",
-        help="Build the release files and save them into the releases data directory",
+        help="Build the release files into the releases data directory",
     )
     parser.add_argument(
         "--buildsite",
-        default=False,
         action="store_true",
         help="Build the website from the releases directory + static content + stats",
     )
-
-    args: argparse.Namespace = parser.parse_args()
-
-    op: List[str]
-    for op in args.buildoption:
-        schema.config.BUILDOPTS.extend(op)
-
-    ter: List[str]
-    for ter in args.terms:
-        schema.config.TERMS.extend(ter)
-
-    pgs: List[str]
-    for pgs in args.docspages:
-        schema.config.PAGES.extend(pgs)
-
-    fls: List[str]
-    for fls in args.files:
-        schema.config.FILES.extend(fls)
-
-    if args.output:
-        schema.config.OUTPUTDIR = args.output
-
-    if args.autobuild or args.release or args.shacltests or args.buildrelease:
-        schema.config.TERMS = ["ALL"]
-        schema.config.PAGES = ["ALL"]
-        schema.config.FILES = ["ALL"]
-
-    SchemaTerms.localmarkdown.Markdown.setWikilinkCssClass("localLink")
-    SchemaTerms.localmarkdown.Markdown.setWikilinkPrePath("/")
-    SchemaTerms.localmarkdown.Markdown.setWikilinkPostPath("")
-
-    pretty_logger.MakeRootLogPretty()
-
-    return args
+    parser.add_argument(
+        "--version",
+        default=NEXT_VERSION,
+        help="Target release version ('next', 'latest', or declared X.Y)",
+    )
+    return parser.parse_args(args_list)
 
 
-def clear() -> None:
-    if args.clearfirst or args.autobuild:
-        output_dir: Path = Path(schema.config.OUTPUTDIR)
-        log.info(f"Clearing {output_dir} directory")
-        if output_dir.is_dir():
-            item: Path
-            for item in output_dir.iterdir():
-                if item.name == ".gitkeep":
-                    continue
-                if item.is_dir():
-                    shutil.rmtree(item)
-                else:
-                    item.unlink()
+def _run_unit_tests(
+    tests_dir: Path,
+    progress: LogProgressReporter,
+    executor: TaskExecutor = SEQUENTIAL,
+) -> None:
+    summary = RunUnitTestsTask(
+        tests_dir=tests_dir,
+        skip_basics=False,
+        progress=progress,
+        executor=executor,
+    ).run()
+    if not summary.ok:
+        failures = (
+            summary.failure_count
+            + summary.error_count
+            + summary.unexpected_success_count
+        )
+        log.error("Unit tests failed (%d errors/failures)", failures)
+        sys.exit(1)
 
 
-def runtests() -> None:
-    if args.runtests or args.autobuild:
-        with pretty_logger.BlockLog(
-            logger=log, message="Running test scripts before proceeding…"
-        ):
-            cmd = [sys.executable, "software/scripts/runtests.py"]
-            status = subprocess.call(cmd)
-            if status:
-                log.error(f"Errors returned: {status}")
-                sys.exit(status)
-
-
-def initdir(output_dir_str: str, handler_path: str) -> None:
-    output_dir: Path = Path(output_dir_str)
-    log.info(f'Building site in "{output_dir}" directory')
-    output_dir.mkdir(parents=True, exist_ok=True)
-    clear()
-
-    (output_dir / "docs" / "contributors").mkdir(parents=True, exist_ok=True)
-    (output_dir / "empty").mkdir(parents=True, exist_ok=True)
-    (output_dir / "releases" / schema.getVersion()).mkdir(parents=True, exist_ok=True)
-
-    gdir: Path = output_dir / "gcloud"
-    gdir.mkdir(parents=True, exist_ok=True)
-
-    with pretty_logger.BlockLog(logger=log, message="Copying docs static files"):
-        copystaticdocsplusinsert.copyFiles(str(paths.DefaultInputLayout().domain_dir(paths.Domain.DOCS)), str(paths.DefaultOutputLayout().domain_dir(paths.Domain.DOCS)))
-
-    with pretty_logger.BlockLog(logger=log, message="Preparing GCloud files") as block:
-        gcloud_files: List[Path] = paths.DefaultInputLayout().domain_files(paths.Domain.GCLOUD, "*.yaml")
-        path: Path
-        for path in gcloud_files:
-            shutil.copy(path, gdir)
-        block.append(f"copied {len(gcloud_files)} files")
-
-    version: str = schema.getVersion()
-    message: str = f"Creating {handler_path} from {schema.constants.HANDLER_TEMPLATE} for version: {version}"
-    with pretty_logger.BlockLog(logger=log, message=message):
-        template_file: Path = paths.DefaultInputLayout().domain_file(paths.Domain.GCLOUD, "handlers-template.yaml")
-        template_data: str = template_file.read_text()
-        handler_data: str = template_data.replace("{{ver}}", version)
-        paths.DefaultOutputLayout().domain_file(paths.Domain.GCLOUD, "handlers.yaml").write_text(handler_data)
-
-
-LOADEDTERMS: Optional[str] = None
-
-
-def loadTerms(source: Optional[str] = None, force: bool = False) -> None:
-    global LOADEDTERMS
-
-    # If no source is requested, and we already loaded something, we're done.
-    if source is None:
-        if LOADEDTERMS is not None:
-            return
-        # Default fallback for lazy calls that happen before explicit stage loading
-        source = "release"
-
-    # If the requested source is already loaded, and we don't force, we're done.
-    if LOADEDTERMS == source and not force:
-        return
-
-    init_graph: bool = (LOADEDTERMS is not None) or force
-    LOADEDTERMS = source
-
-    if not sdotermsource.SdoTermSource.SOURCEGRAPH or init_graph:
-        if source == "default":
-            with pretty_logger.BlockLog(logger=log, message="Loading development triples files (default)"):
-                sdotermsource.SdoTermSource.loadSourceGraph("default", init=init_graph)
-        elif source == "release":
-            release_file: Path = paths.DefaultInputLayout().release_file("https")
-
-            if not release_file.exists():
-                raise FileNotFoundError(
-                    f"Release file not found: {release_file}. "
-                    "Please run --buildrelease first."
-                )
-
-            with pretty_logger.BlockLog(logger=log, message=f"Loading triples from release file {release_file}"):
-                sdotermsource.SdoTermSource.loadSourceGraph(str(release_file), init=init_graph)
-        else:
-            raise ValueError(f"Invalid term source: {source}")
-
-        if init_graph:
-            sdocollaborators.collaborator.COLLABORATORS.clear()
-            sdocollaborators.collaborator.CONTRIBUTORS.clear()
-
-        with pretty_logger.BlockLog(logger=log, message="Loading contributors"):
-            sdocollaborators.collaborator.loadContributors()
-
-
-def processTerms(terms: Iterable[str]) -> None:
-    if any(terms):
-        with pretty_logger.BlockLog(
-            logger=log, message="Building term definition pages", timing=True
-        ):
-            loadTerms()
-            schemaexamples.SchemaExamples.loaded()
-            config = {
-                "stats_providers": stats.get_stats_providers(),
-                "build_opts": schema.config.BUILDOPTS,
-                "term_docs_dir": schema.constants.TERMDOCSDIR,
-            }
-            buildtermpages.buildTerms(terms, config=config)
-
-
-def processDocs(pages: Iterable[str]) -> None:
-    if any(pages):
-        with pretty_logger.BlockLog(
-            logger=log, message="Building dynamic documentation pages", timing=True
-        ):
-            loadTerms()
-            buildocspages.buildDocs(pages)
-
-
-def processFiles(files: Iterable[str]) -> None:
-    if any(files):
-        with pretty_logger.BlockLog(logger=log, message="Building supporting files"):
-            loadTerms()
-            schemaexamples.SchemaExamples.loaded()
-            buildfiles.buildFiles(files)
-
-
-def runShaclTests() -> None:
-    """Run the SHACL validation tests on the generated examples."""
-    with pretty_logger.BlockLog(logger=log, message="Running SHACL validation tests"):
-        version: str = schema.getVersion()
-        shacl_file: Path = Path.cwd() / schema.constants.RELEASE_DIR / version / "schemaorg-shapes.shacl"
-        if not shacl_file.exists():
-            log.warning(f"SHACL file {shacl_file} not found. Skipping SHACL validation.")
-            return
-
-        cmd: List[str] = [
-            sys.executable,
-            "software/scripts/validate_examples_shacl.py",
-            "-o",
-            schema.config.OUTPUTDIR,
-        ]
-        status: int = subprocess.call(cmd)
-        if status:
-            log.error(f"SHACL validation reported errors (exit code {status}). Failing build.")
-            sys.exit(status)
-
-
-def copyReleaseFiles(release_dir: str) -> None:
-    version: str = schema.getVersion()
-    srcdir: Path = paths.DefaultInputLayout().domain_dir(paths.Domain.RELEASE_DATA)
-    destdir: Path = paths.DefaultOutputLayout().domain_dir(paths.Domain.RELEASE)
-    if not srcdir.is_dir():
-        log.warning(f"Release data directory {srcdir} not found. Skipping copying release files.")
-        return
-    with pretty_logger.BlockLog(
-        message=f"Copying release files from {srcdir} to {destdir}",
-        logger=log,
-    ):
-        fileutils.mycopytree(str(srcdir), str(destdir))
-        cmd: List[str] = ["git", "add", "-f", str(destdir)]
-        subprocess.check_call(cmd)
-
-
-if __name__ == "__main__":
-    args = initialize()
-
-    software.CheckWorkingDirectory()
-    log.info(
-        f"Version: {schema.getVersion()} Released: {schema.getCurrentVersionDate()}"
+def _run_shacl_validation(
+    input_layout: InputLayout,
+    releases_layout: InputLayout | OutputLayout,
+    version_registry: Version,
+    target_version: VersionItem,
+    examples: SchemaExamples | None,
+    executor: TaskExecutor = SEQUENTIAL,
+) -> None:
+    loaded = (
+        examples
+        if examples is not None
+        else SchemaExamples.from_layout(input_layout)
+    )
+    validate_examples_shacl.validate_examples(
+        examples=[ex for ex in loaded.allExamples() if ex.hasJsonld()],
+        invalid_only=True,
+        source_output=False,
+        releases=Releases(releases_layout, version_registry),
+        version=target_version,
+        executor=executor,
     )
 
-    # STAGE 1: Build Release
-    if args.buildrelease or args.release:
+
+def main(argv: Sequence[str] | None = None) -> None:
+    logging.basicConfig(level=logging.INFO)
+    logging.getLogger().setLevel(logging.INFO)
+    pretty_logger.MakeRootLogPretty()
+    opts = _parse_args(argv)
+    checkDataDirectories()
+
+    input_layout = InputLayout(constants.PROJECT_ROOT)
+    version_registry = input_layout.version()
+    target = version_registry.resolve(opts.version)
+    tests_dir = constants.PROJECT_ROOT / "software/tests"
+    progress = LogProgressReporter(logger=log, log_steps=False)
+    cpu_executor = TaskExecutor()
+
+    full_site = bool(opts.autobuild or opts.buildsite)
+    term_ids = ("ALL",) if full_site else tuple(opts.terms)
+    page_names = ("ALL",) if full_site else tuple(opts.docspages)
+    want_files = bool(full_site or opts.files)
+    build_opts = tuple(opts.buildoption)
+
+    log.info(
+        "Version: %s Released: %s",
+        target.number(),
+        target.date() or "unreleased",
+    )
+
+    if opts.runtests or opts.autobuild:
+        _run_unit_tests(tests_dir, progress, cpu_executor)
+
+    shacl_ran = False
+    if opts.release:
         log.info("=== STAGE 1: BUILDING RELEASE VERSION ===")
-        loadTerms(source="default")
+        releases_out = OutputLayout(input_layout.dir(Domain.DATA))
+        ExportReleaseFilesTask(
+            input_layout=input_layout,
+            output_layout=releases_out,
+            version=target,
+            progress=progress,
+            executor=cpu_executor,
+        ).run()
 
-        with pretty_logger.BlockLog(
-            message="Checking Examples for assigned identifiers", logger=log
-        ):
-            SchemaExamples.utils.assign_example_ids.AssignExampleIds()
-
-        schema.config.OUTPUTDIR = "data"
-
-        # Run tests first
-        runtests()
-
-        # Generate schema-all.html (the FullRelease documentation page)
-        processDocs(pages=["FullRelease"])
-
-        # Generate all vocabulary/schema release files
-        release_files = ["Context", "Owl", "Httpequivs", "Examples", "RDFExports", "CSVExports", "Shex_Shacl"]
-        processFiles(files=release_files)
-
-        # Validate the generated release files against shapes
-        runShaclTests()
-
-        temp_docs_dir = Path("data/docs")
-        if temp_docs_dir.is_dir():
-            log.info("Cleaning up temporary files in data/docs")
-            shutil.rmtree(temp_docs_dir)
-
+        _run_shacl_validation(
+            input_layout=input_layout,
+            releases_layout=releases_out,
+            version_registry=version_registry,
+            target_version=target,
+            examples=None,
+            executor=cpu_executor,
+        )
+        shacl_ran = True
         log.info("=== STAGE 1: RELEASE BUILD COMPLETED SUCCESSFULLY ===")
 
-    # STAGE 2: Build Site
-    if args.buildsite or args.autobuild or any(args.files) or any(args.docspages) or any(args.terms):
+    bundle: SiteBundle | None = None
+    build_site_requested = bool(
+        full_site or opts.static or opts.files or opts.docspages or opts.terms
+    )
+    if build_site_requested:
         log.info("=== STAGE 2: BUILDING SITE ===")
-        loadTerms(source="release")
-        schema.config.OUTPUTDIR = "software/site"
+        site_dir = (
+            Path(opts.output)
+            if opts.output
+            else constants.PROJECT_ROOT / "software/site"
+        )
+        site_output = OutputLayout(site_dir)
+        log.info('Building site in "%s" directory', site_dir)
 
-        if args.examplesnum or args.autobuild or args.buildsite or any(args.terms) or any(args.files):
-            with pretty_logger.BlockLog(
-                message="Checking Examples for assigned identifiers", logger=log
-            ):
-                SchemaExamples.utils.assign_example_ids.AssignExampleIds()
+        if term_ids or page_names or want_files:
+            bundle = SiteBundle.from_release(
+                input_layout=input_layout,
+                releases_layout=input_layout,
+                target_version=target,
+                progress=progress,
+            )
 
-        initdir(output_dir_str=schema.config.OUTPUTDIR, handler_path=schema.constants.HANDLER_FILE)
-        runtests()
-        if args.buildsite or args.autobuild:
-            copyReleaseFiles(release_dir=schema.constants.RELEASE_DIR)
+        PrepareSiteStaticTask(
+            input_layout=input_layout,
+            output_layout=site_output,
+            target_version=target,
+            current_version=version_registry.current(),
+            clear_first=bool(opts.clearfirst or opts.autobuild),
+            progress=progress,
+        ).run()
 
-        processTerms(terms=schema.config.TERMS)
-        processDocs(pages=schema.config.PAGES)
-        processFiles(files=schema.config.FILES)
-
-        if args.shacltests:
-            runShaclTests()
+        if bundle is not None:
+            RenderTermPagesTask(
+                bundle=bundle,
+                output_layout=site_output,
+                build_opts=build_opts,
+                term_ids=term_ids,
+                progress=progress,
+                executor=cpu_executor,
+            ).run()
+            RenderDocsPagesTask(
+                bundle=bundle,
+                output_layout=site_output,
+                build_opts=build_opts,
+                page_names=page_names,
+                progress=progress,
+            ).run()
+            if want_files:
+                ExportSiteMetadataTask(
+                    bundle=bundle,
+                    output_layout=site_output,
+                    progress=progress,
+                ).run()
 
         log.info("=== STAGE 2: SITE BUILD COMPLETED SUCCESSFULLY ===")
 
-    # Global Testing Trigger
-    if (args.runtests or args.shacltests) and not (args.buildsite or args.autobuild or args.buildrelease or args.release or any(args.files) or any(args.docspages) or any(args.terms)):
-        log.info("=== RUNNING SCRIBED TEST SUITES ===")
-        runtests()
-        if args.shacltests:
-            runShaclTests()
+    if opts.shacltests and not shacl_ran:
+        _run_shacl_validation(
+            input_layout=input_layout,
+            releases_layout=input_layout,
+            version_registry=version_registry,
+            target_version=target,
+            examples=bundle.examples if bundle is not None else None,
+            executor=cpu_executor,
+        )
+
+
+if __name__ == "__main__":
+    main()

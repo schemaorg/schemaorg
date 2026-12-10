@@ -1,112 +1,39 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8; python-indent-offset: 4 -*-
-"""A Tool to help maintain the set of ttl files in schema.org.
+"""Tool to reformat, merge, and annotate schema.org Turtle files."""
 
-This helps reformatting, merging and splitting ttl files along
-semantic axis.
-"""
+from __future__ import annotations
 
 import argparse
-import itertools
+from collections.abc import Sequence
 import logging
-import os
 from pathlib import Path
 import sys
-import typing
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
-import rdflib
+from schemaorg.progress import LogProgressReporter
+from schemaorg.tasks.turtle_tasks import (
+    AnnotateTurtleTask,
+    LintTurtleTask,
+    MergeTurtleTask,
+    VALID_PARTS,
+)
 
-if os.getcwd() not in sys.path:
-    sys.path.insert(1, os.getcwd())
-import software
-
-import util.schema_graph as graph
-
-
-# Import schema.org libraries
+log: logging.Logger = logging.getLogger(__name__)
 
 
-
-def Lint(args: argparse.Namespace) -> None:
-    """Reformats the file(s) properly."""
-
-    def LintOne(filename: str, output_filename: str) -> None:
-        logging.info(" - reading file ...")
-        g: graph.SchemaOrgGraph = graph.SchemaOrgGraph(Path(filename))
-        logging.info(
-            f" - writing back {output_filename if output_filename != filename else ''} ..."
-        )
-        g.serialize(output_filename, format="turtle")
-        if not g.IdenticalTo(graph.SchemaOrgGraph(Path(output_filename))):
-            logging.fatal(f"Linting file {filename} lost some information.")
-
-    if args.output is not None and len(args.files) > 1:
-        logging.fatal(f"Cannot use --output with multiple files!")
-    for index, filename in enumerate(args.files):
-        logging.info(f"Handling file {index} of {len(args.files)} ({filename})")
-        LintOne(filename, args.output or filename)
-        logging.info(" - validated.")
-
-
-def MergeFiles(args: argparse.Namespace) -> None:
-    """Merges a set of files into one."""
-    logging.info(f"Merging files {len(args.files)} into {args.output}")
-    merged: graph.SchemaOrgGraph = graph.SchemaOrgGraph(Path(args.files[0]))
-    for filename in args.files[1:]:
-        logging.info(f" - reading {filename} ...")
-        merged.parse(filename, format="turtle")
-    logging.info(f"Writing {args.output} ...")
-    merged.serialize(args.output, format="turtle")
-
-    for filename in args.files:
-        if not merged.FullyContains(graph.SchemaOrgGraph(Path(filename))):
-            logging.fatal(f"Merging files into {args.output} lost some information.")
-
-
-def Annotate(args: argparse.Namespace) -> None:
-    """Adds some annotations to properties and types."""
-    if args.output is not None and len(args.files) > 1:
-        logging.fatal(f"Cannot use --output with multiple files!")
-
-    valid_parts: List[str] = ["pending", "attic", "meta", "GA"]
-    if args.ispartof not in valid_parts:
-        logging.fatal(
-            f"PartOf annotation '{args.ispartof}' is not valid: select one of {valid_parts}"
-        )
-    new_part: rdflib.URIRef = rdflib.URIRef(f"https://{args.ispartof}.schema.org/")
-
-    for filename in args.files:
-        logging.info(f"Annotating {filename} ...")
-        g: graph.SchemaOrgGraph = graph.SchemaOrgGraph(Path(filename))
-        # Clean the existing parts
-        g.remove((None, graph.SCHEMAORG.isPartOf, None))
-        # GA is special as it is the unannotated state.
-        if args.ispartof != "GA":
-            for sub in itertools.chain(g.Types(), g.Properties()):
-                g.add((sub, graph.SCHEMAORG.isPartOf, new_part))
-
-        g.serialize(args.output or filename, format="turtle")
-        logging.info(f" ... done, written to {args.output or filename}")
-
-
-def main() -> None:
-    """
-    Parses command line arguments and dispatches to the appropriate
-    command.
-    """
+def main(argv: Sequence[str] | None = None) -> None:
+    """Parse CLI arguments and dispatch to the selected subcommand."""
     logging.basicConfig(level=logging.INFO)
 
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(description="Re-organize Turtle files")
-    subparsers = parser.add_subparsers(dest="command")
+    parser = argparse.ArgumentParser(description="Re-organize Turtle files")
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
     lint_parser = subparsers.add_parser("lint", help="Reformat files (aka linting)")
     lint_parser.add_argument("-o", "--output", help="Output file (default: overwrites)")
-    lint_parser.add_argument("files", action="extend", nargs="+", type=str)
+    lint_parser.add_argument("files", nargs="+")
 
     merge_parser = subparsers.add_parser("merge", help="Merging several files")
-    merge_parser.add_argument("-o", "--output", help="Output file")
-    merge_parser.add_argument("files", action="extend", nargs="+", type=str)
+    merge_parser.add_argument("-o", "--output", required=True, help="Output file")
+    merge_parser.add_argument("files", nargs="+")
 
     annotate_parser = subparsers.add_parser(
         "annotate", help="Add annotations to types and properties."
@@ -114,20 +41,48 @@ def main() -> None:
     annotate_parser.add_argument("-o", "--output", help="Output file")
     annotate_parser.add_argument(
         "--ispartof",
-        help="Which state classes and properties are in schema.org (eg. pending, attic)",
+        required=True,
+        choices=VALID_PARTS,
+        help="Target state in schema.org (pending, attic, meta, or GA)",
     )
-    annotate_parser.add_argument("files", action="extend", nargs="+", type=str)
+    annotate_parser.add_argument("files", nargs="+")
 
-    # Parse and dispatch
-    args: argparse.Namespace = parser.parse_args()
-    if args.command == "lint":
-        Lint(args)
-    elif args.command == "merge":
-        MergeFiles(args)
-    elif args.command == "annotate":
-        Annotate(args)
-    else:
-        parser.print_help()
+    args = parser.parse_args(argv)
+    if (
+        args.command in ("lint", "annotate")
+        and args.output is not None
+        and len(args.files) > 1
+    ):
+        parser.error("Cannot use --output with multiple files!")
+
+    progress = LogProgressReporter(logger=log, log_steps=True)
+    input_files = [Path(f) for f in args.files]
+
+    try:
+        if args.command == "lint":
+            output = Path(args.output) if args.output is not None else None
+            LintTurtleTask(
+                files=input_files,
+                output=output,
+                progress=progress,
+            ).run()
+        elif args.command == "merge":
+            MergeTurtleTask(
+                files=input_files,
+                output=Path(args.output),
+                progress=progress,
+            ).run()
+        elif args.command == "annotate":
+            output = Path(args.output) if args.output is not None else None
+            AnnotateTurtleTask(
+                files=input_files,
+                output=output,
+                part_of=args.ispartof,
+                progress=progress,
+            ).run()
+    except ValueError as exc:
+        log.error("%s", exc)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

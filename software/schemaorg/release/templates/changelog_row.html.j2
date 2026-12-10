@@ -1,0 +1,31 @@
+{% macro pr_links(commits) %}{% set prs = commits | selectattr("pr_number") | map(attribute="pr_number") | list %}{% if prs %} ({% for pr in prs %}<a href="{{ repo_url }}/pull/{{ pr }}">PR #{{ pr }}</a>{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}{% endmacro %}
+<tr>
+  <td class="release">{{ data.next_version }}<br/>{{ data.release_date }}</td>
+  <td>
+  <span id="v{{ data.next_version }}"></span>
+  <p>
+  Version {{ data.next_version }} - Schema, documentation, and infrastructure updates.</p>
+  </td>
+  <td>
+  <ul>
+{% for c in data.changes.schema_commits %}
+{% if c.pr_number %}
+    <li id="g{{ c.pr_number }}">
+      <a href="{{ repo_url }}/pull/{{ c.pr_number }}">PR #{{ c.pr_number }}</a>: {{ c.subject }}
+    </li>
+{% else %}
+    <li>{{ c.subject }}</li>
+{% endif %}
+{% endfor %}
+{% if data.changes.infra_commits %}
+    <li>Infrastructure and tooling updates{{ pr_links(data.changes.infra_commits) }}.</li>
+{% endif %}
+{% if data.changes.other_commits %}
+    <li>Documentation, stats, and other updates{{ pr_links(data.changes.other_commits) }}.</li>
+{% endif %}
+{% if not data.changes.schema_commits and not data.changes.infra_commits and not data.changes.other_commits %}
+    <li>Miscellaneous schema and site updates.</li>
+{% endif %}
+  </ul>
+  </td>
+</tr>

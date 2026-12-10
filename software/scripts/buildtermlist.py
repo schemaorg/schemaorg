@@ -1,66 +1,61 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""CLI shell generating a flat list of schema.org term IDs."""
 
-# Import standard python libraries
+from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 import logging
-import os
-import sys
-import typing
-from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Sequence, Set, Tuple, Union
+from pathlib import Path
 
-if os.getcwd() not in sys.path:
-    sys.path.insert(1, os.getcwd())
-import software
-
-import SchemaTerms.sdoterm as sdoterm
-import SchemaTerms.sdotermsource as sdotermsource
-import util.pretty_logger as pretty_logger
-
-
-# Import schema.org libraries
-
-
-
+from schemaorg import constants
+from schemaorg.graph_loader import GraphLoader
+from schemaorg.layout import InputLayout, Issues, Releases
+from schemaorg.model import VocabularyLoader
+from schemaorg.progress import LogProgressReporter
+from schemaorg.tasks.export_term_list import ExportTermListTask
+from schemaorg.term_view import TermViewCatalog
 
 log: logging.Logger = logging.getLogger(__name__)
 
 
-def generateTerms(tags: bool = False) -> Generator[str, None, None]:
-    for term in sdotermsource.SdoTermSource.getAllTerms(expanded=True):
-        if not isinstance(term, sdoterm.SdoTerm):
-            continue
-        label: str = ""
-        if tags:
-            if term.termType == sdoterm.SdoTermType.PROPERTY:
-                label = " p"
-            elif term.termType == sdoterm.SdoTermType.TYPE:
-                label = " t"
-            elif term.termType == sdoterm.SdoTermType.DATATYPE:
-                label = " d"
-            elif term.termType == sdoterm.SdoTermType.ENUMERATION:
-                label = " e"
-            elif term.termType == sdoterm.SdoTermType.ENUMERATIONVALUE:
-                label = " v"
-        yield term.id + label + "\n"
+def _load_default_catalog(input_layout: InputLayout) -> TermViewCatalog:
+    releases = Releases(input_layout)
+    target = releases.next()
+    rel_ttl = releases.file(target)
+    ttl_files = (
+        [rel_ttl]
+        if rel_ttl.is_file()
+        else Issues(input_layout).get_ttl_files()
+    )
+    graph = GraphLoader.load(ttl_files)
+    vocab = VocabularyLoader(graph, version=target).load()
+    return TermViewCatalog.from_graph(graph, vocab)
 
 
-if __name__ == "__main__":
-    parser: argparse.ArgumentParser = argparse.ArgumentParser()
+def main(argv: Sequence[str] | None = None) -> None:
+    logging.basicConfig(level=logging.INFO)
+
+    parser = argparse.ArgumentParser(
+        description="Build list of schema.org terms."
+    )
     parser.add_argument(
         "-t",
         "--tagtype",
-        default=False,
         action="store_true",
         help="Add a termtype to name",
     )
     parser.add_argument("-o", "--output", required=True, help="output file")
-    args_parsed: argparse.Namespace = parser.parse_args()
-    filename: str = args_parsed.output
-    with pretty_logger.BlockLog(
-        logger=log, message=f"Writing term list to file {filename}"
-    ):
-        with open(filename, "w") as handle:
-            for term_line in generateTerms(tags=args_parsed.tagtype):
-                handle.write(term_line)
+    args = parser.parse_args(argv)
+
+    catalog = _load_default_catalog(InputLayout(constants.PROJECT_ROOT))
+    ExportTermListTask(
+        catalog=catalog,
+        include_tags=bool(args.tagtype),
+        output_path=Path(args.output),
+        progress=LogProgressReporter(logger=log, log_steps=False),
+    ).run()
+
+
+if __name__ == "__main__":
+    main()

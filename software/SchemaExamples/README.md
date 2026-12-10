@@ -16,22 +16,18 @@ Welcome to SchemaExamples
  JSON:
 
 
-```#eg-0000``` - a unique example id 
+```#eg-0000``` - a mandatory, globally unique authored example ID. Use either a zero-padded sequential ID (`#eg-NNNN`; numeric `#eg-N` IDs are normalized to 4 digits) or an issue-based ID (`#eg-<issue>`, e.g. `#eg-1234a`, `#eg-1234b` when adding multiple examples for one issue). Any other unique non-whitespace `#<id>` token is preserved as-is.
 ```Type/Property```  - The label of terms associated with the example
 Text contained following PRE-MARKUP,  MICRODATA, RDFA, & JSON headings is to be reproduced in as example contents in the UI.
 
-One or more Examples are useually stored in a single file, by convention, with the '-examples.txt' suffix.
+Example IDs are validated for global uniqueness when loading examples (and during `run_tests`), determine the lexicographical display order of examples on each term page, and act as persistent HTML anchor deep-links (e.g. `https://schema.org/Person#eg-0001`). Missing or duplicate IDs raise a `ValueError`.
+
+One or more Examples are usually stored in a single file, by convention, with the '-examples.txt' suffix.
 
 The ```schemaexamples.py``` module contains two significant classes: 
  
  * ```Example``` - Class for representing, modifying and serialising an example entry
- * ```SchemaExamples``` - A utility class for reading examples from file(s) and providing mappings between Schema.org terms and associated examples.
- 
-Checkout the example-code directory for usage, and the util directory for functionality implemented within schemorg.
-
-To run the examples, you can execute them either from the project root or from their own directory.
-Example from project root: `python3 software/SchemaExamples/example-code/examples4terms.py`
-Example from example directory: `cd software/SchemaExamples/example-code && python3 examples4terms.py`
+ * ```SchemaExamples``` - Container loaded from example file(s) (via ```SchemaExamples.from_files``` or ```SchemaExamples.from_layout```) providing mappings between Schema.org terms and associated examples.
 
 
 
