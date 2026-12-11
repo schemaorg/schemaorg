@@ -12,6 +12,8 @@ import unittest
 from typing import Any
 from unittest import mock
 
+from rich.console import Console
+
 from schemaorg.executor import SEQUENTIAL
 from schemaorg.progress import NullProgressReporter
 from schemaorg.release.gcloud_deploy import TARGETS
@@ -22,6 +24,11 @@ try:
     from .test_build_cli import _MINI_TTL, _create_mini_repo
 except ImportError:
     from test_build_cli import _MINI_TTL, _create_mini_repo  # type: ignore[import-not-found,no-redef]
+
+
+def _make_console(width: int = 120) -> tuple[Console, io.StringIO]:
+    buf = io.StringIO()
+    return Console(file=buf, force_terminal=False, width=width), buf
 
 
 def _create_mini_git_repo(repo_dir: Path) -> GitRepo:
@@ -90,23 +97,24 @@ def _run(
     dry_run: bool = False,
     release_mode: bool = False,
     staging_project: str = TARGETS["staging"].project,
+    width: int = 120,
     editor_fn: release_cli.EditorFn | None = _identity,
     run_cmd: Any = subprocess.run,
 ) -> tuple[int, str]:
-    buf = io.StringIO()
-    rc = release_cli.run_release(
-        repo_root=repo_dir,
-        dry_run=dry_run,
-        release_date="2026-11-20",
-        progress=NullProgressReporter(),
-        cpu_executor=SEQUENTIAL,
-        output_stream=buf,
-        input_stream=io.StringIO(inputs),
-        editor_fn=editor_fn,
-        run_cmd=run_cmd,
-        release_mode=release_mode,
-        staging_project=staging_project,
-    )
+    console, buf = _make_console(width=width)
+    with mock.patch("sys.stdin", io.StringIO(inputs)):
+        rc = release_cli.run_release(
+            repo_root=repo_dir,
+            dry_run=dry_run,
+            release_date="2026-11-20",
+            progress=NullProgressReporter(),
+            cpu_executor=SEQUENTIAL,
+            console=console,
+            editor_fn=editor_fn,
+            run_cmd=run_cmd,
+            release_mode=release_mode,
+            staging_project=staging_project,
+        )
     return rc, buf.getvalue()
 
 
@@ -148,8 +156,8 @@ class TestReleaseCli(unittest.TestCase):
             repo_dir = Path(tmp) / "repo"
             _create_mini_git_repo(repo_dir)
 
-            # Inputs: [1] Minor (30.2), print brief? y (default staging dry-run)
-            rc, transcript = _run(repo_dir, "1\ny\n", dry_run=True)
+            # Inputs: [1] Minor (30.2), print brief? y (at 80 cols to verify soft_wrap)
+            rc, transcript = _run(repo_dir, "1\ny\n", dry_run=True, width=80)
             self.assertEqual(rc, 0)
             self.assertIn("1 schema/data, 1 infra/software, 1 other", transcript)
             # Printed brief must stay unwrapped for verbatim copy-paste.
@@ -305,7 +313,7 @@ class TestReleaseCli(unittest.TestCase):
                     repo_dir, "1\nn\n\ny\n", dry_run=True, editor_fn=None
                 )
             self.assertEqual(rc_fix, 0, transcript_fix)
-            self.assertIn("Please enter y or n.", transcript_fix)
+            self.assertIn("Please enter Y or N", transcript_fix)
             self.assertIn("Invalid changelog entry", transcript_fix)
             self.assertIn("<tr><td>MY-CUSTOM-EDIT</td></tr>", transcript_fix)
 
@@ -560,21 +568,24 @@ class TestReleaseCli(unittest.TestCase):
             layout = release_cli.InputLayout(repo_dir)
 
             # Prod target is hard-blocked without release_mode=True.
-            with self.assertRaises(RuntimeError):
-                release_cli._deploy_to_gcloud(
-                    TARGETS["prod"], layout, "30.2", "30-2",
-                    io.StringIO(), io.StringIO("y\n"), _hybrid_runner([]),
-                    release_mode=False,
-                )
+            console0, _ = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("y\n")):
+                with self.assertRaises(RuntimeError):
+                    release_cli._deploy_to_gcloud(
+                        TARGETS["prod"], layout, "30.2", "30-2",
+                        console0, _hybrid_runner([]),
+                        release_mode=False,
+                    )
 
             # Unmigrated deploy prints NOT LIVE + preview QA URL.
             cmds: list[list[str]] = []
-            buf = io.StringIO()
-            rc, deployed, migrated = release_cli._deploy_to_gcloud(
-                TARGETS["staging"], layout, "30.2", "30-2",
-                buf, io.StringIO("n\n"), _hybrid_runner(cmds),
-                release_mode=False,
-            )
+            console, buf = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("n\n")):
+                rc, deployed, migrated = release_cli._deploy_to_gcloud(
+                    TARGETS["staging"], layout, "30.2", "30-2",
+                    console, _hybrid_runner(cmds),
+                    release_mode=False,
+                )
             self.assertEqual((rc, deployed, migrated), (0, True, False))
             self.assertIn(
                 "https://30-2-dot-schemaorg-staging.uc.r.appspot.com/docs/qa.html",
@@ -590,12 +601,13 @@ class TestReleaseCli(unittest.TestCase):
                     cmd, 0, stdout="30-2\n", stderr=""
                 )
 
-            buf2 = io.StringIO()
-            rc2, deployed2, _ = release_cli._deploy_to_gcloud(
-                TARGETS["prod"], layout, "30.2", "30-2",
-                buf2, io.StringIO("y\nn\n"), conflict_runner,
-                release_mode=True,
-            )
+            console2, buf2 = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("y\nn\n")):
+                rc2, deployed2, _ = release_cli._deploy_to_gcloud(
+                    TARGETS["prod"], layout, "30.2", "30-2",
+                    console2, conflict_runner,
+                    release_mode=True,
+                )
             self.assertEqual((rc2, deployed2), (0, False))
             self.assertIn("Skipped deploy to schemaorgae.", buf2.getvalue())
             self.assertNotIn("Deployed 30-2", buf2.getvalue())
@@ -606,16 +618,17 @@ class TestReleaseCli(unittest.TestCase):
             ) -> subprocess.CompletedProcess[str]:
                 raise FileNotFoundError(2, "No such file", "gcloud")
 
-            buf3 = io.StringIO()
-            rc3, _, _ = release_cli._deploy_to_gcloud(
-                TARGETS["prod"], layout, "30.2", "30-2",
-                buf3, io.StringIO("y\n"), missing_gcloud,
-                release_mode=True,
-            )
+            console3, buf3 = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("y\n")):
+                rc3, _, _ = release_cli._deploy_to_gcloud(
+                    TARGETS["prod"], layout, "30.2", "30-2",
+                    console3, missing_gcloud,
+                    release_mode=True,
+                )
             self.assertEqual(rc3, 1)
             self.assertIn("'gcloud' CLI not found on PATH", buf3.getvalue())
 
-            # gcloud permission error preserves bracketed tokens cleanly.
+            # gcloud permission error preserves bracketed tokens cleanly under Rich.
             def perm_error(
                 cmd: list[str], **kwargs: Any
             ) -> subprocess.CompletedProcess[str]:
@@ -626,12 +639,13 @@ class TestReleaseCli(unittest.TestCase):
                     stderr="ERROR: [user@example.com] denied on [schemaorg-staging] [/red]",
                 )
 
-            buf4 = io.StringIO()
-            rc4, _, _ = release_cli._deploy_to_gcloud(
-                TARGETS["staging"], layout, "30.2", "30-2",
-                buf4, io.StringIO("n\n"), perm_error,
-                release_mode=False,
-            )
+            console4, buf4 = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("n\n")):
+                rc4, _, _ = release_cli._deploy_to_gcloud(
+                    TARGETS["staging"], layout, "30.2", "30-2",
+                    console4, perm_error,
+                    release_mode=False,
+                )
             self.assertEqual(rc4, 1)
             self.assertIn("[schemaorg-staging]", buf4.getvalue())
             self.assertIn("[/red]", buf4.getvalue())
@@ -640,12 +654,13 @@ class TestReleaseCli(unittest.TestCase):
             existing = repo_dir / "software/site/releases/keep.txt"
             existing.parent.mkdir(parents=True)
             existing.write_text("keep", encoding="utf-8")
-            buf5 = io.StringIO()
-            rc5, _, _ = release_cli._deploy_to_gcloud(
-                TARGETS["staging"], layout, "30.2", "30-2",
-                buf5, io.StringIO("n\n"), _hybrid_runner([]),
-                release_mode=False,
-            )
+            console5, buf5 = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("n\n")):
+                rc5, _, _ = release_cli._deploy_to_gcloud(
+                    TARGETS["staging"], layout, "30.2", "30-2",
+                    console5, _hybrid_runner([]),
+                    release_mode=False,
+                )
             self.assertEqual(rc5, 1)
             self.assertIn("Deploy failed:", buf5.getvalue())
             self.assertTrue(existing.is_file())
@@ -656,6 +671,11 @@ class TestReleaseCli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo_dir = Path(tmp) / "repo"
             _create_mini_git_repo(repo_dir)
+            # Immediate EOF at the first prompt exits cleanly (no infinite loop).
+            rc_eof, out_eof = _run(repo_dir, "")
+            self.assertEqual(rc_eof, 1)
+            self.assertIn("Aborted (end of input).", out_eof)
+
             with mock.patch.object(
                 release_cli, "run_build", side_effect=KeyboardInterrupt()
             ):
@@ -663,6 +683,32 @@ class TestReleaseCli(unittest.TestCase):
             self.assertEqual(rc, 130)
             self.assertIn("Aborted (interrupted).", out)
             self.assertIn("git checkout --", out)
+
+    def test_rich_prompts_and_outputs_preserve_brackets_and_colons(self) -> None:
+        # Staging prompt preserves bracketed defaults verbatim via Rich Prompt/Text.
+        console, buf = _make_console()
+        with mock.patch("sys.stdin", io.StringIO("\n")):
+            target = release_cli._prompt_staging_target("foo[/red]", console)
+        self.assertEqual(target.project, "foo[/red]")
+        self.assertIn("Staging GCP project (foo[/red]): ", buf.getvalue())
+
+        # Bracketed staging project and colon-delimited tokens in brief stay intact.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            (repo_dir / "software/note.txt").write_text("emoji check\n", encoding="utf-8")
+            repo.run(["add", "software/note.txt"])
+            repo.run(["commit", "-m", "Fix :bug: in schema:id:foo (#5004)"])
+
+            rc, transcript = _run(
+                repo_dir,
+                "1\ny\n",
+                dry_run=True,
+                staging_project="foo[/red]",
+            )
+            self.assertEqual(rc, 0, transcript)
+            self.assertIn("Would deploy software/site/ to foo[/red] as version 30-2", transcript)
+            self.assertIn("Fix :bug: in schema:id:foo", transcript)
 
 
 if __name__ == "__main__":
