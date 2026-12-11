@@ -1,0 +1,110 @@
+@prefix : <https://schema.org/> .
+@prefix ard: <https://agenticresourcediscovery.org/ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+:AgentSkill a rdfs:Class ;
+    rdfs:label "AgentSkill" ;
+    rdfs:comment "A packaged set of instructions, optionally with scripts, reference material and other resources, that an AI agent can load to perform a kind of task, for example as defined by the [Agent Skills specification](https://agentskills.io/specification). The [[description]] says what the skill does and when to use it; the instructions themselves can be given with [[text]], and bundled files with [[hasPart]]." ;
+    rdfs:subClassOf :CreativeWork ;
+    :isPartOf <https://pending.schema.org> ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:Tool a rdfs:Class ;
+    rdfs:label "Tool" ;
+    rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
+    rdfs:subClassOf :CreativeWork ;
+    :isPartOf <https://pending.schema.org> ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:availableTool a rdf:Property ;
+    rdfs:label "availableTool" ;
+    rdfs:comment "A [[Tool]] that this service or application makes available for invocation, for example a tool exposed by a Model Context Protocol server." ;
+    :domainIncludes :Service,
+        :SoftwareApplication ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Tool ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:inputSchema a rdf:Property ;
+    rdfs:label "inputSchema" ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the input accepted by a [[Tool]], given inline as text or by URL." ;
+    :domainIncludes :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Text,
+        :URL ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:isDestructive a rdf:Property ;
+    rdfs:label "isDestructive" ;
+    rdfs:comment "Indicates whether invoking a [[Tool]] may delete or overwrite existing data, as opposed to only adding to it." ;
+    :domainIncludes :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Boolean ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:isIdempotent a rdf:Property ;
+    rdfs:label "isIdempotent" ;
+    rdfs:comment "Indicates whether invoking a [[Tool]] repeatedly with the same input has no effect beyond that of the first invocation." ;
+    :domainIncludes :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Boolean ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:isOpenWorld a rdf:Property ;
+    rdfs:label "isOpenWorld" ;
+    rdfs:comment "Indicates whether a [[Tool]] interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain." ;
+    :domainIncludes :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Boolean ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:isReadOnly a rdf:Property ;
+    rdfs:label "isReadOnly" ;
+    rdfs:comment "Indicates whether invoking a [[Tool]] leaves its environment unchanged." ;
+    :domainIncludes :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Boolean ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:outputSchema a rdf:Property ;
+    rdfs:label "outputSchema" ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the output returned by a [[Tool]], given inline as text or by URL." ;
+    :domainIncludes :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Text,
+        :URL ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:representativeQuery a rdf:Property ;
+    rdfs:label "representativeQuery" ;
+    rdfs:comment "An example of a natural-language request or question that this item can satisfy, such as a question a dataset answers or a task a tool or service performs. Used by search engines and AI agents to match requests to resources. Repeat the property for multiple examples." ;
+    owl:equivalentProperty ard:representativeQueries ;
+    :domainIncludes :CreativeWork,
+        :Service ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :Text ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:verification a rdf:Property ;
+    rdfs:label "verification" ;
+    rdfs:comment "A check of this creative work's content against its sources or subject, recording who or what performed the check (as the [[agent]]) and when (as the [[endTime]])." ;
+    :domainIncludes :CreativeWork ;
+    :isPartOf <https://pending.schema.org> ;
+    :rangeIncludes :CheckAction ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:featureList :domainIncludes :WebAPI ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:keywords :domainIncludes :Service ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:softwareRequirements :domainIncludes :AgentSkill ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:tool :domainIncludes :AgentSkill ;
+    :rangeIncludes :Tool ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
