@@ -34901,3 +34901,186 @@ JSON:
 }
 </script>
 
+
+TYPES: #eg-5039a WebAPI, Tool, availableTool, representativeQuery, inputSchema, outputSchema, isReadOnly, isDestructive, isIdempotent, isOpenWorld, featureList, keywords
+
+PRE-MARKUP:
+
+A Model Context Protocol server that offers weather tools to AI agents. Its tools are listed with `availableTool`; each describes its input with a JSON Schema and states its effects. The `representativeQuery` values are example requests a search service can index to match agents to the server.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "WebAPI",
+  "@id": "urn:air:acme.com:server/weather",
+  "identifier": "urn:air:acme.com:server/weather",
+  "name": "Weather Data Node",
+  "description": "Weather MCP server for live observations and forecasts.",
+  "provider": {
+    "@type": "Organization",
+    "name": "Acme",
+    "url": "https://acme.com"
+  },
+  "keywords": ["weather", "forecast"],
+  "featureList": ["get_observation", "get_forecast"],
+  "representativeQuery": [
+    "what is the current wind speed in Chicago",
+    "get the 5-day forecast for Seattle"
+  ],
+  "subjectOf": {
+    "@type": "MediaObject",
+    "encodingFormat": "application/mcp-server-card+json",
+    "contentUrl": "https://api.acme.com/mcp/weather.json"
+  },
+  "availableTool": [
+    {
+      "@type": "Tool",
+      "name": "get_forecast",
+      "alternateName": "Get forecast",
+      "description": "Daily forecast for a location for up to 10 days.",
+      "inputSchema": "{\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\"}, \"days\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 10}}, \"required\": [\"location\"]}",
+      "outputSchema": "https://api.acme.com/mcp/schemas/forecast.json",
+      "isReadOnly": true,
+      "isDestructive": false,
+      "isIdempotent": true,
+      "isOpenWorld": true,
+      "representativeQuery": "will it rain in Seattle this weekend"
+    },
+    {
+      "@type": "Tool",
+      "name": "get_observation",
+      "alternateName": "Get current observation",
+      "description": "Latest observed conditions at the weather station nearest a location.",
+      "inputSchema": "{\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\"}}, \"required\": [\"location\"]}",
+      "isReadOnly": true,
+      "isOpenWorld": true
+    }
+  ]
+}
+</script>
+
+TYPES: #eg-5039b AgentSkill, tool, softwareRequirements, representativeQuery
+
+PRE-MARKUP:
+
+An agent skill, published as a package of instructions and scripts. The `description` says what the skill does and when to use it; `tool` lists the tools the skill uses, and `softwareRequirements` states what its environment must provide.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "AgentSkill",
+  "identifier": "urn:air:github.com:alice-dev/pptx-creator",
+  "name": "pptx-creator",
+  "description": "Create PowerPoint presentations that follow brand guidelines. Use when asked for slides, a deck or a presentation.",
+  "url": "https://github.com/alice-dev/pptx-creator",
+  "encodingFormat": "application/agent-skills+md",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "softwareRequirements": "Python 3.11 or later with python-pptx",
+  "author": {
+    "@type": "Person",
+    "name": "Alice Developer"
+  },
+  "tool": [
+    {
+      "@type": "Tool",
+      "name": "Bash"
+    },
+    {
+      "@type": "Tool",
+      "name": "Read"
+    }
+  ],
+  "hasPart": {
+    "@type": "SoftwareSourceCode",
+    "name": "scripts/build_deck.py",
+    "programmingLanguage": "Python"
+  },
+  "representativeQuery": [
+    "turn these bullet points into a branded slide deck",
+    "make a PowerPoint from this outline"
+  ]
+}
+</script>
+
+TYPES: #eg-5039c Tool, verification, representativeQuery, inputSchema
+
+PRE-MARKUP:
+
+A document in the Open Knowledge Format (OKF) that defines a sanctioned way to compute a company's revenue for a fiscal year. The computation is a `Tool` whose input is described by a JSON Schema and whose code is a parameterized query. The document records what it was based on (`isBasedOn`), how often that source is used (`interactionStatistic`), who wrote and who checked it (`author`, `verification`), its lifecycle stage (`creativeWorkStatus`) and when it should be treated as stale (`expires`).
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "Tool",
+  "name": "Revenue for fiscal year",
+  "description": "Recognized revenue for a fiscal year, per Finance's definition.",
+  "additionalType": "Attested Computation",
+  "schemaVersion": "https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md",
+  "encodingFormat": "text/markdown",
+  "keywords": ["finance", "revenue"],
+  "inputSchema": "{\"type\": \"object\", \"properties\": {\"year\": {\"type\": \"integer\"}}, \"required\": [\"year\"]}",
+  "representativeQuery": "what was our revenue in fiscal 2025",
+  "hasPart": {
+    "@type": "SoftwareSourceCode",
+    "runtimePlatform": "bigquery",
+    "programmingLanguage": "SQL",
+    "text": "SELECT SUM(amount) AS revenue FROM finance.recognized_revenue WHERE fiscal_year = @year"
+  },
+  "isBasedOn": {
+    "@type": "CreativeWork",
+    "identifier": "rev-policy",
+    "name": "Revenue recognition policy",
+    "url": "https://wiki.example.com/finance/revenue-recognition",
+    "dateModified": "2026-05-30T00:00:00Z",
+    "interactionStatistic": {
+      "@type": "InteractionCounter",
+      "interactionType": "https://schema.org/ReadAction",
+      "userInteractionCount": 5000,
+      "startTime": "2026-06-01T00:00:00Z",
+      "endTime": "2026-06-30T00:00:00Z"
+    }
+  },
+  "dateModified": "2026-06-20T22:53:05Z",
+  "verification": {
+    "@type": "CheckAction",
+    "agent": {
+      "@type": "Person",
+      "name": "Finance data steward"
+    },
+    "endTime": "2026-06-25T09:00:00Z"
+  },
+  "creativeWorkStatus": "Published",
+  "expires": "2026-09-23T00:00:00Z"
+}
+</script>
+

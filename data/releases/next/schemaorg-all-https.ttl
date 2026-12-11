@@ -1,3 +1,4 @@
+@prefix ard: <https://agenticresourcediscovery.org/ns#> .
 @prefix bibo: <http://purl.org/ontology/bibo/> .
 @prefix cmns-cls: <https://www.omg.org/spec/Commons/Classifiers/> .
 @prefix cmns-col: <https://www.omg.org/spec/Commons/Collections/> .
@@ -241,6 +242,13 @@ schema:AdvertiserContentArticle a rdfs:Class ;
     rdfs:subClassOf schema:Article ;
     schema:contributor <https://schema.org/docs/collab/TP> ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1525> .
+
+schema:AgentSkill a rdfs:Class ;
+    rdfs:label "AgentSkill" ;
+    rdfs:comment "A packaged set of instructions, optionally with scripts, reference material and other resources, that an AI agent can load to perform a kind of task, for example as defined by the [Agent Skills specification](https://agentskills.io/specification). The [[description]] says what the skill does and when to use it; the instructions themselves can be given with [[text]], and bundled files with [[hasPart]]." ;
+    rdfs:subClassOf schema:CreativeWork ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:AggregateOffer a rdfs:Class ;
     rdfs:label "AggregateOffer" ;
@@ -5285,6 +5293,13 @@ schema:TireShop a rdfs:Class ;
     rdfs:comment "A tire shop." ;
     rdfs:subClassOf schema:Store .
 
+schema:Tool a rdfs:Class ;
+    rdfs:label "Tool" ;
+    rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
+    rdfs:subClassOf schema:CreativeWork ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:TouristAttraction a rdfs:Class ;
     rdfs:label "TouristAttraction" ;
     rdfs:comment "A tourist attraction.  In principle any Thing can be a [[TouristAttraction]], from a [[Mountain]] and [[LandmarksOrHistoricalBuildings]] to a [[LocalBusiness]].  This Type can be used on its own to describe a general [[TouristAttraction]], or be used as an [[additionalType]] to add tourist attraction properties to any other type.  (See examples below)" ;
@@ -9592,6 +9607,15 @@ schema:availableThrough a rdf:Property ;
     schema:domainIncludes schema:DeliveryEvent ;
     schema:rangeIncludes schema:DateTime .
 
+schema:availableTool a rdf:Property ;
+    rdfs:label "availableTool" ;
+    rdfs:comment "A [[Tool]] that this service or application makes available for invocation, for example a tool exposed by a Model Context Protocol server." ;
+    schema:domainIncludes schema:Service,
+        schema:SoftwareApplication ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Tool ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:awards a rdf:Property ;
     rdfs:label "awards" ;
     rdfs:comment "Awards won by or for this item." ;
@@ -12224,9 +12248,11 @@ schema:faxNumber a rdf:Property ;
 schema:featureList a rdf:Property ;
     rdfs:label "featureList" ;
     rdfs:comment "Features or modules provided by this application (and possibly required by other applications)." ;
-    schema:domainIncludes schema:SoftwareApplication ;
+    schema:domainIncludes schema:SoftwareApplication,
+        schema:WebAPI ;
     schema:rangeIncludes schema:Text,
-        schema:URL .
+        schema:URL ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:feesAndCommissionsSpecification a rdf:Property ;
     rdfs:label "feesAndCommissionsSpecification" ;
@@ -13591,6 +13617,15 @@ schema:inker a rdf:Property ;
     schema:isPartOf <https://bib.schema.org> ;
     schema:rangeIncludes schema:Person .
 
+schema:inputSchema a rdf:Property ;
+    rdfs:label "inputSchema" ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the input accepted by a [[Tool]], given inline as text or by URL." ;
+    schema:domainIncludes schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Text,
+        schema:URL ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:insertion a rdf:Property ;
     rdfs:label "insertion" ;
     rdfs:comment "The place of attachment of a muscle, or what the muscle moves." ;
@@ -13720,6 +13755,14 @@ schema:isConsumableFor a rdf:Property ;
     schema:domainIncludes schema:Product ;
     schema:rangeIncludes schema:Product .
 
+schema:isDestructive a rdf:Property ;
+    rdfs:label "isDestructive" ;
+    rdfs:comment "Indicates whether invoking a [[Tool]] may delete or overwrite existing data, as opposed to only adding to it." ;
+    schema:domainIncludes schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Boolean ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:isFamilyFriendly a rdf:Property ;
     rdfs:label "isFamilyFriendly" ;
     rdfs:comment "Indicates whether this content is family friendly." ;
@@ -13733,6 +13776,14 @@ schema:isGift a rdf:Property ;
     rdfs:comment "Indicates whether the offer was accepted as a gift for someone other than the buyer." ;
     schema:domainIncludes schema:Order ;
     schema:rangeIncludes schema:Boolean .
+
+schema:isIdempotent a rdf:Property ;
+    rdfs:label "isIdempotent" ;
+    rdfs:comment "Indicates whether invoking a [[Tool]] repeatedly with the same input has no effect beyond that of the first invocation." ;
+    schema:domainIncludes schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Boolean ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:isInvolvedInBiologicalProcess a rdf:Property ;
     rdfs:label "isInvolvedInBiologicalProcess" ;
@@ -13769,6 +13820,14 @@ schema:isOftenBoughtWith a rdf:Property ;
     schema:rangeIncludes schema:Product ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/4878> .
 
+schema:isOpenWorld a rdf:Property ;
+    rdfs:label "isOpenWorld" ;
+    rdfs:comment "Indicates whether a [[Tool]] interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain." ;
+    schema:domainIncludes schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Boolean ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:isPlanForApartment a rdf:Property ;
     rdfs:label "isPlanForApartment" ;
     rdfs:comment "Indicates some accommodation that this floor plan describes." ;
@@ -13783,6 +13842,14 @@ schema:isProprietary a rdf:Property ;
         schema:Drug ;
     schema:isPartOf <https://health-lifesci.schema.org> ;
     schema:rangeIncludes schema:Boolean .
+
+schema:isReadOnly a rdf:Property ;
+    rdfs:label "isReadOnly" ;
+    rdfs:comment "Indicates whether invoking a [[Tool]] leaves its environment unchanged." ;
+    schema:domainIncludes schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Boolean ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:isResizable a rdf:Property ;
     rdfs:label "isResizable" ;
@@ -14046,10 +14113,12 @@ schema:keywords a rdf:Property ;
         schema:Event,
         schema:Organization,
         schema:Place,
-        schema:Product ;
+        schema:Product,
+        schema:Service ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
-        schema:URL .
+        schema:URL ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:knownVehicleDamages a rdf:Property ;
     rdfs:label "knownVehicleDamages" ;
@@ -15716,6 +15785,15 @@ schema:originatesFrom a rdf:Property ;
     schema:isPartOf <https://health-lifesci.schema.org> ;
     schema:rangeIncludes schema:Vessel .
 
+schema:outputSchema a rdf:Property ;
+    rdfs:label "outputSchema" ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the output returned by a [[Tool]], given inline as text or by URL." ;
+    schema:domainIncludes schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Text,
+        schema:URL ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:overdosage a rdf:Property ;
     rdfs:label "overdosage" ;
     rdfs:comment "Any information related to overdose on a drug, including signs or symptoms, treatments, contact information for emergency response." ;
@@ -17085,6 +17163,16 @@ schema:representativeOfPage a rdf:Property ;
     rdfs:comment "Indicates whether this image is representative of the content of the page." ;
     schema:domainIncludes schema:ImageObject ;
     schema:rangeIncludes schema:Boolean .
+
+schema:representativeQuery a rdf:Property ;
+    rdfs:label "representativeQuery" ;
+    rdfs:comment "An example of a natural-language request or question that this item can satisfy, such as a question a dataset answers or a task a tool or service performs. Used by search engines and AI agents to match requests to resources. Repeat the property for multiple examples." ;
+    owl:equivalentProperty ard:representativeQueries ;
+    schema:domainIncludes schema:CreativeWork,
+        schema:Service ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:Text ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:requiredCollateral a rdf:Property ;
     rdfs:label "requiredCollateral" ;
@@ -18623,10 +18711,13 @@ schema:tool a rdf:Property ;
     rdfs:label "tool" ;
     rdfs:comment "A sub property of instrument. An object used (but not consumed) when performing instructions or a direction." ;
     rdfs:subPropertyOf schema:instrument ;
-    schema:domainIncludes schema:HowTo,
+    schema:domainIncludes schema:AgentSkill,
+        schema:HowTo,
         schema:HowToDirection ;
     schema:rangeIncludes schema:HowToTool,
-        schema:Text .
+        schema:Text,
+        schema:Tool ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:torque a rdf:Property ;
     rdfs:label "torque" ;
@@ -19258,6 +19349,14 @@ schema:vendor a rdf:Property ;
         schema:Person ;
     schema:supersededBy schema:seller .
 
+schema:verification a rdf:Property ;
+    rdfs:label "verification" ;
+    rdfs:comment "A check of this creative work's content against its sources or subject, recording who or what performed the check (as the [[agent]]) and when (as the [[endTime]])." ;
+    schema:domainIncludes schema:CreativeWork ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:rangeIncludes schema:CheckAction ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:verificationFactCheckingPolicy a rdf:Property ;
     rdfs:label "verificationFactCheckingPolicy" ;
     rdfs:comment "Disclosure about verification and fact-checking processes for a [[NewsMediaOrganization]] or other fact-checking [[Organization]]." ;
@@ -19631,6 +19730,8 @@ rdfs:label a rdf:Property .
 skos:broader a rdf:Property .
 
 prov:atTime a rdf:Property .
+
+ard:representativeQueries a rdf:Property .
 
 gs1:address a rdf:Property .
 
@@ -20703,10 +20804,12 @@ schema:significantLink a rdf:Property ;
 schema:softwareRequirements a rdf:Property ;
     rdfs:label "softwareRequirements" ;
     rdfs:comment "Component dependency requirements for application. This includes runtime environments and shared libraries that are not included in the application distribution package, but required to run the application (examples: DirectX, Java or .NET runtime)." ;
-    schema:domainIncludes schema:SoftwareApplication ;
+    schema:domainIncludes schema:AgentSkill,
+        schema:SoftwareApplication ;
     schema:rangeIncludes schema:SoftwareApplication,
         schema:Text,
-        schema:URL .
+        schema:URL ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:sponsor a rdf:Property ;
     rdfs:label "sponsor" ;
