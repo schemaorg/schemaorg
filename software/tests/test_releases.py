@@ -123,6 +123,11 @@ class TestReleases(unittest.TestCase):
     def test_dir_rejects_undeclared_version(self) -> None:
         with self.assertRaises(ValueError):
             self.releases.dir("99.0")
+        self.assertEqual(
+            self.releases.dir("99.0", must_exist=False), self.built / "99.0"
+        )
+        with self.assertRaises(ValueError):
+            self.releases.dir("../escape", must_exist=False)
 
     def test_get_ttl_files_raises_for_declared_but_absent_release(self) -> None:
         with self.assertRaises(FileNotFoundError) as context:
