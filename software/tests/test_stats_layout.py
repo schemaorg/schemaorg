@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 from pathlib import Path
+import re
 import tempfile
 import unittest
+from unittest import mock
 
 from schemaorg.layout import Domain, InputLayout, StatsLayout, StatsProvider
 
@@ -37,9 +40,11 @@ class TestStatsLayout(unittest.TestCase):
         provider_dir.mkdir(parents=True, exist_ok=True)
         f_json = provider_dir / "stats_2026_01.json"
         f_csv = provider_dir / "stats_2026_01.csv"
+        f_hidden = provider_dir / ".2026_02.json"
         f_sub = provider_dir / "subdir"
         f_json.touch()
         f_csv.touch()
+        f_hidden.touch()
         f_sub.mkdir()
 
         self.assertEqual(self.layout._list_files("google"), [f_csv, f_json])
@@ -52,11 +57,22 @@ class TestStatsLayout(unittest.TestCase):
         f1 = provider_dir / "stats_2025_12.json"
         f2 = provider_dir / "stats_2026_01.json"
         f_summary = provider_dir / "summary_2026_01.json"
+        f_upper_summary = provider_dir / "Summary_2026_02.json"
         f_invalid = provider_dir / "random.json"
-        f1.touch()
-        f2.touch()
-        f_summary.touch()
-        f_invalid.touch()
+        f_long_digits = provider_dir / "12345_67.json"
+        f_bare = provider_dir / "2026_03.json"
+        f_hyphen = provider_dir / "data-2026_04.json"
+        for f in (
+            f1,
+            f2,
+            f_summary,
+            f_upper_summary,
+            f_invalid,
+            f_long_digits,
+            f_bare,
+            f_hyphen,
+        ):
+            f.touch()
 
         epochs = self.layout.epochs("google")
         self.assertEqual(
@@ -64,8 +80,39 @@ class TestStatsLayout(unittest.TestCase):
             {
                 datetime.datetime(2025, 12, 1): f1,
                 datetime.datetime(2026, 1, 1): f2,
+                datetime.datetime(2026, 3, 1): f_bare,
+                datetime.datetime(2026, 4, 1): f_hyphen,
             },
         )
+
+    def test_epochs_rejects_invalid_and_ambiguous_months(self) -> None:
+        provider_dir = self.stats_dir / "google"
+        provider_dir.mkdir(parents=True, exist_ok=True)
+        for name, expected in (
+            ("2026_13.json", "Invalid epoch"),
+            ("0000_01.json", "Invalid epoch"),
+            ("2026_01_to_2026_02.json", "Ambiguous epoch tokens"),
+        ):
+            bad = provider_dir / name
+            bad.touch()
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(
+                    ValueError, f"{expected}.*{re.escape(name)}"
+                ):
+                    self.layout.epochs("google")
+            bad.unlink()
+
+    def test_epochs_rejects_duplicate_epoch(self) -> None:
+        provider_dir = self.stats_dir / "google"
+        provider_dir.mkdir(parents=True, exist_ok=True)
+        (provider_dir / "2026_11.json").touch()
+        (provider_dir / "data_2026_11.json").touch()
+
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Duplicate epoch 2026_11.*2026_11\.json.*data_2026_11\.json",
+        ):
+            self.layout.epochs("google")
 
     def test_read_json_and_csv(self) -> None:
         provider_dir = self.stats_dir / "google"
@@ -83,6 +130,53 @@ class TestStatsLayout(unittest.TestCase):
             self.layout._read_csv(csv_file),
             [{"Name": "https://schema.org/Thing", "Value": "high"}],
         )
+
+        dup_json = provider_dir / "dup.json"
+        dup_json.write_text('{"a": 1, "a": 2}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, r"dup\.json.*Duplicate JSON"):
+            self.layout._read_json(dup_json)
+
+        nan_json = provider_dir / "nan.json"
+        nan_json.write_text("[NaN]", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Non-standard JSON constant"):
+            self.layout._read_json(nan_json)
+
+        bad_csv = provider_dir / "bad.csv"
+        bad_csv.write_text("Name,Value\nonly_one\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, r"Malformed CSV row.*bad\.csv"):
+            self.layout._read_csv(bad_csv)
+
+        dup_header_csv = provider_dir / "dup_header.csv"
+        dup_header_csv.write_text("Name, Name \na,b\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Invalid CSV header"):
+            self.layout._read_csv(dup_header_csv)
+
+        for fname, content, expected in (
+            ("empty.csv", "", "Invalid CSV header"),
+            ("blank_only.csv", "\n", "Invalid CSV header"),
+            ("leading_blank.csv", "\nName,Value\na,b\n", "Invalid CSV header"),
+            ("mid_blank.csv", "Name,Value\n\na,b\n", "Malformed CSV row"),
+            ("end_blank.csv", "Name,Value\na,b\n\n", "Malformed CSV row"),
+        ):
+            target = provider_dir / fname
+            target.write_text(content, encoding="utf-8")
+            with self.subTest(fname=fname):
+                with self.assertRaisesRegex(ValueError, expected):
+                    self.layout._read_csv(target)
+
+        deep_json = provider_dir / "deep.json"
+        deep_json.write_text("{}", encoding="utf-8")
+        # Patch to exercise RecursionError wrapping deterministically regardless
+        # of interpreter C-stack limits or iterative json decoders.
+        with mock.patch(
+            "schemaorg.layout.stats_layout._reject_duplicate_keys",
+            side_effect=RecursionError("maximum recursion depth exceeded"),
+        ):
+            with self.assertRaisesRegex(
+                ValueError, r"Invalid JSON in .*deep\.json"
+            ) as cm:
+                self.layout._read_json(deep_json)
+        self.assertIsInstance(cm.exception.__cause__, RecursionError)
 
     def test_get_stats(self) -> None:
         google_dir = self.stats_dir / "google"
@@ -107,7 +201,11 @@ class TestStatsLayout(unittest.TestCase):
         empty_dir = self.stats_dir / "empty"
         empty_dir.mkdir(parents=True, exist_ok=True)
 
-        stats = self.layout.get_stats()
+        with self.assertLogs(
+            "schemaorg.layout.stats_layout", level=logging.WARNING
+        ) as captured:
+            stats = self.layout.get_stats()
+        self.assertIn("'empty'", "\n".join(captured.output))
         self.assertEqual(len(stats), 1)
         self.assertIsInstance(stats[0], StatsProvider)
         self.assertEqual(stats[0].provider_id, "google")
@@ -122,7 +220,55 @@ class TestStatsLayout(unittest.TestCase):
             {"Thing": "high", "Event": "medium"},
         )
 
-        self.assertEqual(self.layout.get_stats(providers=["empty"]), [])
+        with self.assertLogs(
+            "schemaorg.layout.stats_layout", level=logging.WARNING
+        ) as empty_logs:
+            self.assertEqual(self.layout.get_stats(providers=["empty"]), [])
+        self.assertIn("no JSON epochs", "\n".join(empty_logs.output))
+
+        with self.assertLogs(
+            "schemaorg.layout.stats_layout", level=logging.WARNING
+        ) as missing_logs:
+            self.assertEqual(self.layout.get_stats(providers=["missing"]), [])
+        self.assertIn("'missing' not found", "\n".join(missing_logs.output))
+
+        self.assertEqual(self.layout.get_stats(providers=[]), [])
+        with self.assertRaises(TypeError):
+            self.layout.get_stats(providers="google")
+
+    def test_get_stats_rejects_malformed_or_empty_payload(self) -> None:
+        google_dir = self.stats_dir / "google"
+        google_dir.mkdir(parents=True, exist_ok=True)
+        payload_path = google_dir / "2026_01.json"
+
+        cases: list[tuple[str, str]] = [
+            ("not json", "Invalid JSON"),
+            ("{}", "non-empty JSON array"),
+            ("[]", "non-empty JSON array"),
+            ('["bad"]', "must be an object"),
+            ('[{"Domain Bucket": "< 1K"}]', "empty 'Name'"),
+            ('[{"Name": "   ", "Domain Bucket": "< 1K"}]', "empty 'Name'"),
+            ('[{"Name": 123, "Domain Bucket": "< 1K"}]', "empty 'Name'"),
+            ('[{"Name": "Thing", "Domain Bucket": ""}]', "empty 'Domain Bucket'"),
+            ('[{"Name": "\\ud800", "Domain Bucket": "< 1K"}]', "unsafe unicode"),
+            ('[{"Name": "Thing", "Domain Bucket": "a\\u0000b"}]', "unsafe unicode"),
+            (
+                json.dumps(
+                    [
+                        {"Name": "caf\u00e9", "Domain Bucket": "< 1K"},
+                        {"Name": "cafe\u0301", "Domain Bucket": "10M+"},
+                    ]
+                ),
+                "Duplicate Name",
+            ),
+        ]
+        for body, expected in cases:
+            payload_path.write_text(body, encoding="utf-8")
+            with self.subTest(expected=expected, body=body[:24]):
+                with self.assertRaisesRegex(
+                    ValueError, rf"(?s)({expected}.*2026_01\.json|2026_01\.json.*{expected})"
+                ):
+                    self.layout.get_stats()
 
 
 if __name__ == "__main__":
