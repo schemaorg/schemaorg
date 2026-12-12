@@ -28,7 +28,15 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from typing import TextIO
+import textwrap
+
+from rich.console import Console
+from rich.markup import escape
+from rich.panel import Panel
+from rich.prompt import Confirm, Prompt
+from rich.syntax import Syntax
+from rich.table import Table
+from rich.text import Text
 
 from schemaorg import constants
 from schemaorg.executor import TaskExecutor
@@ -118,81 +126,44 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return ns
 
 
-def _writeln(out: TextIO, text: str = "") -> None:
-    out.write(f"{text}\n")
-    out.flush()
-
-
-def _prompt_choice(
-    label: str,
-    choices: Sequence[str],
-    out: TextIO,
-    inp: TextIO,
-    *,
-    default: str | None = None,
-) -> str:
-    opts = "/".join(choices)
-    suffix = f" (default: {default})" if default is not None else ""
-    while True:
-        out.write(f"{label} [{opts}]{suffix}: ")
-        out.flush()
-        raw = inp.readline()
-        if not raw:
-            raise EOFError(f"EOF while reading {label}")
-        ans = raw.strip()
-        if not ans and default is not None:
-            return default
-        if ans in choices:
-            return ans
-        _writeln(out, f"Please enter one of: {', '.join(choices)}.")
-
-
-def _confirm(question: str, *, out: TextIO, inp: TextIO) -> bool:
-    """Require an explicit y/n answer (no default on blank line; raises on EOF)."""
-    while True:
-        out.write(f"{question} [y/n]: ")
-        out.flush()
-        raw = inp.readline()
-        if not raw:
-            raise EOFError(f"EOF while reading confirmation: {question}")
-        ans = raw.strip().lower()
-        if ans in ("y", "yes"):
-            return True
-        if ans in ("n", "no"):
-            return False
-        _writeln(out, "Please enter y or n.")
-
-
 def _prompt_version_choice(
-    current: VersionItem, out: TextIO, inp: TextIO
+    current: VersionItem, console: Console
 ) -> tuple[str, str]:
     major, minor = current.parts
     minor_ver, major_ver = f"{major}.{minor + 1}", f"{major + 1}.0"
-    _writeln(out, "\nSelect Next Release Version")
-    _writeln(out, f"Current published release: {current.number()} ({current.date()})")
-    _writeln(out, f"  [1] Minor bump -> {minor_ver}")
-    _writeln(out, f"  [2] Major bump -> {major_ver}")
-    choice = _prompt_choice("Choice", ("1", "2"), out, inp)
+    console.print(
+        Panel(
+            textwrap.dedent(
+                f"""\
+                Current published release: [bold]{current.number()}[/bold] ({current.date()})
+
+                  [bold cyan][1][/bold cyan] Minor bump -> [bold green]{minor_ver}[/bold green]
+                  [bold cyan][2][/bold cyan] Major bump -> [bold green]{major_ver}[/bold green]"""
+            ),
+            title="Select Next Release Version",
+            border_style="cyan",
+        )
+    )
+    choice = Prompt.ask("Choice", choices=["1", "2"], console=console)
     return (minor_ver, "minor") if choice == "1" else (major_ver, "major")
 
 
-def _edit_text_in_editor(row_path: Path, out: TextIO) -> str:
+def _edit_text_in_editor(row_path: Path, console: Console) -> str:
     editor = (
         (os.environ.get("VISUAL") or "").strip()
         or (os.environ.get("EDITOR") or "").strip()
     )
     if not editor:
-        _writeln(
-            out,
-            "Warning: neither $VISUAL nor $EDITOR is set; "
-            "using starter changelog row unedited.",
+        console.print(
+            "[yellow]Warning: neither $VISUAL nor $EDITOR is set; "
+            "using starter changelog row unedited.[/yellow]"
         )
         return row_path.read_text(encoding="utf-8")
     cmd = shlex.split(editor)
-    _writeln(
-        out,
-        f"\nOpening starter docs/releases.html <tr> entry in {editor} "
-        f"({row_path}; paste LLM-summarized <tr> or edit directly)...",
+    console.print(
+        f"\nOpening starter [cyan]docs/releases.html[/cyan] <tr> entry in "
+        f"{escape(editor)} ({escape(str(row_path))}; paste LLM-summarized "
+        "<tr> or edit directly)..."
     )
     subprocess.run([*cmd, str(row_path)], check=True)
     return row_path.read_text(encoding="utf-8")
@@ -207,7 +178,7 @@ def _format_commit_counts(changes: ReleaseChanges) -> str:
 
 
 def _render_release_summary(
-    out: TextIO,
+    console: Console,
     data: ChangelogData,
     bump_kind: str,
     tag_name: str,
@@ -226,34 +197,46 @@ def _render_release_summary(
         else "skipped"
     )
     ver = data.next_version
-    _writeln(out, "\n--- Release Summary ---")
-    _writeln(
-        out,
-        f"Mode:            {'OFFICIAL RELEASE (--release)' if release_mode else f'STAGING (default: {staging_project}; no prod/tag)'}",
+    table = Table.grid(padding=(0, 2))
+    table.add_column(style="bold cyan")
+    table.add_column()
+    mode_desc = Text(
+        "OFFICIAL RELEASE (--release)"
+        if release_mode
+        else f"STAGING (default: {staging_project}; no prod/tag)"
     )
-    _writeln(out, f"Version:         {data.previous_version} -> {ver} ({bump_kind})")
-    _writeln(out, f"Release date:    {data.release_date}")
-    _writeln(
-        out,
-        f"Baseline commit: {data.changes.baseline_sha} "
-        f"({_format_commit_counts(data.changes)})",
+    table.add_row("Mode", mode_desc)
+    table.add_row("Version", f"{data.previous_version} -> [bold green]{ver}[/bold green] ({bump_kind})")
+    table.add_row("Release date", data.release_date)
+    table.add_row(
+        "Baseline commit",
+        f"{data.changes.baseline_sha} ({_format_commit_counts(data.changes)})",
     )
-    _writeln(out, f"Vocab delta:     {vocab_line}")
-    _writeln(
-        out,
-        f"Git tag:         {tag_name if release_mode else '(disabled without --release)'}",
+    table.add_row("Vocab delta", vocab_line)
+    table.add_row("Git tag", tag_name if release_mode else "(disabled without --release)")
+    table.add_row("App Engine ID", ae_version)
+    table.add_row(
+        "Will update",
+        "\n".join(
+            f'- {path} (version = "{ver}")' if path.endswith("pyproject.toml") else f"- {path}"
+            for path in ReleaseProcess.METADATA_FILES
+        ),
     )
-    _writeln(out, f"App Engine ID:   {ae_version}")
-    _writeln(out, "Will update:")
-    for path in ReleaseProcess.METADATA_FILES:
-        suffix = f' (version = "{ver}")' if path.endswith("pyproject.toml") else ""
-        _writeln(out, f"  - {path}{suffix}")
-    _writeln(out, "Will generate & verify:")
-    _writeln(out, f"  - {release_dir_rel}/")
-    _writeln(out, f"  - Run unit tests + SHACL validation against {ver}")
-    _writeln(out, f"  - software/site/ (full site targeting {ver})")
-    _writeln(out, "\n--- Changelog Preview ---")
-    _writeln(out, curated_row)
+    table.add_row(
+        "Will generate & verify",
+        f"- {release_dir_rel}/\n"
+        f"- Run unit tests + SHACL validation against {ver}\n"
+        f"- software/site/ (full site targeting {ver})",
+    )
+    console.print()
+    console.print(Panel(table, title="Release Summary", border_style="cyan"))
+    console.print(
+        Panel(
+            Syntax(curated_row, "html", word_wrap=True),
+            title="Changelog Preview",
+            border_style="blue",
+        )
+    )
 
 
 def _make_staging_target(project: str) -> AppEngineTarget:
@@ -277,23 +260,22 @@ def _make_staging_target(project: str) -> AppEngineTarget:
 
 
 def _prompt_staging_target(
-    default_project: str, out: TextIO, inp: TextIO
+    default_project: str, console: Console
 ) -> AppEngineTarget:
     while True:
-        out.write(f"Staging GCP project [{default_project}]: ")
-        out.flush()
-        raw = inp.readline()
-        if not raw:
-            raise EOFError("EOF while reading staging GCP project")
+        raw = Prompt.ask(
+            Text("Staging GCP project"),
+            default=default_project,
+            console=console,
+        )
         try:
-            return _make_staging_target(raw.strip() or default_project)
+            return _make_staging_target(raw or default_project)
         except ValueError as exc:
-            _writeln(out, f"Invalid staging project: {exc}")
+            console.print(f"[bold red]Invalid staging project:[/bold red] {escape(str(exc))}")
 
 
 def _prompt_gcloud_target(
-    out: TextIO,
-    inp: TextIO,
+    console: Console,
     *,
     release_mode: bool,
     default_staging: str,
@@ -302,20 +284,22 @@ def _prompt_gcloud_target(
         [(f"Prod ({TARGETS['prod'].url})", "prod")] if release_mode else []
     )
     options.extend([
-        (f"Staging ({default_staging}, editable)", "staging"),
+        (f"Staging ({escape(default_staging)}, editable)", "staging"),
         ("Skip GCloud upload", "skip"),
     ])
-    _writeln(out, "\nSelect GCloud Deployment Target")
-    for idx, (label, _) in enumerate(options, 1):
-        _writeln(out, f"  [{idx}] {label}")
-    choices = tuple(str(i) for i in range(1, len(options) + 1))
-    picked = options[
-        int(_prompt_choice("Target", choices, out, inp, default="1")) - 1
-    ][1]
+    body = "\n".join(
+        f"  [bold cyan][{idx}][/bold cyan] {label}"
+        for idx, (label, _) in enumerate(options, 1)
+    )
+    console.print()
+    console.print(Panel(body, title="Select GCloud Deployment Target", border_style="cyan"))
+    choices = [str(i) for i in range(1, len(options) + 1)]
+    choice = Prompt.ask("Target", choices=choices, default="1", console=console)
+    picked = options[int(choice) - 1][1]
     if picked == "prod":
         return TARGETS["prod"]
     if picked == "staging":
-        return _prompt_staging_target(default_staging, out, inp)
+        return _prompt_staging_target(default_staging, console)
     return None
 
 
@@ -324,8 +308,7 @@ def _deploy_to_gcloud(
     input_layout: InputLayout,
     new_version: str,
     ae_version: str,
-    out: TextIO,
-    inp: TextIO,
+    console: Console,
     run_cmd: CmdRunner,
     *,
     release_mode: bool,
@@ -336,9 +319,9 @@ def _deploy_to_gcloud(
             f"Refusing to deploy to production GCP project {gcloud_target.project!r} "
             "without --release"
         )
-    migrate = _confirm(
-        f"Migrate live traffic on {gcloud_target.project} after upload?",
-        out=out, inp=inp,
+    migrate = Confirm.ask(
+        Text(f"Migrate live traffic on {gcloud_target.project} after upload?"),
+        console=console,
     )
     site_dir = input_layout.root_dir / "software/site"
     try:
@@ -348,37 +331,39 @@ def _deploy_to_gcloud(
             releases_src_dir=input_layout.dir(Domain.RELEASE),
             version=new_version,
             migrate=migrate,
-            confirm_overwrite=lambda msg: _confirm(msg, out=out, inp=inp),
+            confirm_overwrite=lambda msg: Confirm.ask(Text(msg), console=console),
             run_cmd=run_cmd,
         )
     except FileNotFoundError as exc:
         if exc.filename == "gcloud":
-            _writeln(out, "Error: 'gcloud' CLI not found on PATH.")
+            console.print("[bold red]Error: 'gcloud' CLI not found on PATH.[/bold red]")
         else:
-            _writeln(out, f"Deploy error: {exc}")
+            console.print(f"[bold red]Deploy error:[/bold red] {escape(str(exc))}")
         return 1, False, False
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-        _writeln(out, f"Deploy failed: {exc}")
+        console.print(f"[bold red]Deploy failed:[/bold red] {escape(str(exc))}")
         return 1, False, False
     if not deployed:
-        _writeln(out, f"Skipped deploy to {gcloud_target.project}.")
+        console.print(
+            f"[yellow]Skipped deploy to {escape(gcloud_target.project)}.[/yellow]"
+        )
         return 0, False, False
     deployed_url = (
         gcloud_target.url
         if migrate
         else version_url(gcloud_target, new_version)
     )
-    _writeln(
-        out,
-        f"Deployed {ae_version} to {gcloud_target.project} ({deployed_url}).",
+    console.print(
+        f"[bold green]Deployed {escape(ae_version)}[/bold green] to "
+        f"{escape(gcloud_target.project)} ({escape(deployed_url)})."
     )
     if not migrate:
-        _writeln(
-            out,
-            f"Note: {ae_version} on {gcloud_target.project} is NOT LIVE yet "
-            f"(QA: {deployed_url}/docs/qa.html). Migrate later with:\n"
+        console.print(
+            f"[yellow]Note: {escape(ae_version)} on {escape(gcloud_target.project)} "
+            f"is NOT LIVE yet (QA: {escape(deployed_url)}/docs/qa.html). "
+            f"Migrate later with:[/yellow]\n"
             f"  gcloud app services set-traffic {gcloud_target.service} "
-            f"--splits={ae_version}=1 --project {gcloud_target.project}",
+            f"--splits={ae_version}=1 --project {escape(gcloud_target.project)}"
         )
     return 0, True, migrate
 
@@ -388,37 +373,42 @@ def _commit_and_push_branch(
     new_version: str,
     git_files: Sequence[str],
     release_dir_rel: str,
-    out: TextIO,
-    inp: TextIO,
+    console: Console,
 ) -> tuple[int, bool, bool]:
-    _writeln(out, "\n--- Git Release Commit & Push ---")
-    _writeln(out, f"Files:  {', '.join(git_files)}")
-    _writeln(out, f"Commit: Release {new_version}")
-    if not _confirm(f"Commit Release {new_version} locally?", out=out, inp=inp):
-        _writeln(out, "Skipped git commit; stopping before push, deploy, and tagging.")
-        _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
+    console.print()
+    console.print(
+        Panel(
+            Text(f"Files:  {', '.join(git_files)}\nCommit: Release {new_version}"),
+            title="Git Release Commit & Push",
+            border_style="cyan",
+        )
+    )
+    if not Confirm.ask(Text(f"Commit Release {new_version} locally?"), console=console):
+        console.print(
+            "[yellow]Skipped git commit; stopping before push, deploy, and tagging.[/yellow]"
+        )
+        _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
         return 0, False, False
     try:
         process.commit_release(new_version)
     except (ValueError, RuntimeError) as exc:
-        _writeln(out, f"Git step failed: {exc}")
-        _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
+        console.print(f"[bold red]Git step failed:[/bold red] {escape(str(exc))}")
+        _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
         return 1, False, False
-    if _confirm("Push HEAD to origin?", out=out, inp=inp):
+    if Confirm.ask(Text("Push HEAD to origin?"), console=console):
         push_proc = process.push_branch()
         if push_proc.returncode != 0:
-            _writeln(
-                out,
-                "Warning: git push failed (local commit is preserved; no tag created):",
+            console.print(
+                "[bold yellow]Warning: git push failed "
+                "(local commit is preserved; no tag created):[/bold yellow]"
             )
             if push_proc.stderr:
-                _writeln(out, push_proc.stderr.strip())
+                console.print(push_proc.stderr.strip(), markup=False)
             return 1, True, False
         return 0, True, True
-    _writeln(
-        out,
-        "Local commit created; push later with: git push origin HEAD\n"
-        "Stopping before production deploy and tagging.",
+    console.print(
+        "[yellow]Local commit created; push later with:[/yellow] git push origin HEAD\n"
+        "[yellow]Stopping before production deploy and tagging.[/yellow]"
     )
     return 0, True, False
 
@@ -427,47 +417,51 @@ def _tag_and_push_release(
     process: ReleaseProcess,
     new_version: str,
     tag_name: str,
-    out: TextIO,
-    inp: TextIO,
+    console: Console,
 ) -> int:
-    _writeln(out, "\n--- Post-Release Tag & GitHub Release ---")
-    if not _confirm(
-        f"Create and push tag {tag_name} (triggers GitHub Release)?",
-        out=out, inp=inp,
+    console.print()
+    console.print(
+        Panel(
+            Text(f"Tag: {tag_name}"),
+            title="Post-Release Tag & GitHub Release",
+            border_style="cyan",
+        )
+    )
+    if not Confirm.ask(
+        Text(f"Create and push tag {tag_name} (triggers GitHub Release)?"),
+        console=console,
     ):
-        _writeln(
-            out,
-            "Publish the post-release tag later with: "
+        console.print(
+            "[yellow]Publish the post-release tag later with:[/yellow] "
             f'git tag -a {tag_name} -m "Release {new_version}" && '
-            f"git push origin refs/tags/{tag_name}",
+            f"git push origin refs/tags/{tag_name}"
         )
         return 0
     try:
         process.tag_release(new_version)
     except (ValueError, RuntimeError) as exc:
-        _writeln(out, f"Git tag failed: {exc}")
+        console.print(f"[bold red]Git tag failed:[/bold red] {escape(str(exc))}")
         return 1
     push_proc = process.push_tag(new_version)
     if push_proc.returncode != 0:
-        _writeln(
-            out,
-            f"Warning: pushing tag {tag_name} failed (local tag is preserved):",
+        console.print(
+            f"[bold yellow]Warning: pushing tag {tag_name} failed "
+            "(local tag is preserved):[/bold yellow]"
         )
         if push_proc.stderr:
-            _writeln(out, push_proc.stderr.strip())
+            console.print(push_proc.stderr.strip(), markup=False)
         return 1
-    _writeln(out, f"Published tag {tag_name} to origin.")
+    console.print(f"[bold green]Published tag {tag_name} to origin.[/bold green]")
     return 0
 
 
 def _print_revert_hint(
-    out: TextIO, metadata_files: Sequence[str], release_dir_rel: str
+    console: Console, metadata_files: Sequence[str], release_dir_rel: str
 ) -> None:
-    _writeln(
-        out,
-        "Working tree has uncommitted release edits; run "
+    console.print(
+        "[yellow]Working tree has uncommitted release edits; run "
         f"'git checkout -- {' '.join(metadata_files)} && "
-        f"rm -rf {release_dir_rel}' to revert.",
+        f"rm -rf {escape(release_dir_rel)}' to revert.[/yellow]"
     )
 
 
@@ -477,8 +471,7 @@ def run_release(
     release_date: str,
     progress: ProgressReporter,
     cpu_executor: TaskExecutor,
-    output_stream: TextIO | None = None,
-    input_stream: TextIO | None = None,
+    console: Console | None = None,
     editor_fn: EditorFn | None = None,
     run_cmd: CmdRunner = subprocess.run,
     *,
@@ -486,27 +479,26 @@ def run_release(
     staging_project: str = TARGETS["staging"].project,
 ) -> int:
     """Execute the guided Schema.org staging or official release flow."""
-    out = output_stream or sys.stdout
-    inp = input_stream or sys.stdin
+    out = console or Console(emoji=False)
     try:
         default_staging = _make_staging_target(staging_project)
     except ValueError as exc:
-        _writeln(out, f"Aborting: {exc}.")
+        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]")
         return 1
     state: list[str] = []  # Holds release_dir_rel while uncommitted edits exist.
     try:
         return _run_release_body(
             repo_root, dry_run, release_date, progress, cpu_executor,
-            out, inp, editor_fn, run_cmd, release_mode, default_staging.project,
+            out, editor_fn, run_cmd, release_mode, default_staging.project,
             state,
         )
     except EOFError:
-        _writeln(out, "\nAborted (end of input).")
+        out.print("\n[yellow]Aborted (end of input).[/yellow]")
         if state:
             _print_revert_hint(out, ReleaseProcess.METADATA_FILES, state[0])
         return 1
     except KeyboardInterrupt:
-        _writeln(out, "\nAborted (interrupted).")
+        out.print("\n[yellow]Aborted (interrupted).[/yellow]")
         if state:
             _print_revert_hint(out, ReleaseProcess.METADATA_FILES, state[0])
         return 130
@@ -518,8 +510,7 @@ def _run_release_body(
     release_date: str,
     progress: ProgressReporter,
     cpu_executor: TaskExecutor,
-    out: TextIO,
-    inp: TextIO,
+    out: Console,
     editor_fn: EditorFn | None,
     run_cmd: CmdRunner,
     release_mode: bool,
@@ -530,19 +521,19 @@ def _run_release_body(
 
     dirty = process.repo.dirty_tracked_files()
     if dirty:
-        _writeln(out, "Aborting: tracked working tree is not clean:")
+        out.print("[bold red]Aborting: tracked working tree is not clean:[/bold red]")
         for line in dirty:
-            _writeln(out, f"  {line}")
+            out.print(f"  {line}", markup=False)
         return 1
 
     current = process.releases.current()
-    new_version, bump_kind = _prompt_version_choice(current, out, inp)
+    new_version, bump_kind = _prompt_version_choice(current, out)
     ae_version = appengine_version_id(new_version)
     tag_name = process.tag_name(new_version)
     try:
         process.check_target_available(new_version)
     except ValueError as exc:
-        _writeln(out, f"Aborting: {exc}.")
+        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]")
         return 1
 
     try:
@@ -550,10 +541,12 @@ def _run_release_body(
             new_version, release_date, progress
         )
     except RuntimeError as exc:
-        _writeln(out, f"Aborting: {exc}.")
+        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]")
         return 1
     if skipped_note:
-        _writeln(out, f"Note: skipping vocabulary diff ({skipped_note})")
+        out.print(
+            f"[yellow]Note:[/yellow] skipping vocabulary diff ({escape(skipped_note)})"
+        )
 
     changes = changelog_data.changes
     brief_text = render_changelog_brief(changelog_data)
@@ -564,17 +557,19 @@ def _run_release_body(
         brief_path = work_dir / "brief.md"
         brief_path.write_text(brief_text, encoding="utf-8")
 
-        _writeln(out, f"\nWrote LLM-ready changelog brief to: {brief_path}")
-        _writeln(
-            out,
-            f"Commits since {changes.baseline_sha}: {_format_commit_counts(changes)}",
+        out.print(
+            f"\n[bold]Wrote LLM-ready changelog brief to:[/bold] {escape(str(brief_path))}"
         )
-        if _confirm(
-            "Print changelog brief to terminal now?",
-            out=out, inp=inp,
-        ):
-            _writeln(out)
-            _writeln(out, brief_text)
+        out.print(
+            f"Commits since [cyan]{changes.baseline_sha}[/cyan]: "
+            f"{_format_commit_counts(changes)}"
+        )
+        if Confirm.ask(Text("Print changelog brief to terminal now?"), console=out):
+            # Print raw unwrapped text so it copy-pastes verbatim into an LLM.
+            out.print()
+            out.print(
+                brief_text, markup=False, highlight=False, soft_wrap=True, emoji=False
+            )
 
         starter_row = render_default_row(changelog_data)
         row_path = work_dir / "row.html"
@@ -587,18 +582,20 @@ def _run_release_body(
                     else _edit_text_in_editor(row_path, out)
                 )
             except (subprocess.CalledProcessError, OSError, ValueError) as exc:
-                _writeln(
-                    out,
-                    f"Editor failed ({exc}); aborting before making any changes.",
+                out.print(
+                    f"[bold red]Editor failed ({escape(str(exc))}); "
+                    "aborting before making any changes.[/bold red]"
                 )
                 return 1
             try:
                 curated_row = validate_release_row(raw_row)
                 break
             except ValueError as exc:
-                _writeln(out, f"Invalid changelog entry: {exc}")
-                if editor_fn is not None or not _confirm(
-                    "Re-open editor to fix it?", out=out, inp=inp
+                out.print(
+                    f"[bold red]Invalid changelog entry:[/bold red] {escape(str(exc))}"
+                )
+                if editor_fn is not None or not Confirm.ask(
+                    Text("Re-open editor to fix it?"), console=out
                 ):
                     return 1
 
@@ -615,32 +612,33 @@ def _run_release_body(
             staging_project=staging_project,
         )
         if dry_run:
-            _writeln(out, "\n--- Dry Run ---")
-            _writeln(out, "Skipping writes, builds, git push, and GCloud upload.")
+            lines = ["Skipping writes, builds, git push, and GCloud upload."]
             if release_mode:
-                _writeln(out, f"Would run: git add {' '.join(git_files)}")
-                _writeln(out, f'Would run: git commit -m "Release {new_version}"')
-                _writeln(out, "Would run: git push origin HEAD")
+                lines.extend([
+                    f"Would run: git add {' '.join(git_files)}",
+                    f'Would run: git commit -m "Release {new_version}"',
+                    "Would run: git push origin HEAD",
+                ])
             deploy_proj = (
                 TARGETS["prod"].project if release_mode else staging_project
             )
-            _writeln(
-                out,
-                f"Would deploy software/site/ to {deploy_proj} as version {ae_version}",
+            lines.append(
+                f"Would deploy software/site/ to {deploy_proj} as version {ae_version}"
             )
             if release_mode:
-                _writeln(
-                    out,
+                lines.extend([
                     f'Would run: git tag -a {tag_name} -m "Release {new_version}"',
-                )
-                _writeln(out, f"Would run: git push origin refs/tags/{tag_name}")
+                    f"Would run: git push origin refs/tags/{tag_name}",
+                ])
+            out.print()
+            out.print(Panel(Text("\n".join(lines)), title="Dry Run", border_style="yellow"))
             return 0
 
-        if not _confirm(
-            "\nProceed with updating version and generating all release artifacts?",
-            out=out, inp=inp,
+        if not Confirm.ask(
+            Text("\nProceed with updating version and generating all release artifacts?"),
+            console=out,
         ):
-            _writeln(out, "Aborted before making any changes.")
+            out.print("[yellow]Aborted before making any changes.[/yellow]")
             return 0
 
     mutated_dir.append(release_dir_rel)
@@ -666,21 +664,23 @@ def _run_release_body(
             cpu_executor=cpu_executor,
         )
     except Exception as exc:
-        _writeln(out, f"Release build failed: {exc}")
+        out.print(f"[bold red]Release build failed:[/bold red] {escape(str(exc))}")
         _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
         return 1
     if build_rc:
-        _writeln(out, "Build/verification failed; stopping before commit/deploy.")
+        out.print(
+            "[bold red]Build/verification failed; stopping before commit/deploy.[/bold red]"
+        )
         _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
         return build_rc
 
     selected_target = _prompt_gcloud_target(
-        out, inp, release_mode=release_mode, default_staging=staging_project
+        out, release_mode=release_mode, default_staging=staging_project
     )
 
     if release_mode:
         git_rc, committed, pushed = _commit_and_push_branch(
-            process, new_version, git_files, release_dir_rel, out, inp
+            process, new_version, git_files, release_dir_rel, out
         )
         if committed:
             mutated_dir.clear()
@@ -695,7 +695,6 @@ def _run_release_body(
             new_version,
             ae_version,
             out,
-            inp,
             run_cmd,
             release_mode=release_mode,
         )
@@ -713,10 +712,12 @@ def _run_release_body(
         and selected_target.project == TARGETS["prod"].project
     )
     if selected_target is not None and (not is_prod or not deployed or not migrated):
-        _writeln(out, f"Holding post-release tag {tag_name} until production is live.")
+        out.print(
+            f"[yellow]Holding post-release tag {tag_name} until production is live.[/yellow]"
+        )
         return 0
 
-    return _tag_and_push_release(process, new_version, tag_name, out, inp)
+    return _tag_and_push_release(process, new_version, tag_name, out)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
