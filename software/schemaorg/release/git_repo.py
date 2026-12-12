@@ -124,15 +124,8 @@ class GitRepo:
             )
         return tuple(commits)
 
-    def commit_and_tag(
-        self,
-        files: Sequence[str],
-        message: str,
-        tag_name: str,
-    ) -> None:
-        """Stage files and create a local commit and annotated tag (does not push)."""
-        if not files:
-            raise ValueError("files must not be empty")
+    def validate_new_tag(self, tag_name: str) -> None:
+        """Raise ValueError if tag_name is invalid or already exists locally."""
         if (
             self.run(
                 ["check-ref-format", f"refs/tags/{tag_name}"], check=False
@@ -141,7 +134,30 @@ class GitRepo:
         ):
             raise ValueError(f"Invalid git tag name: {tag_name!r}")
         if self.resolve_tag(tag_name) is not None:
-            raise ValueError(f"Git tag {tag_name!r} already exists")
+            raise ValueError(f"git tag {tag_name} already exists")
+
+    def commit_files(self, files: Sequence[str], message: str) -> None:
+        """Stage files and create a local commit (without tagging or pushing)."""
+        if not files:
+            raise ValueError("files must not be empty")
         self.run(["add", "--", *files])
         self.run(["commit", "-m", message, "--only", "--", *files])
+
+    def create_tag(self, tag_name: str, message: str) -> None:
+        """Create an annotated local tag at HEAD (does not push)."""
+        self.validate_new_tag(tag_name)
         self.run(["tag", "-a", "-m", message, "--", tag_name])
+
+    def push_branch(
+        self, branch: str = "HEAD", remote: str = "origin"
+    ) -> subprocess.CompletedProcess[str]:
+        """Push branch (default HEAD) to remote without raising on non-zero exit."""
+        return self.run(["push", "--", remote, branch], check=False)
+
+    def push_tag(
+        self, tag_name: str, remote: str = "origin"
+    ) -> subprocess.CompletedProcess[str]:
+        """Push refs/tags/<tag_name> to remote without raising on non-zero exit."""
+        return self.run(
+            ["push", "--", remote, f"refs/tags/{tag_name}"], check=False
+        )

@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
-import unittest
 from typing import Any
+import unittest
 
 from schemaorg.progress import NullProgressReporter
 from schemaorg.release.git_repo import GitRepo
@@ -72,7 +72,7 @@ class TestReleaseProcess(unittest.TestCase):
                 'version = "30.2"\n', pyproject.read_text(encoding="utf-8")
             )
 
-    def test_preconditions_changelog_metadata_and_commit(self) -> None:
+    def test_preconditions_changelog_metadata_commit_push_and_tag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = _init_repo(root)
@@ -88,7 +88,7 @@ class TestReleaseProcess(unittest.TestCase):
 
             proc = ReleaseProcess(root, run_cmd=runner)
             self.assertEqual(proc.repo.dirty_tracked_files(), [])
-            self.assertEqual(proc.version_registry.current().number(), "30.1")
+            self.assertEqual(proc.releases.current().number(), "30.1")
             self.assertEqual(proc.release_dir_rel("30.2"), "data/releases/30.2")
             self.assertEqual(
                 proc.release_files("30.2"),
@@ -102,7 +102,7 @@ class TestReleaseProcess(unittest.TestCase):
                 proc.check_target_available("30.2")
             repo.run(["tag", "-d", "v30.2"])
 
-            rel_dir = root / "data/releases/30.2"
+            rel_dir = proc.release_dir("30.2")
             rel_dir.mkdir(parents=True)
             with self.assertRaises(ValueError):
                 proc.check_target_available("30.2")
@@ -121,19 +121,25 @@ class TestReleaseProcess(unittest.TestCase):
             rel_dir.mkdir(parents=True)
             (rel_dir / "schemaorg-all-https.ttl").write_text(_MINI_TTL, encoding="utf-8")
 
-            proc.commit_and_tag("30.2")
+            # Commit without tagging, push branch only, then tag & push tag last.
+            proc.commit_release("30.2")
             self.assertEqual(pushed, [])
             self.assertEqual(
                 repo.run(["log", "-1", "--format=%s"]).stdout.strip(),
                 "Release 30.2",
             )
-            self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+            self.assertNotIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
 
-            push_proc = proc.push_release("30.2")
-            self.assertEqual(push_proc.returncode, 0)
+            push_branch_proc = proc.push_branch()
+            self.assertEqual(push_branch_proc.returncode, 0)
+            self.assertEqual(pushed, [["git", "push", "--", "origin", "HEAD"]])
+
+            proc.tag_release("30.2")
+            self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+            push_tag_proc = proc.push_tag("30.2")
+            self.assertEqual(push_tag_proc.returncode, 0)
             self.assertEqual(
-                pushed,
-                [["git", "push", "--", "origin", "HEAD", "refs/tags/v30.2"]],
+                pushed[-1], ["git", "push", "--", "origin", "refs/tags/v30.2"]
             )
 
 

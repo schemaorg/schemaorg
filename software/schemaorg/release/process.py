@@ -62,16 +62,24 @@ class ReleaseProcess:
         self.repo: GitRepo = GitRepo(repo_root, run_cmd=run_cmd)
 
     @cached_property
+    def releases(self) -> Releases:
+        return Releases(self.input_layout)
+
+    @property
     def version_registry(self) -> Version:
-        return self.input_layout.version()
+        return self.releases.version
 
     @staticmethod
     def tag_name(new_version: str) -> str:
         return f"v{new_version}"
 
+    def release_dir(self, new_version: str) -> Path:
+        """Absolute path for new_version's release directory."""
+        return self.releases.dir(new_version, must_exist=False)
+
     def release_dir_rel(self, new_version: str) -> str:
         return self.input_layout.relative_file(
-            self.input_layout.dir(Domain.RELEASE) / new_version
+            self.release_dir(new_version)
         ).as_posix()
 
     def release_files(self, new_version: str) -> tuple[str, ...]:
@@ -79,10 +87,8 @@ class ReleaseProcess:
 
     def check_target_available(self, new_version: str) -> None:
         """Raise ValueError if the target git tag or release directory exists."""
-        tag = self.tag_name(new_version)
-        if self.repo.resolve_tag(tag) is not None:
-            raise ValueError(f"git tag {tag} already exists")
-        release_dir = self.input_layout.dir(Domain.RELEASE) / new_version
+        self.repo.validate_new_tag(self.tag_name(new_version))
+        release_dir = self.release_dir(new_version)
         if release_dir.exists():
             raise ValueError(f"release directory {release_dir} already exists")
 
@@ -93,11 +99,10 @@ class ReleaseProcess:
         progress: ProgressReporter,
     ) -> tuple[ChangelogData, str | None]:
         """Collect commits and vocabulary diff since the previous published release."""
-        previous = self.version_registry.current().number()
+        previous = self.releases.current().number()
         changes = collect_changes(self.repo, find_baseline(self.repo, previous))
-        releases = Releases(self.input_layout, self.version_registry)
         # Prefer checked-in 'next' release graph so external URI stubs match previous release.
-        current_spec = "next" if releases.file().is_file() else "source"
+        current_spec = "next" if self.releases.file().is_file() else "source"
         vocab_diff: VocabularyDiffReport | None = None
         skipped_note: str | None = None
         try:
@@ -135,19 +140,22 @@ class ReleaseProcess:
             self.input_layout.root_dir / _RELEASES_HTML_REL, curated_row
         )
 
-    def commit_and_tag(self, new_version: str) -> None:
-        """Commit release files and create annotated v<ver> tag locally."""
-        self.repo.commit_and_tag(
-            self.release_files(new_version),
-            f"Release {new_version}",
-            self.tag_name(new_version),
+    def commit_release(self, new_version: str) -> None:
+        """Commit release files locally on the current branch (without tagging)."""
+        self.repo.commit_files(
+            self.release_files(new_version), f"Release {new_version}"
         )
 
-    def push_release(
-        self, new_version: str
-    ) -> subprocess.CompletedProcess[str]:
-        """Push HEAD and annotated v<ver> tag to origin."""
-        return self.repo.run(
-            ["push", "--", "origin", "HEAD", f"refs/tags/{self.tag_name(new_version)}"],
-            check=False,
+    def push_branch(self) -> subprocess.CompletedProcess[str]:
+        """Push HEAD to origin (without pushing any tag)."""
+        return self.repo.push_branch()
+
+    def tag_release(self, new_version: str) -> None:
+        """Create an annotated v<ver> tag at HEAD locally (does not push)."""
+        self.repo.create_tag(
+            self.tag_name(new_version), f"Release {new_version}"
         )
+
+    def push_tag(self, new_version: str) -> subprocess.CompletedProcess[str]:
+        """Push annotated v<ver> tag to origin (triggers GitHub Release)."""
+        return self.repo.push_tag(self.tag_name(new_version))

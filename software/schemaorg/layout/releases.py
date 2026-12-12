@@ -84,7 +84,15 @@ class Releases:
 
     # -- locations: computed, never searched for -------------------------
 
-    def dir(self, version: VersionRef = NEXT_VERSION) -> Path:
+    def dir(
+        self, version: VersionRef = NEXT_VERSION, *, must_exist: bool = True
+    ) -> Path:
+        """Return directory for version (set must_exist=False for an upcoming version)."""
+        if not must_exist and version is not None:
+            raw = str(version)
+            if raw not in (NEXT_VERSION, LATEST_RELEASE):
+                VersionItem(raw, "1970-01-01")
+                return self.layout.dir(Domain.RELEASE) / raw
         v = self.resolve(version)
         return self.layout.dir(Domain.RELEASE) / str(v)
 
