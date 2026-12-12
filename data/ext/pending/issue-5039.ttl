@@ -11,26 +11,36 @@
     :isPartOf <https://pending.schema.org> ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
+:SoftwareTool a rdfs:Class ;
+    rdfs:label "SoftwareTool" ;
+    rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server or by a web page, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
+    rdfs:subClassOf :CreativeWork,
+        :Tool ;
+    :isPartOf <https://pending.schema.org> ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 :Tool a rdfs:Class ;
     rdfs:label "Tool" ;
-    rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
-    rdfs:subClassOf :CreativeWork ;
+    rdfs:comment "An object, device or piece of software used (but not consumed) to perform a task or action, for example a pen, a hammer, or an operation offered by a web service. A tool can be the [[instrument]] of an [[Action]] or a [[tool]] used in a [[HowTo]]." ;
+    rdfs:subClassOf :Thing ;
     :isPartOf <https://pending.schema.org> ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :availableTool a rdf:Property ;
     rdfs:label "availableTool" ;
-    rdfs:comment "A [[Tool]] that this service or application makes available for invocation, for example a tool exposed by a Model Context Protocol server." ;
+    rdfs:comment "A [[SoftwareTool]] that this service, application, website or web page makes available for invocation, for example a tool exposed by a Model Context Protocol server, or by a web page to agents acting in a browser." ;
     :domainIncludes :Service,
-        :SoftwareApplication ;
+        :SoftwareApplication,
+        :WebPage,
+        :WebSite ;
     :isPartOf <https://pending.schema.org> ;
-    :rangeIncludes :Tool ;
+    :rangeIncludes :SoftwareTool ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :inputSchema a rdf:Property ;
     rdfs:label "inputSchema" ;
-    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the input accepted by a [[Tool]], given inline as text or by URL." ;
-    :domainIncludes :Tool ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the input accepted by a [[SoftwareTool]], given inline as text or by URL." ;
+    :domainIncludes :SoftwareTool ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :Text,
         :URL ;
@@ -38,40 +48,40 @@
 
 :isDestructive a rdf:Property ;
     rdfs:label "isDestructive" ;
-    rdfs:comment "Indicates whether invoking a [[Tool]] may delete or overwrite existing data, as opposed to only adding to it." ;
-    :domainIncludes :Tool ;
+    rdfs:comment "Indicates whether invoking a [[SoftwareTool]] may delete or overwrite existing data, as opposed to only adding to it." ;
+    :domainIncludes :SoftwareTool ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :Boolean ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :isIdempotent a rdf:Property ;
     rdfs:label "isIdempotent" ;
-    rdfs:comment "Indicates whether invoking a [[Tool]] repeatedly with the same input has no effect beyond that of the first invocation." ;
-    :domainIncludes :Tool ;
+    rdfs:comment "Indicates whether invoking a [[SoftwareTool]] repeatedly with the same input has no effect beyond that of the first invocation." ;
+    :domainIncludes :SoftwareTool ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :Boolean ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :isOpenWorld a rdf:Property ;
     rdfs:label "isOpenWorld" ;
-    rdfs:comment "Indicates whether a [[Tool]] interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain." ;
-    :domainIncludes :Tool ;
+    rdfs:comment "Indicates whether a [[SoftwareTool]] interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain." ;
+    :domainIncludes :SoftwareTool ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :Boolean ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :isReadOnly a rdf:Property ;
     rdfs:label "isReadOnly" ;
-    rdfs:comment "Indicates whether invoking a [[Tool]] leaves its environment unchanged." ;
-    :domainIncludes :Tool ;
+    rdfs:comment "Indicates whether invoking a [[SoftwareTool]] leaves its environment unchanged." ;
+    :domainIncludes :SoftwareTool ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :Boolean ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :outputSchema a rdf:Property ;
     rdfs:label "outputSchema" ;
-    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the output returned by a [[Tool]], given inline as text or by URL." ;
-    :domainIncludes :Tool ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the output returned by a [[SoftwareTool]], given inline as text or by URL." ;
+    :domainIncludes :SoftwareTool ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :Text,
         :URL ;
@@ -93,6 +103,9 @@
     :domainIncludes :CreativeWork ;
     :isPartOf <https://pending.schema.org> ;
     :rangeIncludes :CheckAction ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:HowToTool rdfs:subClassOf :Tool ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :featureList :domainIncludes :WebAPI ;

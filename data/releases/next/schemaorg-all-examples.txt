@@ -34902,7 +34902,7 @@ JSON:
 </script>
 
 
-TYPES: #eg-5039a WebAPI, Tool, availableTool, representativeQuery, inputSchema, outputSchema, isReadOnly, isDestructive, isIdempotent, isOpenWorld, featureList, keywords
+TYPES: #eg-5039a WebAPI, SoftwareTool, availableTool, representativeQuery, inputSchema, outputSchema, isReadOnly, isDestructive, isIdempotent, isOpenWorld, featureList, keywords
 
 PRE-MARKUP:
 
@@ -34944,7 +34944,7 @@ JSON:
   },
   "availableTool": [
     {
-      "@type": "Tool",
+      "@type": "SoftwareTool",
       "name": "get_forecast",
       "alternateName": "Get forecast",
       "description": "Daily forecast for a location for up to 10 days.",
@@ -34957,7 +34957,7 @@ JSON:
       "representativeQuery": "will it rain in Seattle this weekend"
     },
     {
-      "@type": "Tool",
+      "@type": "SoftwareTool",
       "name": "get_observation",
       "alternateName": "Get current observation",
       "description": "Latest observed conditions at the weather station nearest a location.",
@@ -34969,7 +34969,7 @@ JSON:
 }
 </script>
 
-TYPES: #eg-5039b AgentSkill, tool, softwareRequirements, representativeQuery
+TYPES: #eg-5039b AgentSkill, SoftwareTool, tool, softwareRequirements, representativeQuery
 
 PRE-MARKUP:
 
@@ -35002,11 +35002,11 @@ JSON:
   },
   "tool": [
     {
-      "@type": "Tool",
+      "@type": "SoftwareTool",
       "name": "Bash"
     },
     {
-      "@type": "Tool",
+      "@type": "SoftwareTool",
       "name": "Read"
     }
   ],
@@ -35022,11 +35022,11 @@ JSON:
 }
 </script>
 
-TYPES: #eg-5039c Tool, verification, representativeQuery, inputSchema
+TYPES: #eg-5039c SoftwareTool, verification, representativeQuery, inputSchema
 
 PRE-MARKUP:
 
-A document in the Open Knowledge Format (OKF) that defines a sanctioned way to compute a company's revenue for a fiscal year. The computation is a `Tool` whose input is described by a JSON Schema and whose code is a parameterized query. The document records what it was based on (`isBasedOn`), how often that source is used (`interactionStatistic`), who wrote and who checked it (`author`, `verification`), its lifecycle stage (`creativeWorkStatus`) and when it should be treated as stale (`expires`).
+The vocabulary of a document in the Open Knowledge Format (OKF) that defines a sanctioned way to compute a company's revenue for a fiscal year. The computation is a `SoftwareTool` whose input is described by a JSON Schema and whose code is a parameterized query. The document records what it was based on (`isBasedOn`), how often that source is used (`interactionStatistic`), who checked it and when (`verification`), its lifecycle stage (`creativeWorkStatus`) and when it should be treated as stale (`expires`). How such a computation is executed and its results attested is defined by OKF, not by this vocabulary.
 
 MICRODATA:
 
@@ -35041,7 +35041,7 @@ JSON:
 <script type="application/ld+json">
 {
   "@context": "https://schema.org/",
-  "@type": "Tool",
+  "@type": "SoftwareTool",
   "name": "Revenue for fiscal year",
   "description": "Recognized revenue for a fiscal year, per Finance's definition.",
   "additionalType": "Attested Computation",
@@ -35081,6 +35081,75 @@ JSON:
   },
   "creativeWorkStatus": "Published",
   "expires": "2026-09-23T00:00:00Z"
+}
+</script>
+
+TYPES: #eg-5039d WebPage, SoftwareTool, availableTool
+
+PRE-MARKUP:
+
+A web page that exposes a tool to AI agents acting in a browser (as with WebMCP). The page lists the tool with `availableTool`.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "WebPage",
+  "name": "Book a table - Example Bistro",
+  "url": "https://bistro.example.com/reservations",
+  "availableTool": {
+    "@type": "SoftwareTool",
+    "name": "book_table",
+    "description": "Reserve a table for a given date, time and party size.",
+    "inputSchema": "{\"type\": \"object\", \"properties\": {\"date\": {\"type\": \"string\", \"format\": \"date\"}, \"time\": {\"type\": \"string\"}, \"partySize\": {\"type\": \"integer\", \"minimum\": 1}}, \"required\": [\"date\", \"time\", \"partySize\"]}",
+    "isReadOnly": false,
+    "isDestructive": false,
+    "representativeQuery": "book a table for four at Example Bistro on Friday at 7pm"
+  }
+}
+</script>
+
+TYPES: #eg-5039e Tool, instrument
+
+PRE-MARKUP:
+
+John wrote a book with a pen. `Tool` is not limited to software: here a physical tool is the `instrument` of an action.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "WriteAction",
+  "agent": {
+    "@type": "Person",
+    "name": "John"
+  },
+  "result": {
+    "@type": "Book",
+    "name": "A Book"
+  },
+  "instrument": {
+    "@type": "Tool",
+    "name": "Fountain pen"
+  }
 }
 </script>
 

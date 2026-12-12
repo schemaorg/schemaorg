@@ -2627,6 +2627,7 @@ See also the &lt;a href="/docs/hotels.html"&gt;dedicated document on the use of 
 		<rdfs:comment xml:lang="en">A tool used (but not consumed) when performing instructions for how to achieve a result.</rdfs:comment>
 		<rdfs:label xml:lang="en">HowToTool</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/HowToItem" />
+		<rdfs:subClassOf rdf:resource="https://schema.org/Tool" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/HowToTool" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/HyperToc">
@@ -5350,6 +5351,13 @@ Related actions:&lt;br/&gt;&lt;br/&gt;
 		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/SoftwareSourceCode" />
 	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/SoftwareTool">
+		<rdfs:comment xml:lang="en">A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a &lt;a href="https://modelcontextprotocol.io/"&gt;Model Context Protocol&lt;/a&gt; server or by a web page, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with &lt;a class="localLink" href="/inputSchema"&gt;inputSchema&lt;/a&gt; and &lt;a class="localLink" href="/outputSchema"&gt;outputSchema&lt;/a&gt;; its code, when published, can be given with &lt;a class="localLink" href="/hasPart"&gt;hasPart&lt;/a&gt; as &lt;a class="localLink" href="/SoftwareSourceCode"&gt;SoftwareSourceCode&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">SoftwareTool</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:subClassOf rdf:resource="https://schema.org/Tool" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/SoftwareTool" />
+	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/SolveMathAction">
 		<rdfs:comment xml:lang="en">The action that takes in a math expression and directs users to a page potentially capable of solving/simplifying that expression.</rdfs:comment>
 		<rdfs:label xml:lang="en">SolveMathAction</rdfs:label>
@@ -5775,9 +5783,9 @@ Note: This type is for information about actual reservations, e.g. in confirmati
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/TireShop" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/Tool">
-		<rdfs:comment xml:lang="en">A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a &lt;a href="https://modelcontextprotocol.io/"&gt;Model Context Protocol&lt;/a&gt; server, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with &lt;a class="localLink" href="/inputSchema"&gt;inputSchema&lt;/a&gt; and &lt;a class="localLink" href="/outputSchema"&gt;outputSchema&lt;/a&gt;; its code, when published, can be given with &lt;a class="localLink" href="/hasPart"&gt;hasPart&lt;/a&gt; as &lt;a class="localLink" href="/SoftwareSourceCode"&gt;SoftwareSourceCode&lt;/a&gt;.</rdfs:comment>
+		<rdfs:comment xml:lang="en">An object, device or piece of software used (but not consumed) to perform a task or action, for example a pen, a hammer, or an operation offered by a web service. A tool can be the &lt;a class="localLink" href="/instrument"&gt;instrument&lt;/a&gt; of an &lt;a class="localLink" href="/Action"&gt;Action&lt;/a&gt; or a &lt;a class="localLink" href="/tool"&gt;tool&lt;/a&gt; used in a &lt;a class="localLink" href="/HowTo"&gt;HowTo&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">Tool</rdfs:label>
-		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:subClassOf rdf:resource="https://schema.org/Thing" />
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/Tool" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/TouristAttraction">
@@ -9673,7 +9681,7 @@ ASINs are most commonly encoded as text strings, but the [asin] property support
 		</rdfs:range>
 	</owl:DatatypeProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/availableTool">
-		<rdfs:comment xml:lang="en">A &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt; that this service or application makes available for invocation, for example a tool exposed by a Model Context Protocol server.</rdfs:comment>
+		<rdfs:comment xml:lang="en">A &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; that this service, application, website or web page makes available for invocation, for example a tool exposed by a Model Context Protocol server, or by a web page to agents acting in a browser.</rdfs:comment>
 		<rdfs:label xml:lang="en">availableTool</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/availableTool" />
 		<rdfs:domain>
@@ -9681,6 +9689,8 @@ ASINs are most commonly encoded as text strings, but the [asin] property support
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/Service" />
 					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
+					<owl:Class rdf:about="https://schema.org/WebPage" />
+					<owl:Class rdf:about="https://schema.org/WebSite" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -9688,8 +9698,8 @@ ASINs are most commonly encoded as text strings, but the [asin] property support
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 					<owl:Class rdf:about="https://schema.org/Text" />
-					<owl:Class rdf:about="https://schema.org/Tool" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
 			</owl:Class>
@@ -22495,13 +22505,13 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 		</rdfs:range>
 	</owl:ObjectProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/inputSchema">
-		<rdfs:comment xml:lang="en">A &lt;a href="https://json-schema.org/"&gt;JSON Schema&lt;/a&gt; describing the input accepted by a &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt;, given inline as text or by URL.</rdfs:comment>
+		<rdfs:comment xml:lang="en">A &lt;a href="https://json-schema.org/"&gt;JSON Schema&lt;/a&gt; describing the input accepted by a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt;, given inline as text or by URL.</rdfs:comment>
 		<rdfs:label xml:lang="en">inputSchema</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/inputSchema" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
-					<owl:Class rdf:about="https://schema.org/Tool" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -22986,13 +22996,13 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 		</rdfs:range>
 	</owl:ObjectProperty>
 	<owl:DatatypeProperty rdf:about="https://schema.org/isDestructive">
-		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt; may delete or overwrite existing data, as opposed to only adding to it.</rdfs:comment>
+		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; may delete or overwrite existing data, as opposed to only adding to it.</rdfs:comment>
 		<rdfs:label xml:lang="en">isDestructive</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isDestructive" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
-					<owl:Class rdf:about="https://schema.org/Tool" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -23068,13 +23078,13 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 		</rdfs:range>
 	</owl:DatatypeProperty>
 	<owl:DatatypeProperty rdf:about="https://schema.org/isIdempotent">
-		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt; repeatedly with the same input has no effect beyond that of the first invocation.</rdfs:comment>
+		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; repeatedly with the same input has no effect beyond that of the first invocation.</rdfs:comment>
 		<rdfs:label xml:lang="en">isIdempotent</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isIdempotent" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
-					<owl:Class rdf:about="https://schema.org/Tool" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -23175,13 +23185,13 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 		</rdfs:range>
 	</owl:ObjectProperty>
 	<owl:DatatypeProperty rdf:about="https://schema.org/isOpenWorld">
-		<rdfs:comment xml:lang="en">Indicates whether a &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt; interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain.</rdfs:comment>
+		<rdfs:comment xml:lang="en">Indicates whether a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain.</rdfs:comment>
 		<rdfs:label xml:lang="en">isOpenWorld</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isOpenWorld" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
-					<owl:Class rdf:about="https://schema.org/Tool" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -23284,13 +23294,13 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 		</rdfs:range>
 	</owl:DatatypeProperty>
 	<owl:DatatypeProperty rdf:about="https://schema.org/isReadOnly">
-		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt; leaves its environment unchanged.</rdfs:comment>
+		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; leaves its environment unchanged.</rdfs:comment>
 		<rdfs:label xml:lang="en">isReadOnly</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isReadOnly" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
-					<owl:Class rdf:about="https://schema.org/Tool" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -28984,13 +28994,13 @@ Note: for historical reasons, any textual label and formal code provided as a li
 		</rdfs:range>
 	</owl:ObjectProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/outputSchema">
-		<rdfs:comment xml:lang="en">A &lt;a href="https://json-schema.org/"&gt;JSON Schema&lt;/a&gt; describing the output returned by a &lt;a class="localLink" href="/Tool"&gt;Tool&lt;/a&gt;, given inline as text or by URL.</rdfs:comment>
+		<rdfs:comment xml:lang="en">A &lt;a href="https://json-schema.org/"&gt;JSON Schema&lt;/a&gt; describing the output returned by a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt;, given inline as text or by URL.</rdfs:comment>
 		<rdfs:label xml:lang="en">outputSchema</rdfs:label>
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/outputSchema" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
-					<owl:Class rdf:about="https://schema.org/Tool" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>

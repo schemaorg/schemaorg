@@ -666,7 +666,8 @@ schema:HowToSupply rdfs:subClassOf schema:HowToItem .
 schema:HowToTip rdfs:subClassOf schema:CreativeWork,
         schema:ListItem .
 
-schema:HowToTool rdfs:subClassOf schema:HowToItem .
+schema:HowToTool rdfs:subClassOf schema:HowToItem,
+        schema:Tool .
 
 schema:HyperToc rdfs:subClassOf schema:CreativeWork .
 
@@ -1371,6 +1372,9 @@ schema:SocialEvent rdfs:subClassOf schema:Event .
 
 schema:SoftwareSourceCode rdfs:subClassOf schema:CreativeWork .
 
+schema:SoftwareTool rdfs:subClassOf schema:CreativeWork,
+        schema:Tool .
+
 schema:SolveMathAction rdfs:subClassOf schema:Action .
 
 schema:SomeProducts rdfs:subClassOf schema:Product .
@@ -1471,8 +1475,6 @@ schema:TierBenefitEnumeration rdfs:subClassOf schema:Enumeration .
 schema:TipAction rdfs:subClassOf schema:TradeAction .
 
 schema:TireShop rdfs:subClassOf schema:Store .
-
-schema:Tool rdfs:subClassOf schema:CreativeWork .
 
 schema:TouristAttraction rdfs:subClassOf schema:Place .
 
@@ -1789,6 +1791,8 @@ schema:SocialMediaPosting rdfs:subClassOf schema:Article .
 schema:Substance rdfs:subClassOf schema:MedicalEntity .
 
 schema:TherapeuticProcedure rdfs:subClassOf schema:MedicalProcedure .
+
+schema:Tool rdfs:subClassOf schema:Thing .
 
 schema:VisualArtwork rdfs:subClassOf schema:CreativeWork .
 

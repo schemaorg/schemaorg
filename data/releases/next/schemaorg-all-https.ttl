@@ -2441,7 +2441,9 @@ schema:HowToTip a rdfs:Class ;
 schema:HowToTool a rdfs:Class ;
     rdfs:label "HowToTool" ;
     rdfs:comment "A tool used (but not consumed) when performing instructions for how to achieve a result." ;
-    rdfs:subClassOf schema:HowToItem .
+    rdfs:subClassOf schema:HowToItem,
+        schema:Tool ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:HyperToc a rdfs:Class ;
     rdfs:label "HyperToc" ;
@@ -4919,6 +4921,14 @@ schema:SoftwareSourceCode a rdfs:Class ;
     rdfs:comment "Computer programming source code. Example: Full (compile ready) solutions, code snippet samples, scripts, templates." ;
     rdfs:subClassOf schema:CreativeWork .
 
+schema:SoftwareTool a rdfs:Class ;
+    rdfs:label "SoftwareTool" ;
+    rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server or by a web page, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
+    rdfs:subClassOf schema:CreativeWork,
+        schema:Tool ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:SolveMathAction a rdfs:Class ;
     rdfs:label "SolveMathAction" ;
     rdfs:comment "The action that takes in a math expression and directs users to a page potentially capable of solving/simplifying that expression." ;
@@ -5295,8 +5305,8 @@ schema:TireShop a rdfs:Class ;
 
 schema:Tool a rdfs:Class ;
     rdfs:label "Tool" ;
-    rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
-    rdfs:subClassOf schema:CreativeWork ;
+    rdfs:comment "An object, device or piece of software used (but not consumed) to perform a task or action, for example a pen, a hammer, or an operation offered by a web service. A tool can be the [[instrument]] of an [[Action]] or a [[tool]] used in a [[HowTo]]." ;
+    rdfs:subClassOf schema:Thing ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
@@ -9609,11 +9619,13 @@ schema:availableThrough a rdf:Property ;
 
 schema:availableTool a rdf:Property ;
     rdfs:label "availableTool" ;
-    rdfs:comment "A [[Tool]] that this service or application makes available for invocation, for example a tool exposed by a Model Context Protocol server." ;
+    rdfs:comment "A [[SoftwareTool]] that this service, application, website or web page makes available for invocation, for example a tool exposed by a Model Context Protocol server, or by a web page to agents acting in a browser." ;
     schema:domainIncludes schema:Service,
-        schema:SoftwareApplication ;
+        schema:SoftwareApplication,
+        schema:WebPage,
+        schema:WebSite ;
     schema:isPartOf <https://pending.schema.org> ;
-    schema:rangeIncludes schema:Tool ;
+    schema:rangeIncludes schema:SoftwareTool ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:awards a rdf:Property ;
@@ -13619,8 +13631,8 @@ schema:inker a rdf:Property ;
 
 schema:inputSchema a rdf:Property ;
     rdfs:label "inputSchema" ;
-    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the input accepted by a [[Tool]], given inline as text or by URL." ;
-    schema:domainIncludes schema:Tool ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the input accepted by a [[SoftwareTool]], given inline as text or by URL." ;
+    schema:domainIncludes schema:SoftwareTool ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Text,
         schema:URL ;
@@ -13757,8 +13769,8 @@ schema:isConsumableFor a rdf:Property ;
 
 schema:isDestructive a rdf:Property ;
     rdfs:label "isDestructive" ;
-    rdfs:comment "Indicates whether invoking a [[Tool]] may delete or overwrite existing data, as opposed to only adding to it." ;
-    schema:domainIncludes schema:Tool ;
+    rdfs:comment "Indicates whether invoking a [[SoftwareTool]] may delete or overwrite existing data, as opposed to only adding to it." ;
+    schema:domainIncludes schema:SoftwareTool ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Boolean ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
@@ -13779,8 +13791,8 @@ schema:isGift a rdf:Property ;
 
 schema:isIdempotent a rdf:Property ;
     rdfs:label "isIdempotent" ;
-    rdfs:comment "Indicates whether invoking a [[Tool]] repeatedly with the same input has no effect beyond that of the first invocation." ;
-    schema:domainIncludes schema:Tool ;
+    rdfs:comment "Indicates whether invoking a [[SoftwareTool]] repeatedly with the same input has no effect beyond that of the first invocation." ;
+    schema:domainIncludes schema:SoftwareTool ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Boolean ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
@@ -13822,8 +13834,8 @@ schema:isOftenBoughtWith a rdf:Property ;
 
 schema:isOpenWorld a rdf:Property ;
     rdfs:label "isOpenWorld" ;
-    rdfs:comment "Indicates whether a [[Tool]] interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain." ;
-    schema:domainIncludes schema:Tool ;
+    rdfs:comment "Indicates whether a [[SoftwareTool]] interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain." ;
+    schema:domainIncludes schema:SoftwareTool ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Boolean ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
@@ -13845,8 +13857,8 @@ schema:isProprietary a rdf:Property ;
 
 schema:isReadOnly a rdf:Property ;
     rdfs:label "isReadOnly" ;
-    rdfs:comment "Indicates whether invoking a [[Tool]] leaves its environment unchanged." ;
-    schema:domainIncludes schema:Tool ;
+    rdfs:comment "Indicates whether invoking a [[SoftwareTool]] leaves its environment unchanged." ;
+    schema:domainIncludes schema:SoftwareTool ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Boolean ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
@@ -15787,8 +15799,8 @@ schema:originatesFrom a rdf:Property ;
 
 schema:outputSchema a rdf:Property ;
     rdfs:label "outputSchema" ;
-    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the output returned by a [[Tool]], given inline as text or by URL." ;
-    schema:domainIncludes schema:Tool ;
+    rdfs:comment "A [JSON Schema](https://json-schema.org/) describing the output returned by a [[SoftwareTool]], given inline as text or by URL." ;
+    schema:domainIncludes schema:SoftwareTool ;
     schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Text,
         schema:URL ;

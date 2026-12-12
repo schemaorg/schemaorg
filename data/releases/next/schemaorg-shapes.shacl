@@ -5384,7 +5384,9 @@
 
 :ValidSchemaWebSite a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:node :ValidSchemaText ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaSoftwareTool ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:availableTool ],
+        [ sh:node :ValidSchemaText ;
             sh:path schema:issn ] ;
     sh:targetClass schema:WebSite .
 
@@ -5990,7 +5992,9 @@
 
 :ValidSchemaWebPage a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:or ( [ sh:node :ValidSchemaBreadcrumbList ] [ sh:node :ValidSchemaText ] ) ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaSoftwareTool ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:availableTool ],
+        [ sh:or ( [ sh:node :ValidSchemaBreadcrumbList ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:breadcrumb ],
         [ sh:or ( [ sh:node :ValidSchemaDate ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:lastReviewed ],
@@ -6368,6 +6372,10 @@
             sh:path schema:taxonRank ] ;
     sh:targetClass schema:Taxon .
 
+:ValidSchemaTool a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass schema:Tool .
+
 :ValidSchemaTypeAndQuantityNode a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:property [ sh:or ( [ sh:node :ValidSchemaNumber ] [ sh:node :ValidSchemaText ] ) ;
@@ -6542,6 +6550,22 @@
             sh:path schema:duration ] ;
     sh:targetClass schema:ServicePeriod .
 
+:ValidSchemaSoftwareTool a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:inputSchema ],
+        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:isDestructive ],
+        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:isIdempotent ],
+        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:isOpenWorld ],
+        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:isReadOnly ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:outputSchema ] ;
+    sh:targetClass schema:SoftwareTool .
+
 :ValidSchemaSportsTeam a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:property [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
@@ -6683,22 +6707,6 @@
         [ sh:or ( [ sh:node :ValidSchemaNumber ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:worstRating ] ;
     sh:targetClass schema:Rating .
-
-:ValidSchemaTool a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:inputSchema ],
-        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:isDestructive ],
-        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:isIdempotent ],
-        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:isOpenWorld ],
-        [ sh:or ( [ sh:node :ValidSchemaBoolean ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:isReadOnly ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:outputSchema ] ;
-    sh:targetClass schema:Tool .
 
 :ValidSchemaCertification a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -6854,7 +6862,7 @@
             sh:path schema:applicationSuite ],
         [ sh:node :ValidSchemaText ;
             sh:path schema:availableOnDevice ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaTool ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaSoftwareTool ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:availableTool ],
         [ sh:node :ValidSchemaText ;
             sh:path schema:countriesNotSupported ],
@@ -7346,7 +7354,7 @@
             sh:path schema:audience ],
         [ sh:or ( [ sh:node :ValidSchemaServiceChannel ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:availableChannel ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaTool ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaSoftwareTool ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:availableTool ],
         [ sh:node :ValidSchemaText ;
             sh:path schema:award ],
