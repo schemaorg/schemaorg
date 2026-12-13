@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 import json
-import logging
+import os
 from pathlib import Path
 import re
 import tempfile
@@ -23,33 +23,72 @@ class TestStatsLayout(unittest.TestCase):
 
     def test_providers_nonexistent_dir(self) -> None:
         self.assertEqual(self.layout.providers(), [])
+        self.assertEqual(self.layout.get_stats(), [])
 
     def test_providers_discovery(self) -> None:
         self.stats_dir.mkdir(parents=True, exist_ok=True)
         (self.stats_dir / "google").mkdir()
         (self.stats_dir / "bing").mkdir()
         (self.stats_dir / ".git").mkdir()
+        (self.stats_dir / ".DS_Store").write_bytes(b"junk")
         (self.stats_dir / "README.md").touch()
 
         self.assertEqual(self.layout.providers(), ["bing", "google"])
 
+    def test_providers_rejects_bad_entries(self) -> None:
+        self.stats_dir.mkdir(parents=True, exist_ok=True)
+        (self.stats_dir / "google").mkdir()
+
+        # Use BING (not GOOGLE) beside google/ so case-insensitive macOS APFS passes.
+        for bad_name in ("google_old", "BING", "bad name", "-bad", "bad-", "1bad"):
+            bad = self.stats_dir / bad_name
+            bad.mkdir()
+            with self.subTest(bad_name=bad_name):
+                with self.assertRaisesRegex(ValueError, "Invalid stats provider"):
+                    self.layout.providers()
+            bad.rmdir()
+
+        stray = self.stats_dir / "2026_11.json"
+        stray.touch()
+        with self.assertRaisesRegex(ValueError, "Unexpected entry"):
+            self.layout.providers()
+        stray.unlink()
+
+        # Non-UTF-8 byte names surface as surrogates; ensure error stays encodable.
+        bad_bytes = os.fsencode(self.stats_dir) + b"/bad\xff"
+        try:
+            os.mkdir(bad_bytes)
+        except OSError:
+            pass
+        else:
+            try:
+                with self.assertRaisesRegex(ValueError, "Invalid stats provider") as cm:
+                    self.layout.get_stats()
+                str(cm.exception).encode("utf-8")
+            finally:
+                os.rmdir(bad_bytes)
+
     def test_list_files(self) -> None:
         self.assertEqual(self.layout._list_files("nonexistent"), [])
+        with self.assertRaisesRegex(ValueError, "Invalid stats provider name"):
+            self.layout._list_files("../etc")
 
         provider_dir = self.stats_dir / "google"
         provider_dir.mkdir(parents=True, exist_ok=True)
         f_json = provider_dir / "stats_2026_01.json"
         f_csv = provider_dir / "stats_2026_01.csv"
         f_hidden = provider_dir / ".2026_02.json"
-        f_sub = provider_dir / "subdir"
         f_json.touch()
         f_csv.touch()
         f_hidden.touch()
-        f_sub.mkdir()
 
         self.assertEqual(self.layout._list_files("google"), [f_csv, f_json])
         self.assertEqual(self.layout._list_files("google", ext="json"), [f_json])
         self.assertEqual(self.layout._list_files("google", ext="csv"), [f_csv])
+
+        (provider_dir / "subdir").mkdir()
+        with self.assertRaisesRegex(ValueError, "nested layouts are not supported"):
+            self.layout._list_files("google")
 
     def test_epochs(self) -> None:
         provider_dir = self.stats_dir / "google"
@@ -57,21 +96,9 @@ class TestStatsLayout(unittest.TestCase):
         f1 = provider_dir / "stats_2025_12.json"
         f2 = provider_dir / "stats_2026_01.json"
         f_summary = provider_dir / "summary_2026_01.json"
-        f_upper_summary = provider_dir / "Summary_2026_02.json"
-        f_invalid = provider_dir / "random.json"
-        f_long_digits = provider_dir / "12345_67.json"
         f_bare = provider_dir / "2026_03.json"
-        f_hyphen = provider_dir / "data-2026_04.json"
-        for f in (
-            f1,
-            f2,
-            f_summary,
-            f_upper_summary,
-            f_invalid,
-            f_long_digits,
-            f_bare,
-            f_hyphen,
-        ):
+        f_data = provider_dir / "data_2026_04.json"
+        for f in (f1, f2, f_summary, f_bare, f_data):
             f.touch()
 
         epochs = self.layout.epochs("google")
@@ -81,17 +108,32 @@ class TestStatsLayout(unittest.TestCase):
                 datetime.datetime(2025, 12, 1): f1,
                 datetime.datetime(2026, 1, 1): f2,
                 datetime.datetime(2026, 3, 1): f_bare,
-                datetime.datetime(2026, 4, 1): f_hyphen,
+                datetime.datetime(2026, 4, 1): f_data,
             },
         )
 
-    def test_epochs_rejects_invalid_and_ambiguous_months(self) -> None:
+    def test_epochs_rejects_invalid_and_unrecognized_files(self) -> None:
         provider_dir = self.stats_dir / "google"
         provider_dir.mkdir(parents=True, exist_ok=True)
         for name, expected in (
             ("2026_13.json", "Invalid epoch"),
             ("0000_01.json", "Invalid epoch"),
-            ("2026_01_to_2026_02.json", "Ambiguous epoch tokens"),
+            ("summary_2026_13.json", "Invalid epoch"),
+            ("1999_12.json", "out of supported range"),
+            ("3000_01.json", "out of supported range"),
+            ("2026_01_to_2026_02.json", "Unrecognized stats file"),
+            ("2026_11_30.json", "Unrecognized stats file"),
+            ("2026_12.bak.json", "Unrecognized stats file"),
+            ("2026_3000_01.json", "Unrecognized stats file"),
+            ("2026-12.json", "Unrecognized stats file"),
+            ("data-2026_04.json", "Unrecognized stats file"),
+            ("random.json", "Unrecognized stats file"),
+            ("12345_67.json", "Unrecognized stats file"),
+            ("2026_11.JSON", "Unrecognized stats file"),
+            ("Summary_2026_02.json", "Unrecognized stats file"),
+            ("nosummary_2026_02.json", "Unrecognized stats file"),
+            ("summary_2026_02.csv", "Unrecognized stats file"),
+            ("\u06612026_11.json", "Unrecognized stats file"),
         ):
             bad = provider_dir / name
             bad.touch()
@@ -113,6 +155,58 @@ class TestStatsLayout(unittest.TestCase):
             r"Duplicate epoch 2026_11.*2026_11\.json.*data_2026_11\.json",
         ):
             self.layout.epochs("google")
+
+    def test_rejects_symlinks_at_all_levels(self) -> None:
+        outside = self.root.resolve() / "outside"
+        outside.mkdir()
+        (outside / "2026_11.json").write_text("[]", encoding="utf-8")
+
+        # Ancestor data/ symlink.
+        data_dir = self.stats_dir.parent
+        data_dir.symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout.providers()
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout.get_stats()
+        data_dir.unlink()
+
+        # public_stats symlink.
+        data_dir.mkdir()
+        self.stats_dir.symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout.epochs("google")
+        self.stats_dir.unlink()
+
+        # Provider and file symlinks (including dangling).
+        self.stats_dir.mkdir()
+        google_link = self.stats_dir / "google"
+        google_link.symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout.providers()
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout._read_json(google_link / "2026_11.json")
+        google_link.unlink()
+
+        google_link.mkdir()
+        file_link = google_link / "2026_11.json"
+        file_link.symlink_to(outside / "2026_11.json")
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout.epochs("google")
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout._read_json(file_link)
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout._read_csv(file_link)
+        with self.assertRaisesRegex(ValueError, "not under"):
+            self.layout._read_json(outside / "2026_11.json")
+        with self.assertRaisesRegex(ValueError, "not under"):
+            self.layout._read_json("data/public_stats/google/2026_11.json")
+        with self.assertRaisesRegex(ValueError, "Parent traversal"):
+            self.layout._read_json(self.stats_dir / ".." / "public_stats" / "google" / "2026_11.json")
+        file_link.unlink()
+
+        (google_link / "dangling.json").symlink_to(outside / "missing.json")
+        with self.assertRaisesRegex(ValueError, "Symlink not allowed"):
+            self.layout.get_stats()
 
     def test_read_json_and_csv(self) -> None:
         provider_dir = self.stats_dir / "google"
@@ -179,6 +273,10 @@ class TestStatsLayout(unittest.TestCase):
         self.assertIsInstance(cm.exception.__cause__, RecursionError)
 
     def test_get_stats(self) -> None:
+        self.stats_dir.mkdir(parents=True, exist_ok=True)
+        with self.assertRaisesRegex(ValueError, "No stats providers found"):
+            self.layout.get_stats()
+
         google_dir = self.stats_dir / "google"
         google_dir.mkdir(parents=True, exist_ok=True)
         old_json = google_dir / "stats_2025_12.json"
@@ -191,21 +289,14 @@ class TestStatsLayout(unittest.TestCase):
         new_json.write_text(
             json.dumps(
                 [
-                    {"Name": "Thing", "Domain Bucket": "high"},
+                    {"Class": "Itemtype", "Name": "Thing", "Domain Bucket": "high"},
                     {"Name": "Event", "Domain Bucket": "medium"},
                 ]
             ),
             encoding="utf-8",
         )
 
-        empty_dir = self.stats_dir / "empty"
-        empty_dir.mkdir(parents=True, exist_ok=True)
-
-        with self.assertLogs(
-            "schemaorg.layout.stats_layout", level=logging.WARNING
-        ) as captured:
-            stats = self.layout.get_stats()
-        self.assertIn("'empty'", "\n".join(captured.output))
+        stats = self.layout.get_stats()
         self.assertEqual(len(stats), 1)
         self.assertIsInstance(stats[0], StatsProvider)
         self.assertEqual(stats[0].provider_id, "google")
@@ -220,21 +311,43 @@ class TestStatsLayout(unittest.TestCase):
             {"Thing": "high", "Event": "medium"},
         )
 
-        with self.assertLogs(
-            "schemaorg.layout.stats_layout", level=logging.WARNING
-        ) as empty_logs:
-            self.assertEqual(self.layout.get_stats(providers=["empty"]), [])
-        self.assertIn("no JSON epochs", "\n".join(empty_logs.output))
-
-        with self.assertLogs(
-            "schemaorg.layout.stats_layout", level=logging.WARNING
-        ) as missing_logs:
-            self.assertEqual(self.layout.get_stats(providers=["missing"]), [])
-        self.assertIn("'missing' not found", "\n".join(missing_logs.output))
-
         self.assertEqual(self.layout.get_stats(providers=[]), [])
+        with self.assertRaisesRegex(ValueError, "'missing' not found"):
+            self.layout.get_stats(providers=["missing"])
         with self.assertRaises(TypeError):
             self.layout.get_stats(providers="google")
+
+        empty_dir = self.stats_dir / "empty"
+        empty_dir.mkdir(parents=True, exist_ok=True)
+        with self.assertRaisesRegex(ValueError, "No JSON epochs found"):
+            self.layout.get_stats()
+        with self.assertRaisesRegex(ValueError, "No JSON epochs found"):
+            self.layout.get_stats(providers=["empty"])
+
+    def test_get_stats_rejects_partial_or_nested_updates(self) -> None:
+        google_dir = self.stats_dir / "google"
+        google_dir.mkdir(parents=True, exist_ok=True)
+        (google_dir / "2026_11.json").write_text(
+            '[{"Name": "Thing", "Domain Bucket": "< 1K"}]', encoding="utf-8"
+        )
+
+        for fname, expected in (
+            ("2026_12.csv", "CSV stats missing paired JSON"),
+            ("summary_2026_12.json", "Summary stats missing paired JSON"),
+            ("2026-12.json", "Unrecognized stats file"),
+        ):
+            extra = google_dir / fname
+            extra.touch()
+            with self.subTest(fname=fname):
+                with self.assertRaisesRegex(ValueError, expected):
+                    self.layout.get_stats()
+            extra.unlink()
+
+        nested = google_dir / "2026" / "12"
+        nested.mkdir(parents=True)
+        (nested / "2026_12.json").touch()
+        with self.assertRaisesRegex(ValueError, "nested layouts are not supported"):
+            self.layout.get_stats()
 
     def test_get_stats_rejects_malformed_or_empty_payload(self) -> None:
         google_dir = self.stats_dir / "google"
@@ -246,12 +359,19 @@ class TestStatsLayout(unittest.TestCase):
             ("{}", "non-empty JSON array"),
             ("[]", "non-empty JSON array"),
             ('["bad"]', "must be an object"),
-            ('[{"Domain Bucket": "< 1K"}]', "empty 'Name'"),
-            ('[{"Name": "   ", "Domain Bucket": "< 1K"}]', "empty 'Name'"),
-            ('[{"Name": 123, "Domain Bucket": "< 1K"}]', "empty 'Name'"),
-            ('[{"Name": "Thing", "Domain Bucket": ""}]', "empty 'Domain Bucket'"),
-            ('[{"Name": "\\ud800", "Domain Bucket": "< 1K"}]', "unsafe unicode"),
-            ('[{"Name": "Thing", "Domain Bucket": "a\\u0000b"}]', "unsafe unicode"),
+            ('[{"Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "   ", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": " Thing ", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "Thing\\n", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "Thing\\u2028", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "a\\u00a0b", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "a\\ue000b", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": 123, "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "\\ud800", "Domain Bucket": "< 1K"}]', "invalid 'Name'"),
+            ('[{"Name": "Thing", "Domain Bucket": ""}]', "invalid 'Domain Bucket'"),
+            ('[{"Name": "Thing", "Domain Bucket": "a\\u0000b"}]', "invalid 'Domain Bucket'"),
+            ('[{"Name": "Thing", "Domain Bucket": "< 1K", "Extra": 1}]', "unexpected keys"),
+            ('[{"Class": "Type", "Name": "Thing", "Domain Bucket": "< 1K"}]', "invalid 'Class'"),
             (
                 json.dumps(
                     [

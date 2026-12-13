@@ -13,7 +13,10 @@ from unittest import mock
 
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, StatsLayout
+from schemaorg.layout.stats_layout import _fmt_path
 
+_ALLOWED_PROVIDERS: tuple[str, ...] = ("google",)
+_IGNORED_LOCAL_FILES: frozenset[str] = frozenset({".DS_Store"})
 _DETAIL_FIELDS: tuple[str, ...] = ("Class", "Name", "Domain Bucket")
 _DETAIL_FIELD_SET: frozenset[str] = frozenset(_DETAIL_FIELDS)
 _SUMMARY_FIELDS: tuple[str, ...] = ("Class", "Domain Bucket", "count")
@@ -27,7 +30,6 @@ _NAME_RE: re.Pattern[str] = re.compile(
     r"https://schema\.org/[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?"
 )
 _REQUIRED_TERM = "https://schema.org/Person"
-_MIN_EPOCH_YEAR = 2000
 
 
 def _epoch_str(epoch: datetime.datetime) -> str:
@@ -78,6 +80,8 @@ def _validate_detail_entries(
 
 
 def _validate_csv_raw(file_path: Path) -> list[str]:
+    if file_path.is_symlink():
+        return [f"{_fmt_path(file_path)}: unexpected symlink"]
     try:
         with file_path.open(encoding="utf-8", newline="") as f:
             reader = csv.reader(f, strict=True)
@@ -85,9 +89,12 @@ def _validate_csv_raw(file_path: Path) -> list[str]:
             if header is None:
                 return [f"{file_path}: CSV file is empty"]
             if tuple(header) != _DETAIL_FIELDS:
+                preview = ", ".join(_safe_repr(col) for col in header[:5])
+                if len(header) > 5:
+                    preview += ", ..."
                 return [
                     f"{file_path}: expected header {list(_DETAIL_FIELDS)}, "
-                    f"got {header!r}"
+                    f"got [{preview}]"
                 ]
             data_rows = 0
             for idx, row in enumerate(reader):
@@ -146,46 +153,59 @@ def _validate_summary(
 
 def _validate_public_stats(layout: StatsLayout) -> list[str]:
     base_dir = layout.base_dir
+    if base_dir.parent.is_symlink():
+        return [f"{_fmt_path(base_dir.parent)}: data directory must not be a symlink"]
     if base_dir.is_symlink():
-        return [f"{base_dir}: base stats directory must not be a symlink"]
+        return [f"{_fmt_path(base_dir)}: base stats directory must not be a symlink"]
     if not base_dir.is_dir():
-        return [f"{base_dir}: public stats directory is missing"]
+        return [f"{_fmt_path(base_dir)}: public stats directory is missing"]
+
+    # Reject any symlink before opening or parsing files so target contents cannot
+    # leak into validation error messages.
+    all_paths = sorted(base_dir.rglob("*"))
+    symlink_errors = [
+        f"{_fmt_path(path)}: unexpected symlink under public stats"
+        for path in all_paths
+        if path.is_symlink()
+    ]
+    if symlink_errors:
+        return symlink_errors
+
+    try:
+        providers = layout.providers()
+    except ValueError as exc:
+        return [f"{_fmt_path(base_dir)}: provider error: {exc}"]
 
     errors: list[str] = []
-    providers = layout.providers()
     if not providers:
-        errors.append(f"{base_dir}: no providers discovered")
-    elif "google" not in providers:
-        errors.append(f"{base_dir}: expected 'google' provider in {providers!r}")
+        errors.append(f"{_fmt_path(base_dir)}: no providers discovered")
+    elif tuple(providers) != _ALLOWED_PROVIDERS:
+        errors.append(
+            f"{_fmt_path(base_dir)}: expected providers {list(_ALLOWED_PROVIDERS)!r}, "
+            f"got {providers!r}"
+        )
 
     expected_dirs: set[Path] = {base_dir / p for p in providers}
     expected_files: set[Path] = set()
     latest_json_by_provider: dict[str, Path] = {}
-    epoch_failed = False
+    failed_dirs: set[Path] = set()
 
     for provider in providers:
         provider_dir = base_dir / provider
         try:
             csv_epochs = layout.epochs(provider, ext="csv")
-        except ValueError as exc:
-            errors.append(f"{provider_dir}: csv epoch error: {exc}")
-            csv_epochs = {}
-            epoch_failed = True
-        else:
-            if not csv_epochs:
-                errors.append(f"{provider_dir}: no CSV epochs discovered")
-
-        try:
             json_epochs = layout.epochs(provider, ext="json")
         except ValueError as exc:
-            errors.append(f"{provider_dir}: json epoch error: {exc}")
-            json_epochs = {}
-            epoch_failed = True
+            errors.append(f"{provider_dir}: epoch error: {exc}")
+            failed_dirs.add(provider_dir)
+            continue
+
+        if not csv_epochs:
+            errors.append(f"{provider_dir}: no CSV epochs discovered")
+        if not json_epochs:
+            errors.append(f"{provider_dir}: no JSON epochs discovered")
         else:
-            if not json_epochs:
-                errors.append(f"{provider_dir}: no JSON epochs discovered")
-            else:
-                latest_json_by_provider[provider] = json_epochs[max(json_epochs)]
+            latest_json_by_provider[provider] = json_epochs[max(json_epochs)]
 
         if set(csv_epochs) != set(json_epochs):
             csv_only = sorted(_epoch_str(e) for e in set(csv_epochs) - set(json_epochs))
@@ -199,11 +219,6 @@ def _validate_public_stats(layout: StatsLayout) -> list[str]:
             epoch_str = _epoch_str(epoch)
             csv_path = csv_epochs.get(epoch)
             json_path = json_epochs.get(epoch)
-            if epoch.year < _MIN_EPOCH_YEAR:
-                bad_path = json_path if json_path is not None else csv_path
-                errors.append(
-                    f"{bad_path}: epoch year {epoch.year:04d} below {_MIN_EPOCH_YEAR}"
-                )
 
             csv_rows: list[dict[str, str]] | None = None
             csv_counts: Counter[tuple[str, str]] | None = None
@@ -273,14 +288,16 @@ def _validate_public_stats(layout: StatsLayout) -> list[str]:
                         )
                     )
 
-    for path in sorted(base_dir.rglob("*")):
-        if path.is_symlink():
-            errors.append(f"{path}: unexpected symlink under public stats")
-        elif path.is_dir():
+    for path in all_paths:
+        if path.is_dir():
             if path not in expected_dirs:
-                errors.append(f"{path}: unexpected directory under public stats")
-        elif path not in expected_files and not epoch_failed:
-            errors.append(f"{path}: unindexed or unexpected stats file")
+                errors.append(
+                    f"{_fmt_path(path)}: unexpected directory under public stats"
+                )
+        elif path.is_file() and path.name in _IGNORED_LOCAL_FILES:
+            continue
+        elif path not in expected_files and path.parent not in failed_dirs:
+            errors.append(f"{_fmt_path(path)}: unindexed or unexpected stats file")
 
     if providers and not errors:
         try:
@@ -401,12 +418,20 @@ class PublicStatsDataGuardTests(unittest.TestCase):
     def test_rejects_nested_move_and_orphans(self) -> None:
         provider_dir = self._write_valid_epoch()
         (provider_dir / "12345_67.json").write_text("[]", encoding="utf-8")
-        self._assert_error("12345_67.json: unindexed or unexpected stats file")
+        self._assert_error("Unrecognized stats file")
+        self._assert_error("12345_67.json")
         (provider_dir / "12345_67.json").unlink()
 
         (provider_dir / ".2026_12.json").write_text("[]", encoding="utf-8")
         self._assert_error(".2026_12.json: unindexed or unexpected stats file")
         (provider_dir / ".2026_12.json").unlink()
+
+        # Gitignored macOS finder metadata must not break local or release checks.
+        (self.base_dir / ".DS_Store").write_bytes(b"\x00\x00\x00\x01Bud1")
+        (provider_dir / ".DS_Store").write_bytes(b"\x00\x00\x00\x01Bud1")
+        self.assertEqual(_validate_public_stats(self.layout), [])
+        (self.base_dir / ".DS_Store").unlink()
+        (provider_dir / ".DS_Store").unlink()
 
         (provider_dir / "latest.json").symlink_to("2026_11.json")
         self._assert_error("unexpected symlink")
@@ -419,8 +444,43 @@ class PublicStatsDataGuardTests(unittest.TestCase):
         nested = provider_dir / "2026" / "11"
         nested.mkdir(parents=True)
         (nested / "2026_11.json").write_text("[]", encoding="utf-8")
+        self._assert_error("nested layouts are not supported")
         self._assert_error("unexpected directory")
         self._assert_error("unindexed or unexpected stats file")
+
+    def test_rejects_extra_or_bad_providers_and_symlinks_without_leaking(self) -> None:
+        provider_dir = self._write_valid_epoch()
+
+        self._write_valid_epoch(provider="google-old")
+        self._assert_error("expected providers ['google']")
+        for p in (self.base_dir / "google-old").iterdir():
+            p.unlink()
+        (self.base_dir / "google-old").rmdir()
+
+        for bad_provider in ("google_old", "BING"):
+            bad_dir = self.base_dir / bad_provider
+            bad_dir.mkdir()
+            self._assert_error("Invalid stats provider directory")
+            bad_dir.rmdir()
+
+        secret = self.base_dir.parent.parent / "outside.txt"
+        secret.write_text("DO_NOT_LEAK_TOKEN\n", encoding="utf-8")
+        csv_path = provider_dir / "2026_11.csv"
+        csv_path.unlink()
+        csv_path.symlink_to(secret)
+        errors = _validate_public_stats(self.layout)
+        joined = "\n".join(errors)
+        self.assertIn("unexpected symlink", joined)
+        self.assertNotIn("DO_NOT_LEAK_TOKEN", joined)
+        self.assertNotIn("DO_NOT_LEAK_TOKEN", "\n".join(_validate_csv_raw(csv_path)))
+        csv_path.unlink()
+        self._write_valid_epoch()
+
+        # Ancestor data/ symlink rejected.
+        real_data = self.base_dir.parent.parent / "real_data"
+        self.base_dir.parent.rename(real_data)
+        self.base_dir.parent.symlink_to(real_data)
+        self._assert_error("data directory must not be a symlink")
 
     def test_rejects_bad_uri_header_parity_and_summary(self) -> None:
         provider_dir = self._write_valid_epoch()
@@ -563,7 +623,7 @@ class PublicStatsDataGuardTests(unittest.TestCase):
         self._write_valid_epoch(epoch="0001_01")
         errors = _validate_public_stats(self.layout)
         self.assertEqual(len(errors), 1, errors)
-        self.assertIn("epoch year 0001 below 2000", errors[0])
+        self.assertIn("Epoch year 0001 out of supported range", errors[0])
 
 
 if __name__ == "__main__":
