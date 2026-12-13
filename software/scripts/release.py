@@ -163,7 +163,8 @@ def _edit_text_in_editor(row_path: Path, console: Console) -> str:
     console.print(
         f"\nOpening starter [cyan]docs/releases.html[/cyan] <tr> entry in "
         f"{escape(editor)} ({escape(str(row_path))}; paste LLM-summarized "
-        "<tr> or edit directly)..."
+        "<tr> or edit directly)...",
+        soft_wrap=True,
     )
     subprocess.run([*cmd, str(row_path)], check=True)
     return row_path.read_text(encoding="utf-8")
@@ -355,15 +356,18 @@ def _deploy_to_gcloud(
     )
     console.print(
         f"[bold green]Deployed {escape(ae_version)}[/bold green] to "
-        f"{escape(gcloud_target.project)} ({escape(deployed_url)})."
+        f"{escape(gcloud_target.project)} ({escape(deployed_url)}).",
+        soft_wrap=True,
     )
     if not migrate:
         console.print(
             f"[yellow]Note: {escape(ae_version)} on {escape(gcloud_target.project)} "
-            f"is NOT LIVE yet (QA: {escape(deployed_url)}/docs/qa.html). "
-            f"Migrate later with:[/yellow]\n"
-            f"  gcloud app services set-traffic {gcloud_target.service} "
-            f"--splits={ae_version}=1 --project {escape(gcloud_target.project)}"
+            f"is NOT LIVE yet.[/yellow]\n"
+            f"  QA: {escape(deployed_url)}/docs/qa.html\n"
+            "[yellow]Migrate later with:[/yellow]\n"
+            f"  gcloud --project {escape(gcloud_target.project)} app services set-traffic "
+            f"{gcloud_target.service} --splits={ae_version}=1",
+            soft_wrap=True,
         )
     return 0, True, migrate
 
@@ -374,7 +378,8 @@ def _commit_and_push_branch(
     git_files: Sequence[str],
     release_dir_rel: str,
     console: Console,
-) -> tuple[int, bool, bool]:
+    mutated_dir: list[str],
+) -> tuple[int, bool]:
     console.print()
     console.print(
         Panel(
@@ -388,13 +393,14 @@ def _commit_and_push_branch(
             "[yellow]Skipped git commit; stopping before push, deploy, and tagging.[/yellow]"
         )
         _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
-        return 0, False, False
+        return 0, False
     try:
         process.commit_release(new_version)
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git step failed:[/bold red] {escape(str(exc))}")
         _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
-        return 1, False, False
+        return 1, False
+    mutated_dir.clear()
     if Confirm.ask(Text("Push HEAD to origin?"), console=console):
         push_proc = process.push_branch()
         if push_proc.returncode != 0:
@@ -404,13 +410,13 @@ def _commit_and_push_branch(
             )
             if push_proc.stderr:
                 console.print(push_proc.stderr.strip(), markup=False)
-            return 1, True, False
-        return 0, True, True
+            return 1, False
+        return 0, True
     console.print(
         "[yellow]Local commit created; push later with:[/yellow] git push origin HEAD\n"
         "[yellow]Stopping before production deploy and tagging.[/yellow]"
     )
-    return 0, True, False
+    return 0, False
 
 
 def _tag_and_push_release(
@@ -432,9 +438,10 @@ def _tag_and_push_release(
         console=console,
     ):
         console.print(
-            "[yellow]Publish the post-release tag later with:[/yellow] "
-            f'git tag -a {tag_name} -m "Release {new_version}" && '
-            f"git push origin refs/tags/{tag_name}"
+            "[yellow]Publish the post-release tag later with:[/yellow]\n"
+            f'  git tag -a {tag_name} -m "Release {new_version}" && '
+            f"git push origin refs/tags/{tag_name}",
+            soft_wrap=True,
         )
         return 0
     try:
@@ -458,10 +465,13 @@ def _tag_and_push_release(
 def _print_revert_hint(
     console: Console, metadata_files: Sequence[str], release_dir_rel: str
 ) -> None:
+    meta = " ".join(metadata_files)
+    rel = escape(release_dir_rel)
     console.print(
-        "[yellow]Working tree has uncommitted release edits; run "
-        f"'git checkout -- {' '.join(metadata_files)} && "
-        f"rm -rf {escape(release_dir_rel)}' to revert.[/yellow]"
+        "[yellow]Working tree has uncommitted release edits; revert with:[/yellow]\n"
+        f"  git reset --quiet HEAD -- {meta} {rel} && "
+        f"git checkout -- {meta} && rm -rf {rel}",
+        soft_wrap=True,
     )
 
 
@@ -479,7 +489,7 @@ def run_release(
     staging_project: str = TARGETS["staging"].project,
 ) -> int:
     """Execute the guided Schema.org staging or official release flow."""
-    out = console or Console(emoji=False)
+    out = console or Console(emoji=False, soft_wrap=True)
     try:
         default_staging = _make_staging_target(staging_project)
     except ValueError as exc:
@@ -533,7 +543,7 @@ def _run_release_body(
     try:
         process.check_target_available(new_version)
     except ValueError as exc:
-        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]")
+        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]", soft_wrap=True)
         return 1
 
     try:
@@ -541,11 +551,12 @@ def _run_release_body(
             new_version, release_date, progress
         )
     except RuntimeError as exc:
-        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]")
+        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]", soft_wrap=True)
         return 1
     if skipped_note:
         out.print(
-            f"[yellow]Note:[/yellow] skipping vocabulary diff ({escape(skipped_note)})"
+            f"[yellow]Note:[/yellow] skipping vocabulary diff ({escape(skipped_note)})",
+            soft_wrap=True,
         )
 
     changes = changelog_data.changes
@@ -558,7 +569,8 @@ def _run_release_body(
         brief_path.write_text(brief_text, encoding="utf-8")
 
         out.print(
-            f"\n[bold]Wrote LLM-ready changelog brief to:[/bold] {escape(str(brief_path))}"
+            f"\n[bold]Wrote LLM-ready changelog brief to:[/bold] {escape(str(brief_path))}",
+            soft_wrap=True,
         )
         out.print(
             f"Commits since [cyan]{changes.baseline_sha}[/cyan]: "
@@ -679,11 +691,9 @@ def _run_release_body(
     )
 
     if release_mode:
-        git_rc, committed, pushed = _commit_and_push_branch(
-            process, new_version, git_files, release_dir_rel, out
+        git_rc, pushed = _commit_and_push_branch(
+            process, new_version, git_files, release_dir_rel, out, mutated_dir
         )
-        if committed:
-            mutated_dir.clear()
         if git_rc or not pushed:
             return git_rc
 
@@ -711,7 +721,7 @@ def _run_release_body(
         selected_target is not None
         and selected_target.project == TARGETS["prod"].project
     )
-    if selected_target is not None and (not is_prod or not deployed or not migrated):
+    if not (is_prod and deployed and migrated):
         out.print(
             f"[yellow]Holding post-release tag {tag_name} until production is live.[/yellow]"
         )

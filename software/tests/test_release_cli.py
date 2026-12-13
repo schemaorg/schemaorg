@@ -176,11 +176,13 @@ class TestReleaseCli(unittest.TestCase):
             self.assertIn(
                 '"30.1"', (repo_dir / "versions.json").read_text(encoding="utf-8")
             )
-            # Temp brief directory is removed on exit.
+            # Temp brief directory is removed on exit (unwrapped even at narrow widths).
             brief_line = next(
                 line for line in transcript.splitlines() if "brief.md" in line
             )
             brief_path = Path(brief_line.split(":", 1)[1].strip())
+            self.assertEqual(brief_path.name, "brief.md")
+            self.assertIn("sdo-release-", str(brief_path))
             self.assertFalse(brief_path.exists())
 
             # --release dry-run shows push branch -> prod deploy -> post-release tag.
@@ -577,9 +579,9 @@ class TestReleaseCli(unittest.TestCase):
                         release_mode=False,
                     )
 
-            # Unmigrated deploy prints NOT LIVE + preview QA URL.
+            # Unmigrated deploy prints NOT LIVE + preview QA URL + intact migrate command even at 55 cols.
             cmds: list[list[str]] = []
-            console, buf = _make_console()
+            console, buf = _make_console(width=55)
             with mock.patch("sys.stdin", io.StringIO("n\n")):
                 rc, deployed, migrated = release_cli._deploy_to_gcloud(
                     TARGETS["staging"], layout, "30.2", "30-2",
@@ -587,9 +589,14 @@ class TestReleaseCli(unittest.TestCase):
                     release_mode=False,
                 )
             self.assertEqual((rc, deployed, migrated), (0, True, False))
+            lines = [line.strip() for line in buf.getvalue().splitlines()]
             self.assertIn(
-                "https://30-2-dot-schemaorg-staging.uc.r.appspot.com/docs/qa.html",
-                buf.getvalue(),
+                "QA: https://30-2-dot-schemaorg-staging.uc.r.appspot.com/docs/qa.html",
+                lines,
+            )
+            self.assertIn(
+                "gcloud --project schemaorg-staging app services set-traffic default --splits=30-2=1",
+                lines,
             )
             self.assertFalse(any("set-traffic" in c for c in cmds))
 
@@ -676,13 +683,47 @@ class TestReleaseCli(unittest.TestCase):
             self.assertEqual(rc_eof, 1)
             self.assertIn("Aborted (end of input).", out_eof)
 
+            # Skipping GCloud upload under --release holds the post-release tag.
+            with tempfile.TemporaryDirectory() as tmp3:
+                repo_dir3 = Path(tmp3) / "repo"
+                repo3 = _create_mini_git_repo(repo_dir3)
+                cmds3: list[list[str]] = []
+                # [1] Minor, brief? n, build? y, [3] Skip GCloud, commit? y, push? y
+                rc3, out3 = _run(
+                    repo_dir3, "1\nn\ny\n3\ny\ny\n",
+                    release_mode=True,
+                    run_cmd=_hybrid_runner(cmds3),
+                )
+                self.assertEqual(rc3, 0, out3)
+                self.assertIn("Holding post-release tag v30.2", out3)
+                self.assertNotIn("v30.2", repo3.run(["tag", "-l"]).stdout.splitlines())
+
+            # Post-commit EOF at push prompt must not print a destructive rm -rf revert hint.
+            with tempfile.TemporaryDirectory() as tmp4:
+                repo_dir4 = Path(tmp4) / "repo"
+                _create_mini_git_repo(repo_dir4)
+                rc4, out4 = _run(
+                    repo_dir4, "1\nn\ny\n1\ny\n",
+                    release_mode=True,
+                    run_cmd=_hybrid_runner([]),
+                )
+                self.assertEqual(rc4, 1)
+                self.assertIn("Aborted (end of input).", out4)
+                self.assertNotIn("rm -rf", out4)
+
             with mock.patch.object(
                 release_cli, "run_build", side_effect=KeyboardInterrupt()
             ):
-                rc, out = _run(repo_dir, "1\nn\ny\n")
+                rc, out = _run(repo_dir, "1\nn\ny\n", width=55)
             self.assertEqual(rc, 130)
             self.assertIn("Aborted (interrupted).", out)
-            self.assertIn("git checkout --", out)
+            self.assertTrue(
+                any(
+                    "git reset --quiet HEAD --" in line and "rm -rf data/releases/30.2" in line
+                    for line in out.splitlines()
+                ),
+                out,
+            )
 
     def test_rich_prompts_and_outputs_preserve_brackets_and_colons(self) -> None:
         # Staging prompt preserves bracketed defaults verbatim via Rich Prompt/Text.
