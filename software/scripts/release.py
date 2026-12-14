@@ -45,7 +45,8 @@ from schemaorg.layout import (
     InputLayout,
     checkDataDirectories,
 )
-from schemaorg.progress import LogProgressReporter, ProgressReporter
+from schemaorg.progress import ProgressReporter, make_progress_reporter
+from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.release.changelog import (
     ChangelogData,
     ReleaseChanges,
@@ -64,9 +65,7 @@ from schemaorg.release.process import ReleaseProcess
 from schemaorg.release.releases_html import validate_release_row
 from schemaorg.version import VersionItem
 from scripts.build import BuildOptions, run_build
-import util.pretty_logger as pretty_logger
 
-log: logging.Logger = logging.getLogger(__name__)
 EditorFn = Callable[[str], str]
 
 
@@ -489,7 +488,7 @@ def run_release(
     staging_project: str = TARGETS["staging"].project,
 ) -> int:
     """Execute the guided Schema.org staging or official release flow."""
-    out = console or Console(emoji=False, soft_wrap=True)
+    out = console or Console(emoji=False)
     try:
         default_staging = _make_staging_target(staging_project)
     except ValueError as exc:
@@ -674,6 +673,7 @@ def _run_release_body(
             tests_dir=repo_root / "software/tests",
             progress=progress,
             cpu_executor=cpu_executor,
+            label=f"Releasing {constants.SITENAME} ({new_version})",
         )
     except Exception as exc:
         out.print(f"[bold red]Release build failed:[/bold red] {escape(str(exc))}")
@@ -731,8 +731,8 @@ def _run_release_body(
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    logging.basicConfig(level=logging.INFO)
-    pretty_logger.MakeRootLogPretty()
+    console = Console(emoji=False)
+    configure_rich_logging(console, level=logging.WARNING)
     args = parse_args(argv)
     checkDataDirectories()
 
@@ -741,8 +741,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             repo_root=constants.PROJECT_ROOT,
             dry_run=args.dry_run,
             release_date=args.date,
-            progress=LogProgressReporter(logger=log, log_steps=False),
+            progress=make_progress_reporter(console),
             cpu_executor=TaskExecutor(args.jobs),
+            console=console,
             release_mode=args.release,
             staging_project=args.staging_project,
         )
