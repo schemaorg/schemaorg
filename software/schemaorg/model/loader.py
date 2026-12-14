@@ -4,7 +4,6 @@
 """Loader that populates flat pydantic-rdf models and builds a Vocabulary."""
 
 from typing import Dict, Optional, Set, Tuple, Type, TypeVar, cast
-from urllib.parse import urlparse
 
 import rdflib
 from rdflib import RDF, RDFS, URIRef
@@ -17,7 +16,7 @@ from schemaorg.model.terms import (
     SchemaType,
 )
 from schemaorg.model.vocabulary import Vocabulary
-from schemaorg.sdo_uri import SCHEMA_URL, SDO, SdoUri
+from schemaorg.sdo_uri import SDO, SdoUri
 from schemaorg.version import VersionItem
 
 _T = TypeVar("_T", bound=SchemaTerm)
@@ -27,18 +26,8 @@ def _sdo_entities(graph: rdflib.Graph, model_cls: Type[_T]) -> Dict[URIRef, _T]:
     """Parse only https:// schema.org URIRefs of model_cls.rdf_type."""
     out: Dict[URIRef, _T] = {}
     for u in graph.subjects(RDF.type, model_cls.rdf_type):
-        if not isinstance(u, URIRef):
+        if not isinstance(u, URIRef) or not SdoUri(u).is_sdo():
             continue
-        parsed = urlparse(str(u))
-        host = parsed.hostname or ""
-        if host != SCHEMA_URL.hostname and not host.endswith(
-            f".{SCHEMA_URL.hostname}"
-        ):
-            continue
-        if parsed.scheme != SCHEMA_URL.scheme:
-            raise ValueError(
-                f"Expected {SCHEMA_URL.scheme}:// schema.org URI, got {u}"
-            )
         out[u] = model_cls.parse_graph(graph, u)
     return out
 
