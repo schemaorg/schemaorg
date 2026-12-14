@@ -520,6 +520,7 @@ class TestPlan(unittest.TestCase):
             site_out_layout = OutputLayout(site_dir)
 
             stale = release_out_layout.file(Domain.RELEASE, "next/stale.txt")
+            stale.parent.mkdir(parents=True, exist_ok=True)
             stale.write_text("obsolete", encoding="utf-8")
             stale_http = release_out_layout.file(
                 Domain.RELEASE, "next/schemaorg-all-http.ttl"

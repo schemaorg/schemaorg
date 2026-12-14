@@ -9,7 +9,6 @@ from schemaorg.collaborators import CollaboratorRegistry
 from schemaorg.graph_loader import GraphLoader
 from schemaorg.jsonld_slice import TermJsonLdIndex
 from schemaorg.layout import (
-    Domain,
     InputLayout,
     OutputLayout,
     Releases,
@@ -48,17 +47,6 @@ class SiteBundle:
         version_registry = input_layout.version()
         current_version = version_registry.current()
         target_version = version_registry.resolve(target_version)
-        if isinstance(releases_layout, OutputLayout):
-            release_dir = (
-                releases_layout.output_dir
-                / Domain.RELEASE.value
-                / target_version.number()
-            )
-            if not release_dir.is_dir():
-                raise FileNotFoundError(
-                    f"Release directory not found: {release_dir}. "
-                    "Generate release files first."
-                )
         releases = Releases(releases_layout, version_registry)
         release_file = releases.file(target_version)
         if not release_file.is_file():

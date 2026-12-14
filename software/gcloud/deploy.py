@@ -134,7 +134,7 @@ def _migrate_command(target: AppEngineTarget, ae_version: str) -> str:
 
 def _read_built_site_version(site_dir: Path) -> str | None:
     """Return schemaorgversion from site_dir/docs/jsoncounts.json, if readable."""
-    counts_path = OutputLayout(site_dir, create=False).file(
+    counts_path = OutputLayout(site_dir).file(
         Domain.DOCS, "jsoncounts.json"
     )
     if not counts_path.is_file():
@@ -417,7 +417,7 @@ def deploy(
     releases_src_dir is the parent releases/ directory (e.g. data/releases).
     Returns True if deployed, False if aborted at the live-overwrite confirmation.
     """
-    site = OutputLayout(site_dir, create=False)
+    site = OutputLayout(site_dir)
     gcloud_dir = site.dir(Domain.GCLOUD)
     if not (gcloud_dir / target.yaml_file).is_file():
         raise FileNotFoundError(

@@ -40,7 +40,7 @@ app: Flask = Flask(
 
 def _site_layout() -> OutputLayout:
     assert app.static_folder is not None
-    return OutputLayout(Path(app.static_folder), create=False)
+    return OutputLayout(Path(app.static_folder))
 
 
 def _send_static(rel_path: Path | str) -> Response:
