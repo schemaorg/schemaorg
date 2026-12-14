@@ -137,11 +137,13 @@ class TestProgressReporter(unittest.TestCase):
     def test_rich_progress_marks_error_logged_and_incomplete_tasks_failed(self) -> None:
         console, buf = _make_console()
         reporter = RichProgressReporter(console=console)
-        with reporter.task("Running unit tests", total=0, unit="tests") as p:
-            p.log("No unit tests found", logging.ERROR)
+        with self.assertLogs("schemaorg", level="ERROR") as logs:
+            with reporter.task("Running unit tests", total=0, unit="tests") as p:
+                p.log("No unit tests found", logging.ERROR)
         with reporter.task("Building", total=4, unit="stages") as p:
             p.advance(1)
 
+        self.assertTrue(any("No unit tests found" in m for m in logs.output))
         output = buf.getvalue()
         self.assertIn("0/0", output)
         self.assertIn("1/4", output)
