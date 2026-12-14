@@ -122,7 +122,7 @@ restarting (do a hard browser refresh if cached).
   to put new or modified term definitions.
 - **Examples:** `*examples.txt` files under `data/` and `data/ext/*`. Every
   example must declare a globally unique `#<id>` token on its `TYPES:` line —
-  see [SchemaExamples/README.md](SchemaExamples/README.md) for ID and format
+  see [schemaorg/examples/README.md](schemaorg/examples/README.md) for ID and format
   rules.
 - **Checked-in `next` snapshot:** `data/releases/next/` tracks the 9 generated
   unreleased schema files (`schemaorg-all-https.ttl`,
