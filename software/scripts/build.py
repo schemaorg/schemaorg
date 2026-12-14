@@ -34,6 +34,8 @@ import os
 from pathlib import Path
 import sys
 
+from rich.console import Console
+
 from schemaorg import constants
 from schemaorg.executor import TaskExecutor
 from schemaorg.layout import (
@@ -44,7 +46,8 @@ from schemaorg.layout import (
     Releases,
     checkDataDirectories,
 )
-from schemaorg.progress import LogProgressReporter, ProgressReporter
+from schemaorg.progress import ProgressReporter, make_progress_reporter
+from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.site_bundle import SiteBundle
 from schemaorg.tasks.export_release_files import ExportReleaseFilesTask
 from schemaorg.tasks.export_site_metadata import ExportSiteMetadataTask
@@ -61,7 +64,6 @@ from schemaorg.tasks.validate_examples import (
 )
 from schemaorg.version import Version, VersionItem
 from SchemaExamples.schemaexamples import SchemaExamples
-import util.pretty_logger as pretty_logger
 
 log: logging.Logger = logging.getLogger(__name__)
 
@@ -270,6 +272,7 @@ def run_build(
     tests_dir: Path,
     progress: ProgressReporter,
     cpu_executor: TaskExecutor,
+    label: str | None = None,
 ) -> int:
     """Execute selected build stages; returns process exit code (0 on success)."""
     version_registry = input_layout.version()
@@ -283,113 +286,132 @@ def run_build(
         plan.target.date() or "unreleased",
     )
 
-    if options.schema:
-        ExportReleaseFilesTask(
-            input_layout=input_layout,
-            output_layout=plan.releases_out,
-            version=plan.target,
-            progress=progress,
-            executor=cpu_executor,
-        ).run()
+    stage_count = sum(
+        (options.schema, options.tests, options.validate, options.site)
+    )
+    if stage_count == 0:
+        return 0
 
-    if options.tests:
-        if options.output_dir is not None or not plan.target.is_next():
-            log.warning(
-                "Unit tests inspect repository data/releases/next/, ignoring "
-                "-o/--version (Stage 3 validates the active target)."
-            )
-        summary = RunUnitTestsTask(
-            tests_dir=tests_dir,
-            skip_basics=False,
-            progress=progress,
-            executor=cpu_executor,
-        ).run()
-        if not summary.ok:
-            failures = (
-                summary.failure_count
-                + summary.error_count
-                + summary.unexpected_success_count
-            )
-            log.error("Unit tests failed (%d errors/failures)", failures)
-            return 1
-
-    if options.validate:
-        examples = SchemaExamples.from_layout(input_layout)
-        jsonld_examples = [
-            ex for ex in examples.allExamples() if ex.hasJsonld()
-        ]
-        try:
-            val_summary = ValidateExamplesTask(
-                releases=Releases(plan.releases_in, version_registry),
+    with progress.task(
+        label or f"Building {constants.SITENAME} ({plan.target.number()})",
+        total=stage_count,
+        unit="stages",
+    ) as overall:
+        if options.schema:
+            overall.step("schema")
+            ExportReleaseFilesTask(
+                input_layout=input_layout,
+                output_layout=plan.releases_out,
                 version=plan.target,
-                examples=jsonld_examples,
-                source_output=False,
                 progress=progress,
                 executor=cpu_executor,
             ).run()
-        except ShaclConfigError as exc:
-            log.error("SHACL validation configuration error: %s", exc)
-            return os.EX_CONFIG
-        if val_summary.error_count:
-            log.error(
-                "SHACL validation failed (%d invalid examples)",
-                val_summary.error_count,
+            overall.advance(1)
+
+        if options.tests:
+            overall.step("tests")
+            if options.output_dir is not None or not plan.target.is_next():
+                log.warning(
+                    "Unit tests inspect repository data/releases/next/, ignoring "
+                    "-o/--version (Stage 3 validates the active target)."
+                )
+            summary = RunUnitTestsTask(
+                tests_dir=tests_dir,
+                skip_basics=False,
+                progress=progress,
+                executor=cpu_executor,
+            ).run()
+            if not summary.ok:
+                failures = (
+                    summary.failure_count
+                    + summary.error_count
+                    + summary.unexpected_success_count
+                )
+                log.error("Unit tests failed (%d errors/failures)", failures)
+                return 1
+            overall.advance(1)
+
+        if options.validate:
+            overall.step("validate")
+            examples = SchemaExamples.from_layout(input_layout)
+            jsonld_examples = [
+                ex for ex in examples.allExamples() if ex.hasJsonld()
+            ]
+            try:
+                val_summary = ValidateExamplesTask(
+                    releases=Releases(plan.releases_in, version_registry),
+                    version=plan.target,
+                    examples=jsonld_examples,
+                    source_output=False,
+                    progress=progress,
+                    executor=cpu_executor,
+                ).run()
+            except ShaclConfigError as exc:
+                log.error("SHACL validation configuration error: %s", exc)
+                return os.EX_CONFIG
+            if val_summary.error_count:
+                log.error(
+                    "SHACL validation failed (%d invalid examples)",
+                    val_summary.error_count,
+                )
+                return 1
+            overall.advance(1)
+
+        if options.site:
+            overall.step("site")
+            bundle = SiteBundle.from_release(
+                input_layout=input_layout,
+                releases_layout=plan.releases_in,
+                target_version=plan.target,
+                progress=progress,
             )
-            return 1
+            PrepareSiteStaticTask(
+                input_layout=input_layout,
+                output_layout=plan.site_out,
+                target_version=plan.target,
+                current_version=bundle.current_version,
+                clear_first=plan.clear_site,
+                progress=progress,
+                preserve_on_clear=plan.preserve_on_clear,
+            ).run()
 
-    if options.site:
-        bundle = SiteBundle.from_release(
-            input_layout=input_layout,
-            releases_layout=plan.releases_in,
-            target_version=plan.target,
-            progress=progress,
-        )
-        PrepareSiteStaticTask(
-            input_layout=input_layout,
-            output_layout=plan.site_out,
-            target_version=plan.target,
-            current_version=bundle.current_version,
-            clear_first=plan.clear_site,
-            progress=progress,
-            preserve_on_clear=plan.preserve_on_clear,
-        ).run()
+            if plan.is_partial_site:
+                term_ids = options.terms
+                page_names = options.pages
+            else:
+                term_ids = ("ALL",)
+                page_names = ("ALL",)
 
-        if plan.is_partial_site:
-            term_ids = options.terms
-            page_names = options.pages
-        else:
-            term_ids = ("ALL",)
-            page_names = ("ALL",)
+            RenderTermPagesTask(
+                bundle=bundle,
+                output_layout=plan.site_out,
+                build_opts=(),
+                term_ids=term_ids,
+                progress=progress,
+                executor=cpu_executor,
+            ).run()
 
-        RenderTermPagesTask(
-            bundle=bundle,
-            output_layout=plan.site_out,
-            build_opts=(),
-            term_ids=term_ids,
-            progress=progress,
-            executor=cpu_executor,
-        ).run()
+            RenderDocsPagesTask(
+                bundle=bundle,
+                output_layout=plan.site_out,
+                build_opts=(),
+                page_names=page_names,
+                progress=progress,
+            ).run()
 
-        RenderDocsPagesTask(
-            bundle=bundle,
-            output_layout=plan.site_out,
-            build_opts=(),
-            page_names=page_names,
-            progress=progress,
-        ).run()
-
-        ExportSiteMetadataTask(
-            bundle=bundle,
-            output_layout=plan.site_out,
-            progress=progress,
-        ).run()
+            ExportSiteMetadataTask(
+                bundle=bundle,
+                output_layout=plan.site_out,
+                progress=progress,
+            ).run()
+            overall.advance(1)
 
     return 0
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    logging.basicConfig(level=logging.INFO)
-    pretty_logger.MakeRootLogPretty()
+    console = Console()
+    configure_rich_logging(console, level=logging.WARNING)
     options = parse_args(argv)
     checkDataDirectories()
 
@@ -399,7 +421,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         input_layout=InputLayout(constants.PROJECT_ROOT),
         default_site_dir=constants.PROJECT_ROOT / "software/site",
         tests_dir=constants.PROJECT_ROOT / "software/tests",
-        progress=LogProgressReporter(logger=log, log_steps=False),
+        progress=make_progress_reporter(console),
         cpu_executor=cpu_executor,
     )
     if exit_code:
