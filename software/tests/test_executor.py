@@ -114,6 +114,92 @@ class TestExecutors(unittest.TestCase):
             first = next(it)
             assert first in range(0, 20, 2)
             it.close()
+
+            # Worker logs and stdout/stderr replay in the parent process.
+            import contextlib, io, logging, sys
+
+            replay_log = logging.getLogger("test.executor.replay")
+            records = []
+
+            class _ListHandler(logging.Handler):
+                def emit(self, record):
+                    records.append((record.name, record.levelno, record.getMessage()))
+
+            root = logging.getLogger()
+            root.setLevel(logging.WARNING)
+            root.handlers = [_ListHandler()]
+
+            def _emit(val: int) -> tuple[int, int]:
+                if val == 0:
+                    replay_log.warning("warn-%d", val)
+                else:
+                    print(f"out-{val}")
+                    print(f"err-{val}", file=sys.stderr)
+                return (val, os.getpid())
+
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                replayed = list(ex.map(_emit, [0, 1]))
+            assert sorted(v for v, _ in replayed) == [0, 1], replayed
+            assert all(pid != parent_pid for _, pid in replayed), replayed
+            assert ("test.executor.replay", logging.WARNING, "warn-0") in records, records
+            assert out_buf.getvalue().strip() == "out-1", out_buf.getvalue()
+            assert err_buf.getvalue().strip() == "err-1", err_buf.getvalue()
+
+            # Child logger with explicit lower level than root still replays,
+            # and root.level mutations in one item do not leak to later items.
+            child_log = logging.getLogger("test.executor.child_info")
+            child_log.setLevel(logging.INFO)
+            records.clear()
+
+            def _log_levels(val: int) -> int:
+                if val == 0:
+                    logging.getLogger().setLevel(logging.CRITICAL)
+                    child_log.info("child-info-%d", val)
+                else:
+                    replay_log.warning("keep-warn-%d", val)
+                return val
+
+            assert sorted(ex.map(_log_levels, [0, 1, 2, 3])) == [0, 1, 2, 3]
+            assert ("test.executor.child_info", logging.INFO, "child-info-0") in records, records
+            for val in (1, 2, 3):
+                assert ("test.executor.replay", logging.WARNING, f"keep-warn-{val}") in records, records
+
+            # Forked workers replaying partial stdout/stderr containing Rich-like
+            # brackets into an active TTY RichProgressReporter do not crash.
+            from rich.console import Console
+            from schemaorg.progress import RichProgressReporter
+            from schemaorg.rich_ext import configure_rich_logging
+
+            tty_buf = io.StringIO()
+            tty_console = Console(
+                file=tty_buf,
+                force_terminal=True,
+                record=True,
+                width=100,
+                _environ={"TERM": "xterm-256color"},
+            )
+            configure_rich_logging(tty_console, level=logging.WARNING)
+            reporter = RichProgressReporter(console=tty_console)
+
+            def _partial_output(val: int) -> int:
+                sys.stdout.write(f"no-newline [/red] chunk-{val}")
+                sys.stderr.write(f"err-partial [/bold] chunk-{val}")
+                replay_log.warning("tty-warn-%d", val)
+                return val
+
+            with reporter.task("Fork + TTY", total=2, unit="items") as p:
+                for _ in ex.map(_partial_output, [0, 1]):
+                    p.advance(1)
+
+            tty_out = tty_console.export_text()
+            assert "no-newline [/red] chunk-0" in tty_out, tty_out
+            assert "err-partial [/bold] chunk-1" in tty_out, tty_out
+            assert "tty-warn-0" in tty_out and "tty-warn-1" in tty_out, tty_out
         """)
         env = dict(os.environ)
         existing = env.get("PYTHONPATH", "")
