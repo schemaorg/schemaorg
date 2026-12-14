@@ -1,4 +1,4 @@
-"""Progress reporting protocol and logger-backed implementations."""
+"""Progress reporting protocol and logger/Rich implementations."""
 
 from __future__ import annotations
 
@@ -7,6 +7,12 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 import logging
 import time
 from typing import Protocol
+
+from rich.console import Console
+from rich.markup import escape
+from rich.progress import TaskID
+
+from schemaorg.rich_ext import ForkSafeProgress
 
 
 class TaskProgress(Protocol):
@@ -115,3 +121,115 @@ class LogProgressReporter:
         else:
             summary = description
         self.logger.info("Done: %s in %.2f seconds", summary, elapsed)
+
+
+class _RichTaskProgress:
+    def __init__(
+        self,
+        progress: ForkSafeProgress,
+        task_id: TaskID,
+        logger: logging.Logger,
+    ) -> None:
+        self._progress = progress
+        self._task_id = task_id
+        self._logger = logger
+        self.completed: int = 0
+        self.has_errors: bool = False
+
+    def step(self, label: str) -> None:
+        self._progress.update(self._task_id, step=escape(label))
+        self._progress.throttled_refresh()
+
+    def advance(self, n: int) -> None:
+        self.completed += n
+        self._progress.update(self._task_id, advance=n)
+        self._progress.throttled_refresh()
+
+    def log(self, message: str, level: int) -> None:
+        if level >= logging.ERROR:
+            self.has_errors = True
+        self._logger.log(level, "%s", message)
+
+
+class RichProgressReporter:
+    """ProgressReporter adapter backed by ForkSafeProgress."""
+
+    def __init__(
+        self,
+        console: Console | None = None,
+        logger: logging.Logger | None = None,
+    ) -> None:
+        self.console: Console = console if console is not None else Console()
+        self.logger: logging.Logger = (
+            logger if logger is not None else logging.getLogger("schemaorg")
+        )
+        self._progress: ForkSafeProgress | None = None
+
+    def _make_progress(self) -> ForkSafeProgress:
+        return ForkSafeProgress(self.console)
+
+    @contextmanager
+    def _session(self) -> Iterator[tuple[ForkSafeProgress, bool]]:
+        if self._progress is not None:
+            yield self._progress, False
+            return
+        # Fresh Progress per top-level phase prevents Rich's LiveRender from
+        # remembering prior height and erasing lines printed between phases.
+        progress = self._make_progress()
+        self._progress = progress
+        try:
+            with progress:
+                yield progress, True
+        finally:
+            self._progress = None
+
+    @contextmanager
+    def task(
+        self,
+        description: str,
+        total: int | None,
+        unit: str,
+    ) -> Iterator[TaskProgress]:
+        with self._session() as (progress, is_outer):
+            task_id = progress.add_task(
+                escape(description),
+                total=total,
+                unit=escape(unit),
+                step="",
+                status="running",
+            )
+            handle = _RichTaskProgress(progress, task_id, self.logger)
+            failed = False
+            try:
+                yield handle
+            except BaseException:
+                failed = True
+                raise
+            finally:
+                succeeded = (
+                    not failed
+                    and not handle.has_errors
+                    and (total is None or handle.completed >= total)
+                )
+                if succeeded:
+                    progress.update(
+                        task_id,
+                        total=handle.completed if total is None else total,
+                        completed=handle.completed,
+                        step="",
+                        status="done",
+                    )
+                else:
+                    progress.update(task_id, status="failed")
+                progress.stop_task(task_id)
+                if not is_outer:
+                    progress.throttled_refresh(force=True)
+
+
+def make_progress_reporter(console: Console) -> ProgressReporter:
+    """Return Rich bars on interactive TTYs; stream Start/Done logs elsewhere."""
+    if console.is_interactive:
+        return RichProgressReporter(console=console)
+    progress_log = logging.getLogger("schemaorg.progress")
+    progress_log.setLevel(logging.INFO)
+    return LogProgressReporter(logger=progress_log, log_steps=False)
