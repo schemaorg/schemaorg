@@ -79,7 +79,8 @@ def _create_mini_git_repo(repo_dir: Path) -> GitRepo:
 
     (repo_dir / "data/public_stats/google").mkdir(parents=True)
     (repo_dir / "data/public_stats/google/2026_11.json").write_text(
-        "{}\n", encoding="utf-8"
+        '[{"Name": "https://schema.org/Widget", "Domain Bucket": "< 1K"}]\n',
+        encoding="utf-8",
     )
     repo.run(["add", "data/public_stats"])
     repo.run(["commit", "-m", "Monthly stats update (#5003)"])
