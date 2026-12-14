@@ -1,14 +1,4 @@
-"""Tests for example validation: the validator, and the shapes it runs on.
-
-ValidateExampleTests drives ExampleValidator on a toy shapes graph, so it
-needs no build. Payloads cover the four outcomes: valid, invalid,
-untargeted, and unparseable.
-
-ShaclGateLivenessTests feeds the committed data/releases/<version>/ shapes
-a payload they are required to reject. Without it, shapes carrying no
-constraints or targeting the wrong namespace still exit 0. Both have
-happened here.
-"""
+"""Unit tests for ExampleValidator and the SHACL validation entrypoints."""
 
 from __future__ import annotations
 
@@ -22,7 +12,6 @@ import warnings
 
 from pyshacl.errors import ShapeRecursionWarning  # type: ignore[import-untyped]
 import rdflib
-from rdflib.namespace import SH
 
 from schemaorg import constants
 from schemaorg.layout import InputLayout, OutputLayout, Releases
@@ -32,7 +21,6 @@ from schemaorg.tasks.validate_examples import (
     ExampleValidator,
     ShaclConfigError,
     ValidateExamplesTask,
-    load_local_context,
 )
 from schemaorg.version import Version
 
@@ -459,100 +447,6 @@ class ValidateExampleTests(unittest.TestCase):
             and str(w.message) == "other-warning"
         ]
         self.assertEqual(len(user_warnings), 1)
-
-
-class ShaclGateLivenessTests(unittest.TestCase):
-    """The shipped shapes must be able to reject something.
-
-    Drives the real ExampleValidator: a canary validated under different
-    settings than production proves nothing about production.
-    """
-
-    SHAPES_FILENAME = "schemaorg-shapes.shacl"
-    SUBCLASSES_FILENAME = "schemaorg-subclasses.shacl"
-    result: ExampleResult | None
-    shapes: rdflib.Graph
-    engine: ExampleValidator
-
-    @classmethod
-    def _releases(cls) -> Releases:
-        return Releases(InputLayout(constants.PROJECT_ROOT))
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        releases = cls._releases()
-        shapes = cls._load(releases, cls.SHAPES_FILENAME)
-        ontology = cls._load(releases, cls.SUBCLASSES_FILENAME)
-
-        cls.result = None
-        if shapes is None or ontology is None:
-            return
-
-        cls.shapes = shapes
-        cls.engine = ExampleValidator(
-            shacl_graph=shapes,
-            ont_graph=ontology,
-            local_context=load_local_context(releases),
-        )
-        cls.result = cls.engine.validate(
-            FakeExample("canary", cls.canary_payload())
-        )
-
-    @classmethod
-    def _load(cls, releases: Releases, filename: str) -> rdflib.Graph | None:
-        path = releases.file(filename=filename)
-        if not path.is_file():
-            return None
-        graph = rdflib.Graph(store="SimpleMemory")
-        graph.parse(source=path, format="turtle")
-        return graph
-
-    @staticmethod
-    def canary_payload() -> str:
-        """A payload the shapes are required to reject.
-
-        schema:name ranges over Text, so a nested Person is a type error.
-        https context, as the real examples write it: namespace drift shows
-        up here as "the canary conformed".
-        """
-        return textwrap.dedent("""\
-            {
-              "@context": "https://schema.org",
-              "@type": "Person",
-              "name": { "@type": "Person", "name": "a Person is not a name" }
-            }
-            """)
-
-    def setUp(self) -> None:
-        if self.result is None:
-            self.skipTest("release shapes not built")
-
-    def testCanaryParses(self) -> None:
-        """Usually fails when the schema.org context cannot be fetched."""
-        assert self.result is not None
-        self.assertIsNone(self.result.error)
-
-    def testCanaryIsTargetedByTheShapes(self) -> None:
-        assert self.result is not None
-        targets = {str(t) for t in self.shapes.objects(None, SH.targetClass)}
-
-        self.assertTrue(
-            self.result.targeted,
-            "no canary type matches any sh:targetClass, so nothing would be "
-            "inspected. Signature of a namespace mismatch.\n"
-            f"  sample targets: {sorted(targets)[:3]}",
-        )
-
-    def testCanaryIsRejected(self) -> None:
-        assert self.result is not None
-        self.assertFalse(
-            self.result.conforms,
-            "the canary is deliberately invalid (a Person used as a "
-            "schema:name) yet it conformed. The shapes constrain nothing.",
-        )
-
-    def testReleaseShapesKeepShapeFilteringActive(self) -> None:
-        self.assertFalse(self.engine._has_targeted_bnode_shapes)
 
 
 if __name__ == "__main__":

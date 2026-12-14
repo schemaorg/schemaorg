@@ -1,15 +1,24 @@
-"""Shared temporary SiteBundle fixture helper for site-rendering unit tests."""
+"""Shared test fixtures, cached schema loaders, and SPARQL test base class."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+import functools
 import json
 from pathlib import Path
+import unittest
+
+import rdflib
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, Releases
+from schemaorg.graph_loader import GraphLoader
+from schemaorg.layout import Domain, InputLayout, Issues, Releases
+from schemaorg.model import Vocabulary, VocabularyLoader
 from schemaorg.progress import NullProgressReporter
 from schemaorg.site_bundle import SiteBundle
+from schemaorg.term_view import TermViewCatalog
 from schemaorg.version import Version, VersionItem
+import SchemaExamples.schemaexamples as schemaexamples
 
 
 def build_site_fixture(
@@ -73,3 +82,82 @@ def build_site_fixture(
         progress=NullProgressReporter(),
     )
     return input_layout, bundle, version
+
+
+@functools.cache
+def load_graph() -> rdflib.Graph:
+    files = Issues(InputLayout(constants.PROJECT_ROOT)).get_ttl_files()
+    return GraphLoader.load(files)
+
+
+@functools.cache
+def load_vocab() -> Vocabulary:
+    return VocabularyLoader(load_graph()).load()
+
+
+@functools.cache
+def load_catalog() -> TermViewCatalog:
+    return TermViewCatalog.from_graph(load_graph(), load_vocab())
+
+
+@functools.cache
+def load_examples() -> schemaexamples.SchemaExamples:
+    return schemaexamples.SchemaExamples.from_layout(
+        InputLayout(constants.PROJECT_ROOT)
+    )
+
+
+class SchemaGraphTestCase(unittest.TestCase):
+    """Base TestCase with cached schema RDF graph and SPARQL helpers."""
+
+    rdflib_data: rdflib.Graph
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.rdflib_data = load_graph()
+
+    def getResults(
+        self, query: str, varnames: tuple[str, ...] = ()
+    ) -> list[dict[str, rdflib.term.Node]]:
+        """Run SPARQL query and return rows as dicts, restricted to varnames if given."""
+        results = self.rdflib_data.query(query.strip())
+        rows: list[dict[str, rdflib.term.Node]] = []
+        for row in results:
+            assert isinstance(row, rdflib.query.ResultRow)
+            keys = varnames or tuple(row.asdict().keys())
+            rows.append({key: row[key] for key in keys})
+        return rows
+
+    @staticmethod
+    def formatResults(
+        results: list[dict[str, rdflib.term.Node]],
+        pattern: str = "",
+        varnames: tuple[str, ...] = (),
+        separator: str = " => ",
+        row_separator: str = "\n\t",
+    ) -> str:
+        def formatLines() -> Iterator[str]:
+            yield f"Found {len(results)} item{'' if len(results) == 1 else 's'}:"
+            for row in results:
+                if pattern:
+                    yield pattern % row
+                else:
+                    yield separator.join(
+                        str(row[key]) for key in (varnames or row.keys())
+                    )
+
+        return row_separator.join(formatLines())
+
+    def assertNoMatch(
+        self,
+        results: str | list[dict[str, rdflib.term.Node]],
+        error_message: str = "List should be empty",
+        row_pattern: str = "",
+    ) -> None:
+        if isinstance(results, str):
+            results = self.getResults(results)
+        self.assertEqual(
+            len(results),
+            0,
+            f"{error_message}! {self.formatResults(results, pattern=row_pattern)}",
+        )
