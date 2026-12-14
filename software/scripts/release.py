@@ -30,6 +30,7 @@ import sys
 import tempfile
 import textwrap
 
+import pyperclip  # type: ignore[import-untyped]
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
@@ -45,7 +46,8 @@ from schemaorg.layout import (
     InputLayout,
     checkDataDirectories,
 )
-from schemaorg.progress import LogProgressReporter, ProgressReporter
+from schemaorg.progress import ProgressReporter, make_progress_reporter
+from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.release.changelog import (
     ChangelogData,
     ReleaseChanges,
@@ -64,10 +66,9 @@ from schemaorg.release.process import ReleaseProcess
 from schemaorg.release.releases_html import validate_release_row
 from schemaorg.version import VersionItem
 from scripts.build import BuildOptions, run_build
-import util.pretty_logger as pretty_logger
 
-log: logging.Logger = logging.getLogger(__name__)
 EditorFn = Callable[[str], str]
+ClipboardFn = Callable[[str], None]
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -148,26 +149,90 @@ def _prompt_version_choice(
     return (minor_ver, "minor") if choice == "1" else (major_ver, "major")
 
 
-def _edit_text_in_editor(row_path: Path, console: Console) -> str:
-    editor = (
+def _resolve_editor() -> str:
+    return (
         (os.environ.get("VISUAL") or "").strip()
         or (os.environ.get("EDITOR") or "").strip()
     )
+
+
+def _open_in_editor(path: Path, editor: str) -> None:
+    subprocess.run([*shlex.split(editor), str(path)], check=True)
+
+
+def _edit_text_in_editor(row_path: Path, console: Console) -> str:
+    editor = _resolve_editor()
     if not editor:
         console.print(
             "[yellow]Warning: neither $VISUAL nor $EDITOR is set; "
             "using starter changelog row unedited.[/yellow]"
         )
         return row_path.read_text(encoding="utf-8")
-    cmd = shlex.split(editor)
     console.print(
         f"\nOpening starter [cyan]docs/releases.html[/cyan] <tr> entry in "
         f"{escape(editor)} ({escape(str(row_path))}; paste LLM-summarized "
         "<tr> or edit directly)...",
         soft_wrap=True,
     )
-    subprocess.run([*cmd, str(row_path)], check=True)
+    _open_in_editor(row_path, editor)
     return row_path.read_text(encoding="utf-8")
+
+
+def _present_changelog_brief(
+    brief_path: Path,
+    brief_text: str,
+    console: Console,
+    clipboard_fn: ClipboardFn,
+) -> None:
+    while True:
+        choice = Prompt.ask(
+            "Changelog brief (copy/print/edit/skip)",
+            choices=["c", "p", "e", "s"],
+            case_sensitive=False,
+            console=console,
+        )
+        if choice == "c":
+            # Intentional trade-off: keep pyperclip to avoid maintaining
+            # platform-specific clipboard subprocess code (pbcopy/wl-copy/xclip/
+            # xsel/clip.exe), accepting that pyperclip does not check non-zero
+            # exit codes from underlying OS clipboard tools (e.g. stale DISPLAY).
+            try:
+                clipboard_fn(brief_text)
+            except (pyperclip.PyperclipException, OSError) as exc:
+                console.print(
+                    f"[yellow]Could not copy to clipboard ({escape(str(exc))}); "
+                    f"brief is saved at {escape(str(brief_path))}.[/yellow]",
+                    soft_wrap=True,
+                )
+                continue
+            console.print("[bold green]Copied changelog brief to clipboard.[/bold green]")
+            return
+        if choice == "p":
+            # Print raw unwrapped text so it copy-pastes verbatim into an LLM.
+            console.print()
+            console.print(
+                brief_text, markup=False, highlight=False, soft_wrap=True, emoji=False
+            )
+            return
+        if choice == "e":
+            editor = _resolve_editor()
+            if not editor:
+                console.print(
+                    "[yellow]Neither $VISUAL nor $EDITOR is set; pick another option "
+                    f"or read {escape(str(brief_path))}.[/yellow]",
+                    soft_wrap=True,
+                )
+                continue
+            try:
+                _open_in_editor(brief_path, editor)
+            except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+                console.print(
+                    f"[yellow]Could not open brief in {escape(editor)} "
+                    f"({escape(str(exc))}).[/yellow]"
+                )
+                continue
+            return
+        return
 
 
 def _format_commit_counts(changes: ReleaseChanges) -> str:
@@ -483,13 +548,14 @@ def run_release(
     cpu_executor: TaskExecutor,
     console: Console | None = None,
     editor_fn: EditorFn | None = None,
+    clipboard_fn: ClipboardFn = pyperclip.copy,
     run_cmd: CmdRunner = subprocess.run,
     *,
     release_mode: bool = False,
     staging_project: str = TARGETS["staging"].project,
 ) -> int:
     """Execute the guided Schema.org staging or official release flow."""
-    out = console or Console(emoji=False, soft_wrap=True)
+    out = console or Console(emoji=False)
     try:
         default_staging = _make_staging_target(staging_project)
     except ValueError as exc:
@@ -499,8 +565,8 @@ def run_release(
     try:
         return _run_release_body(
             repo_root, dry_run, release_date, progress, cpu_executor,
-            out, editor_fn, run_cmd, release_mode, default_staging.project,
-            state,
+            out, editor_fn, clipboard_fn, run_cmd, release_mode,
+            default_staging.project, state,
         )
     except EOFError:
         out.print("\n[yellow]Aborted (end of input).[/yellow]")
@@ -522,6 +588,7 @@ def _run_release_body(
     cpu_executor: TaskExecutor,
     out: Console,
     editor_fn: EditorFn | None,
+    clipboard_fn: ClipboardFn,
     run_cmd: CmdRunner,
     release_mode: bool,
     staging_project: str,
@@ -576,12 +643,7 @@ def _run_release_body(
             f"Commits since [cyan]{changes.baseline_sha}[/cyan]: "
             f"{_format_commit_counts(changes)}"
         )
-        if Confirm.ask(Text("Print changelog brief to terminal now?"), console=out):
-            # Print raw unwrapped text so it copy-pastes verbatim into an LLM.
-            out.print()
-            out.print(
-                brief_text, markup=False, highlight=False, soft_wrap=True, emoji=False
-            )
+        _present_changelog_brief(brief_path, brief_text, out, clipboard_fn)
 
         starter_row = render_default_row(changelog_data)
         row_path = work_dir / "row.html"
@@ -674,6 +736,7 @@ def _run_release_body(
             tests_dir=repo_root / "software/tests",
             progress=progress,
             cpu_executor=cpu_executor,
+            label=f"Releasing {constants.SITENAME} ({new_version})",
         )
     except Exception as exc:
         out.print(f"[bold red]Release build failed:[/bold red] {escape(str(exc))}")
@@ -731,8 +794,8 @@ def _run_release_body(
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    logging.basicConfig(level=logging.INFO)
-    pretty_logger.MakeRootLogPretty()
+    console = Console(emoji=False)
+    configure_rich_logging(console, level=logging.WARNING)
     args = parse_args(argv)
     checkDataDirectories()
 
@@ -741,8 +804,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             repo_root=constants.PROJECT_ROOT,
             dry_run=args.dry_run,
             release_date=args.date,
-            progress=LogProgressReporter(logger=log, log_steps=False),
+            progress=make_progress_reporter(console),
             cpu_executor=TaskExecutor(args.jobs),
+            console=console,
             release_mode=args.release,
             staging_project=args.staging_project,
         )

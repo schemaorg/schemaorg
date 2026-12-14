@@ -8,9 +8,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from rich.console import Console
+
+from schemaorg import constants
 from schemaorg.executor import SEQUENTIAL
 from schemaorg.layout import InputLayout
-from schemaorg.progress import NullProgressReporter
+from schemaorg.progress import NullProgressReporter, RichProgressReporter
 import scripts.build as build_cli
 
 _MINI_TTL = """
@@ -502,6 +505,35 @@ class TestBuildCliExecution(unittest.TestCase):
             self.assertEqual(rc_fb, 0)
             self.assertTrue((fresh_out / "docs/home.html").is_file())
             self.assertFalse((fresh_out / "releases").exists())
+
+    def test_rich_progress_renders_stacked_stages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            out_dir = Path(tmp) / "out"
+            default_site, tests_dir = _create_mini_repo(root)
+            buf = io.StringIO()
+            console = Console(file=buf, force_terminal=False, width=110)
+
+            opts = build_cli.parse_args(["-o", str(out_dir), "-j", "1"])
+            rc = build_cli.run_build(
+                options=opts,
+                input_layout=InputLayout(root),
+                default_site_dir=default_site,
+                tests_dir=tests_dir,
+                progress=RichProgressReporter(console=console),
+                cpu_executor=SEQUENTIAL,
+            )
+
+            self.assertEqual(rc, 0)
+            rendered = buf.getvalue()
+            self.assertIn(f"Building {constants.SITENAME} (next)", rendered)
+            self.assertIn("4/4", rendered)
+            self.assertIn("Exporting release files (next)", rendered)
+            self.assertIn("Running unit tests", rendered)
+            self.assertIn("Validating 1 JSON-LD examples", rendered)
+            self.assertIn("Loading site bundle (next)", rendered)
+            self.assertIn("Preparing static site files", rendered)
+            self.assertIn("Rendering term pages", rendered)
 
 
 if __name__ == "__main__":

@@ -12,10 +12,12 @@ import unittest
 from typing import Any
 from unittest import mock
 
+import pyperclip  # type: ignore[import-untyped]
 from rich.console import Console
 
+from schemaorg import constants
 from schemaorg.executor import SEQUENTIAL
-from schemaorg.progress import NullProgressReporter
+from schemaorg.progress import NullProgressReporter, RichProgressReporter
 from schemaorg.release.gcloud_deploy import TARGETS
 from schemaorg.release.git_repo import GitRepo
 import scripts.release as release_cli
@@ -99,7 +101,9 @@ def _run(
     staging_project: str = TARGETS["staging"].project,
     width: int = 120,
     editor_fn: release_cli.EditorFn | None = _identity,
+    clipboard_fn: release_cli.ClipboardFn | None = None,
     run_cmd: Any = subprocess.run,
+    rich_progress: bool = False,
 ) -> tuple[int, str]:
     console, buf = _make_console(width=width)
     with mock.patch("sys.stdin", io.StringIO(inputs)):
@@ -107,10 +111,15 @@ def _run(
             repo_root=repo_dir,
             dry_run=dry_run,
             release_date="2026-11-20",
-            progress=NullProgressReporter(),
+            progress=(
+                RichProgressReporter(console=console)
+                if rich_progress
+                else NullProgressReporter()
+            ),
             cpu_executor=SEQUENTIAL,
             console=console,
             editor_fn=editor_fn,
+            clipboard_fn=clipboard_fn or (lambda _text: None),
             run_cmd=run_cmd,
             release_mode=release_mode,
             staging_project=staging_project,
@@ -156,8 +165,8 @@ class TestReleaseCli(unittest.TestCase):
             repo_dir = Path(tmp) / "repo"
             _create_mini_git_repo(repo_dir)
 
-            # Inputs: [1] Minor (30.2), print brief? y (at 80 cols to verify soft_wrap)
-            rc, transcript = _run(repo_dir, "1\ny\n", dry_run=True, width=80)
+            # Inputs: [1] Minor (30.2), brief [p]rint (at 80 cols to verify soft_wrap)
+            rc, transcript = _run(repo_dir, "1\np\n", dry_run=True, width=80)
             self.assertEqual(rc, 0)
             self.assertIn("1 schema/data, 1 infra/software, 1 other", transcript)
             # Printed brief must stay unwrapped for verbatim copy-paste.
@@ -186,11 +195,80 @@ class TestReleaseCli(unittest.TestCase):
             self.assertFalse(brief_path.exists())
 
             # --release dry-run shows push branch -> prod deploy -> post-release tag.
-            rc_rel, rel_out = _run(repo_dir, "1\nn\n", dry_run=True, release_mode=True)
+            rc_rel, rel_out = _run(repo_dir, "1\ns\n", dry_run=True, release_mode=True)
             self.assertEqual(rc_rel, 0)
             self.assertIn('Would run: git commit -m "Release 30.2"', rel_out)
             self.assertIn("Would run: git push origin HEAD", rel_out)
             self.assertIn("Would run: git push origin refs/tags/v30.2", rel_out)
+
+    def test_brief_clipboard_and_editor_options_with_fallbacks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            _create_mini_git_repo(repo_dir)
+
+            # [c] Copy brief to clipboard succeeds (case-insensitive).
+            copied: list[str] = []
+            rc, transcript = _run(
+                repo_dir, "1\nC\n", dry_run=True, clipboard_fn=copied.append
+            )
+            self.assertEqual(rc, 0, transcript)
+            self.assertIn("Copied changelog brief to clipboard.", transcript)
+            self.assertEqual(len(copied), 1)
+            self.assertIn("PR #5001", copied[0])
+
+            # Clipboard error warns and re-prompts cleanly (c fails -> s skip).
+            def broken_clip(_text: str) -> None:
+                raise pyperclip.PyperclipException("no clipboard mechanism")
+
+            rc2, transcript2 = _run(
+                repo_dir, "1\nc\ns\n", dry_run=True, clipboard_fn=broken_clip
+            )
+            self.assertEqual(rc2, 0, transcript2)
+            self.assertIn("Could not copy to clipboard", transcript2)
+
+            # Clipboard OSError also warns and re-prompts cleanly.
+            def os_err_clip(_text: str) -> None:
+                raise OSError("xclip missing")
+
+            rc_os, transcript_os = _run(
+                repo_dir, "1\nc\ns\n", dry_run=True, clipboard_fn=os_err_clip
+            )
+            self.assertEqual(rc_os, 0, transcript_os)
+            self.assertIn("Could not copy to clipboard (xclip missing)", transcript_os)
+
+            # [e] Open brief in editor launches EDITOR on brief.md; unset or failing EDITOR warns & re-prompts.
+            seen_file = Path(tmp) / "opened_brief.txt"
+            viewer = Path(tmp) / "view_brief.py"
+            viewer.write_text(
+                f"import pathlib, sys\n"
+                f"pathlib.Path({str(seen_file)!r}).write_text("
+                "pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'), encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            with mock.patch.dict(
+                os.environ, {"EDITOR": f"{sys.executable} {viewer}"}, clear=False
+            ):
+                os.environ.pop("VISUAL", None)
+                rc3, transcript3 = _run(repo_dir, "1\ne\n", dry_run=True)
+            self.assertEqual(rc3, 0, transcript3)
+            self.assertIn("PR #5001", seen_file.read_text(encoding="utf-8"))
+
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("VISUAL", None)
+                os.environ.pop("EDITOR", None)
+                rc4, transcript4 = _run(repo_dir, "1\ne\ns\n", dry_run=True)
+            self.assertEqual(rc4, 0, transcript4)
+            self.assertIn("Neither $VISUAL nor $EDITOR is set", transcript4)
+
+            with mock.patch.dict(
+                os.environ,
+                {"EDITOR": f"{sys.executable} -c 'import sys; sys.exit(2)'"},
+                clear=False,
+            ):
+                os.environ.pop("VISUAL", None)
+                rc5, transcript5 = _run(repo_dir, "1\ne\ns\n", dry_run=True)
+            self.assertEqual(rc5, 0, transcript5)
+            self.assertIn("Could not open brief in", transcript5)
 
     def test_aborts_on_dirty_tracked_tree(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -251,7 +329,7 @@ class TestReleaseCli(unittest.TestCase):
                     else:
                         os.environ["EDITOR"] = env_val
                     rc, transcript = _run(
-                        repo_dir, "1\nn\n", dry_run=True, editor_fn=None
+                        repo_dir, "1\ns\n", dry_run=True, editor_fn=None
                     )
                 self.assertEqual(rc, 0)
                 self.assertIn("neither $VISUAL nor $EDITOR is set", transcript)
@@ -261,7 +339,7 @@ class TestReleaseCli(unittest.TestCase):
                 os.environ, {"VISUAL": "   ", "EDITOR": "true"}, clear=False
             ):
                 rc_vis, transcript_vis = _run(
-                    repo_dir, "1\nn\n", dry_run=True, editor_fn=None
+                    repo_dir, "1\ns\n", dry_run=True, editor_fn=None
                 )
             self.assertEqual(rc_vis, 0)
             self.assertNotIn("neither $VISUAL nor $EDITOR is set", transcript_vis)
@@ -270,7 +348,7 @@ class TestReleaseCli(unittest.TestCase):
                 with mock.patch.dict(os.environ, {"EDITOR": bad_editor}, clear=False):
                     os.environ.pop("VISUAL", None)
                     rc2, transcript2 = _run(
-                        repo_dir, "1\nn\n", dry_run=True, editor_fn=None
+                        repo_dir, "1\ns\n", dry_run=True, editor_fn=None
                     )
                 self.assertEqual(rc2, 1)
                 self.assertIn("Editor failed", transcript2)
@@ -283,7 +361,7 @@ class TestReleaseCli(unittest.TestCase):
             _create_mini_git_repo(repo_dir)
 
             rc, transcript = _run(
-                repo_dir, "1\nn\n", editor_fn=lambda _t: "<track>not a tr</tr>"
+                repo_dir, "1\ns\n", editor_fn=lambda _t: "<track>not a tr</tr>"
             )
             self.assertEqual(rc, 1)
             self.assertIn("Invalid changelog entry", transcript)
@@ -312,7 +390,7 @@ class TestReleaseCli(unittest.TestCase):
                 os.environ.pop("VISUAL", None)
                 # Blank line is rejected (no default), then explicit 'y' re-opens editor.
                 rc_fix, transcript_fix = _run(
-                    repo_dir, "1\nn\n\ny\n", dry_run=True, editor_fn=None
+                    repo_dir, "1\ns\n\ny\n", dry_run=True, editor_fn=None
                 )
             self.assertEqual(rc_fix, 0, transcript_fix)
             self.assertIn("Please enter Y or N", transcript_fix)
@@ -323,7 +401,7 @@ class TestReleaseCli(unittest.TestCase):
                 os.environ.pop("VISUAL", None)
                 # EOF at re-edit prompt aborts cleanly instead of looping.
                 rc_eof, transcript_eof = _run(
-                    repo_dir, "1\nn\n", dry_run=True, editor_fn=None
+                    repo_dir, "1\ns\n", dry_run=True, editor_fn=None
                 )
             self.assertEqual(rc_eof, 1)
             self.assertIn("Aborted (end of input).", transcript_eof)
@@ -332,7 +410,7 @@ class TestReleaseCli(unittest.TestCase):
                 os.environ.pop("VISUAL", None)
                 # Declining re-edit aborts cleanly.
                 rc_abort, transcript_abort = _run(
-                    repo_dir, "1\nn\nn\n", dry_run=True, editor_fn=None
+                    repo_dir, "1\ns\nn\n", dry_run=True, editor_fn=None
                 )
             self.assertEqual(rc_abort, 1)
             self.assertIn("Invalid changelog entry", transcript_abort)
@@ -344,8 +422,8 @@ class TestReleaseCli(unittest.TestCase):
             repo_dir = Path(tmp) / "repo"
             _create_mini_git_repo(repo_dir)
 
-            # Inputs: [2] Major (31.0), print brief? n, proceed? n
-            rc, transcript = _run(repo_dir, "2\nn\nn\n")
+            # Inputs: [2] Major (31.0), brief [s]kip, proceed? n
+            rc, transcript = _run(repo_dir, "2\ns\nn\n")
             self.assertEqual(rc, 0)
             self.assertIn("[1] Minor bump -> 30.2", transcript)
             self.assertIn("[2] Major bump -> 31.0", transcript)
@@ -372,7 +450,7 @@ class TestReleaseCli(unittest.TestCase):
             head_before = repo.run(["rev-parse", "HEAD"]).stdout.strip()
 
             with self.assertLogs("scripts.build", level="ERROR") as logs:
-                rc, transcript = _run(repo_dir, "1\nn\ny\n")
+                rc, transcript = _run(repo_dir, "1\ns\ny\n")
             self.assertEqual(rc, 1)
             self.assertTrue(any("Unit tests failed" in m for m in logs.output))
             self.assertIn("Build/verification failed", transcript)
@@ -390,7 +468,7 @@ class TestReleaseCli(unittest.TestCase):
             with mock.patch.object(
                 release_cli, "run_build", side_effect=RuntimeError("bad turtle")
             ):
-                rc, transcript = _run(repo_dir, "1\nn\ny\n")
+                rc, transcript = _run(repo_dir, "1\ns\ny\n")
             self.assertEqual(rc, 1)
             self.assertIn("Release build failed: bad turtle", transcript)
             self.assertIn("git checkout --", transcript)
@@ -404,16 +482,22 @@ class TestReleaseCli(unittest.TestCase):
             repo = _create_mini_git_repo(repo_dir)
             external_cmds: list[list[str]] = []
 
-            # --release mode: [1] Minor (30.2), brief? n, build? y,
+            # --release mode: [1] Minor (30.2), brief [s]kip, build? y,
             # target Enter (default [1] Prod), commit? y, push? y, migrate? y, tag? y
             rc, transcript = _run(
                 repo_dir,
-                "1\nn\ny\n\ny\ny\ny\ny\n",
+                "1\ns\ny\n\ny\ny\ny\ny\n",
                 release_mode=True,
                 run_cmd=_hybrid_runner(external_cmds),
+                rich_progress=True,
             )
 
             self.assertEqual(rc, 0, transcript)
+            self.assertIn("Comparing vocabulary graphs", transcript)
+            self.assertIn(f"Releasing {constants.SITENAME} (30.2)", transcript)
+            self.assertIn("Exporting release files (30.2)", transcript)
+            self.assertIn("Loading site bundle (30.2)", transcript)
+            self.assertIn("Preparing static site files", transcript)
             self.assertIn("Deployed 30-2 to schemaorgae (https://schema.org).", transcript)
             self.assertIn(
                 '"schemaversion": "30.2"',
@@ -467,7 +551,7 @@ class TestReleaseCli(unittest.TestCase):
             # schemaorgae is rejected, custom project accepted, migrate? n.
             rc, transcript = _run(
                 repo_dir,
-                "1\nn\ny\n\nschemaorgae\nmy-staging\nn\n",
+                "1\ns\ny\n\nschemaorgae\nmy-staging\nn\n",
                 run_cmd=_hybrid_runner(external_cmds),
             )
             self.assertEqual(rc, 0, transcript)
@@ -501,7 +585,7 @@ class TestReleaseCli(unittest.TestCase):
                 return subprocess.run(cmd, **kwargs)
 
             rc, transcript = _run(
-                repo_dir, "1\nn\ny\n1\ny\ny\n",
+                repo_dir, "1\ns\ny\n1\ny\ny\n",
                 release_mode=True,
                 run_cmd=failing_push_runner,
             )
@@ -524,7 +608,7 @@ class TestReleaseCli(unittest.TestCase):
             external_cmds: list[list[str]] = []
 
             rc, transcript = _run(
-                repo_dir, "1\nn\ny\n1\nn\n",
+                repo_dir, "1\ns\ny\n1\nn\n",
                 release_mode=True,
                 run_cmd=_hybrid_runner(external_cmds),
             )
@@ -541,7 +625,7 @@ class TestReleaseCli(unittest.TestCase):
             external_cmds = []
 
             rc2, transcript2 = _run(
-                repo_dir, "1\nn\ny\n1\ny\nn\n",
+                repo_dir, "1\ns\ny\n1\ny\nn\n",
                 release_mode=True,
                 run_cmd=_hybrid_runner(external_cmds),
             )
@@ -688,9 +772,9 @@ class TestReleaseCli(unittest.TestCase):
                 repo_dir3 = Path(tmp3) / "repo"
                 repo3 = _create_mini_git_repo(repo_dir3)
                 cmds3: list[list[str]] = []
-                # [1] Minor, brief? n, build? y, [3] Skip GCloud, commit? y, push? y
+                # [1] Minor, brief [s]kip, build? y, [3] Skip GCloud, commit? y, push? y
                 rc3, out3 = _run(
-                    repo_dir3, "1\nn\ny\n3\ny\ny\n",
+                    repo_dir3, "1\ns\ny\n3\ny\ny\n",
                     release_mode=True,
                     run_cmd=_hybrid_runner(cmds3),
                 )
@@ -703,7 +787,7 @@ class TestReleaseCli(unittest.TestCase):
                 repo_dir4 = Path(tmp4) / "repo"
                 _create_mini_git_repo(repo_dir4)
                 rc4, out4 = _run(
-                    repo_dir4, "1\nn\ny\n1\ny\n",
+                    repo_dir4, "1\ns\ny\n1\ny\n",
                     release_mode=True,
                     run_cmd=_hybrid_runner([]),
                 )
@@ -714,7 +798,7 @@ class TestReleaseCli(unittest.TestCase):
             with mock.patch.object(
                 release_cli, "run_build", side_effect=KeyboardInterrupt()
             ):
-                rc, out = _run(repo_dir, "1\nn\ny\n", width=55)
+                rc, out = _run(repo_dir, "1\ns\ny\n", width=55)
             self.assertEqual(rc, 130)
             self.assertIn("Aborted (interrupted).", out)
             self.assertTrue(
@@ -743,7 +827,7 @@ class TestReleaseCli(unittest.TestCase):
 
             rc, transcript = _run(
                 repo_dir,
-                "1\ny\n",
+                "1\np\n",
                 dry_run=True,
                 staging_project="foo[/red]",
             )
