@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from schemaorg.collaborators import CollaboratorRegistry
+from schemaorg.examples import SchemaExamples
 from schemaorg.graph_loader import GraphLoader
 from schemaorg.jsonld_slice import TermJsonLdIndex
 from schemaorg.layout import (
@@ -20,7 +21,6 @@ from schemaorg.progress import ProgressReporter
 from schemaorg.sdo_uri import SDO, SdoUri
 from schemaorg.term_view import TermViewCatalog
 from schemaorg.version import VersionItem
-from SchemaExamples.schemaexamples import SchemaExamples
 
 
 @dataclass(frozen=True)

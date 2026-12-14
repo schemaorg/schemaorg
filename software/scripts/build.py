@@ -37,6 +37,7 @@ import sys
 from rich.console import Console
 
 from schemaorg import constants
+from schemaorg.examples import SchemaExamples
 from schemaorg.executor import TaskExecutor
 from schemaorg.layout import (
     Domain,
@@ -62,7 +63,6 @@ from schemaorg.tasks.validate_examples import (
     ValidateExamplesTask,
 )
 from schemaorg.version import Version, VersionItem
-from SchemaExamples.schemaexamples import SchemaExamples
 
 log: logging.Logger = logging.getLogger(__name__)
 
