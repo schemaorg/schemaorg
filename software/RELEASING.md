@@ -1,17 +1,12 @@
 # Releasing Schema.org
 
-This document covers cutting and deploying an official numbered release of
-Schema.org. For everyday local builds and CLI aliases, see
-[SOFTWARE_README.md](SOFTWARE_README.md).
+This document covers cutting and deploying an official numbered release of Schema.org, as well as standalone Google Cloud App Engine preview deploys. For everyday local builds and CLI aliases, see [SOFTWARE_README.md](SOFTWARE_README.md).
 
 ## Prerequisites
 
-- **Governance:** Steering Group sign-off on the release scope, with no open
-  blocking disputes in the Community Group.
-- **Clean `main`:** Start from an up-to-date, clean checkout of `main` with
-  dependencies synced via `pip install -e software`.
-- **Permissions:** GitHub push/tag access to `schemaorg/schemaorg` and Google
-  Cloud App Engine deployment permissions (`gcloud` CLI on `PATH`).
+- **Governance:** Steering Group sign-off on the release scope, with no open blocking disputes in the Community Group.
+- **Clean `main`:** Start from an up-to-date, clean checkout of `main` with dependencies synced via `pip install -e software`.
+- **Permissions:** GitHub push/tag access to `schemaorg/schemaorg` and Google Cloud App Engine deployment permissions (`gcloud` CLI on `PATH`).
 
 ## Cutting and Deploying a Release
 
@@ -29,11 +24,11 @@ Pass `--date YYYY-MM-DD` to override today's release date, `--staging-project PR
 ### What `release` Does
 
 1. **Pre-flight & version selection:** Verifies the tracked working tree is clean, prompts for a minor (`X.Y+1`) or major (`X+1.0`) bump from the current version in `versions.json`, and checks that neither git tag `vX.Y` nor `data/releases/X.Y/` already exists.
-2. **Changelog brief & `docs/releases.html`:** Collects commits and vocabulary diffs since the previous release, writes an LLM-ready changelog brief to a temporary file (copy/print/edit/skip), opens the starter `<tr>` row in `$VISUAL`/`$EDITOR` (or uses it unedited with a warning if neither is set), and displays a release summary before asking to proceed. Nothing in the repo is modified until you confirm.
-3. **Release artifacts, checks & site build:** Updates `versions.json`, `software/pyproject.toml`, and `docs/releases.html`, exports all 35 files under `data/releases/X.Y/`, runs the unit test suite and SHACL example validation against `X.Y`, and builds the static site in `software/site/` targeting `X.Y`. If any check fails, it stops before committing/deploying and prints the `git checkout`/`rm -rf` command to revert the local edits.
+2. **Changelog brief & `docs/releases.html`:** Collects commits and vocabulary diffs since the previous release, lets you copy/print/edit/skip the LLM-ready changelog brief, opens the starter `<tr>` row in `$VISUAL`/`$EDITOR` (or uses it unedited with a warning if neither is set), and displays a release summary before asking to proceed. Nothing in the repo is modified until you confirm.
+3. **Release artifacts, checks & site build:** Updates `versions.json`, `software/pyproject.toml`, and `docs/releases.html`, exports all 35 files under `data/releases/X.Y/`, runs the unit test suite and SHACL example validation against `X.Y`, and builds the static site in `software/site/` targeting `X.Y`. If any check fails, it stops before committing/deploying and prints the command to revert the local edits.
 4. **Deployment target selection:** Prompts for a single App Engine target for this run (`Prod` is default `[1]` under `--release`; `Staging` is default `[1]` otherwise, or skip GCloud upload).
 5. **Git commit & branch push (`--release` only):** Shows the modified files (`versions.json`, `software/pyproject.toml`, `docs/releases.html`, `data/releases/X.Y/`) and asks separately to commit `Release X.Y` locally and push `HEAD` to `origin` (without tagging yet). Declining either stops before deploy and tagging; a failed push keeps the local commit and exits 1.
-6. **App Engine deployment:** Stages `data/releases/` automatically and uploads `software/site/` using the dotted version with `-` (e.g. `30-2`) as the App Engine version ID, asking whether to migrate live traffic immediately (no default; enter `y`/`n`).
+6. **App Engine deployment:** Delegates to `gcloud.deploy` (`software/gcloud/deploy.py`), staging the rendered App Engine YAML configs and hardlinking `data/releases/` into `software/site/`, checking for live version conflicts, running `gcloud app deploy --no-promote` with the dotted version converted to `-` (e.g. `30-2`), optionally migrating live traffic (no default; enter `y`/`n`), and cleaning up staged files afterward.
 7. **Post-release tag & GitHub Release (`--release` only):** Only after a migrated production deploy, asks once to create and push annotated tag `vX.Y` to `origin` (triggering `.github/workflows/create-release.yml` to publish the GitHub Release). If production was skipped or not migrated live, tagging is held until traffic is migrated.
 
 ## QA and Post-Deploy Notes
@@ -43,10 +38,24 @@ Pass `--date YYYY-MM-DD` to override today's release date, `--staging-project PR
 
 ## Manual / Personal App Engine Deploys
 
-To deploy a local preview build to a personal Google Cloud App Engine project (outside `staging`/`prod`), run from the `schemaorg/` repository root:
+To deploy an already-built `software/site/` to Google Cloud App Engine outside the `release` wizard (for example, to preview a branch on a personal GCP project or redeploy `staging`/`prod` without bumping the release version), run from the `schemaorg/` repository root:
 
 1. Install the [Google Cloud SDK](https://cloud.google.com/sdk/docs/install) and run `gcloud init`.
 2. Build the site (`build` for `next`, or `build_site --version latest` for the latest published release).
-3. Run `./software/gcloud/deploy2gcloud.sh` (accepting `other.yaml` when prompted).
+3. Run `gcloud_deploy` (also runnable as `python -m gcloud.deploy`):
 
-For manual deploys directly to `staging.schema.org` or `schema.org` outside the `release` wizard, the corresponding wrappers are `./software/gcloud/deploy2staging.schema.org.sh` and `./software/gcloud/deploy2schema.org.sh`. Note that all three scripts shift 100% of live traffic immediately after upload unless `-m` is passed.
+```bash
+# Interactive staging/personal project prompt (safe: prod blocked without --prod)
+gcloud_deploy
+
+# Deploy a preview version to a personal project (automatically uses other.yaml)
+gcloud_deploy -p my-personal-project -v preview-1 --no-migrate
+
+# Deploy directly to staging.schema.org (uses stagingschemaorg.yaml)
+gcloud_deploy -p schemaorg-staging
+
+# Deploy directly to schema.org production (uses schemaorg.yaml)
+gcloud_deploy --prod
+```
+
+Pass `--no-migrate` to upload with `--no-promote` without migrating live traffic, `-v VERSION` to override the App Engine version ID (defaults to the current version in `versions.json`), or `-y FILE.yaml` to override the App Engine YAML config under `software/gcloud/`.

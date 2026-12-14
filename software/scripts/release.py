@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from datetime import date, datetime
 import logging
 import os
@@ -39,27 +38,21 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from gcloud import deploy as gcloud_deploy
 from schemaorg import constants
 from schemaorg.executor import TaskExecutor
 from schemaorg.layout import Domain, InputLayout
 from schemaorg.progress import ProgressReporter, make_progress_reporter
-from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.release.changelog import (
     ChangelogData,
     ReleaseChanges,
     render_changelog_brief,
     render_default_row,
 )
-from schemaorg.release.gcloud_deploy import (
-    AppEngineTarget,
-    TARGETS,
-    appengine_version_id,
-    deploy,
-    version_url,
-)
 from schemaorg.release.git_repo import CmdRunner
 from schemaorg.release.process import ReleaseProcess
 from schemaorg.release.releases_html import validate_release_row
+from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.version import VersionItem
 from scripts.build import BuildOptions, run_build
 
@@ -87,7 +80,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--staging-project",
-        default=TARGETS["staging"].project,
+        default=gcloud_deploy.TARGETS["staging"].project,
         metavar="PROJECT",
         help="Default staging GCP project ID (default: %(default)s; editable interactively).",
     )
@@ -117,7 +110,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     if ns.jobs is not None and ns.jobs < 1:
         parser.error("--jobs must be >= 1")
     try:
-        ns.staging_project = _make_staging_target(ns.staging_project).project
+        ns.staging_target = gcloud_deploy.staging_target(ns.staging_project)
     except ValueError as exc:
         parser.error(f"--staging-project: {exc}")
     return ns
@@ -244,12 +237,11 @@ def _render_release_summary(
     data: ChangelogData,
     bump_kind: str,
     tag_name: str,
-    ae_version: str,
     curated_row: str,
     release_dir_rel: str,
     *,
     release_mode: bool,
-    staging_project: str,
+    staging_target: gcloud_deploy.AppEngineTarget,
 ) -> None:
     diff = data.vocab_diff
     vocab_line = (
@@ -265,7 +257,7 @@ def _render_release_summary(
     mode_desc = Text(
         "OFFICIAL RELEASE (--release)"
         if release_mode
-        else f"STAGING (default: {staging_project}; no prod/tag)"
+        else f"STAGING (default: {staging_target.project}; no prod/tag)"
     )
     table.add_row("Mode", mode_desc)
     table.add_row("Version", f"{data.previous_version} -> [bold green]{ver}[/bold green] ({bump_kind})")
@@ -276,7 +268,7 @@ def _render_release_summary(
     )
     table.add_row("Vocab delta", vocab_line)
     table.add_row("Git tag", tag_name if release_mode else "(disabled without --release)")
-    table.add_row("App Engine ID", ae_version)
+    table.add_row("App Engine ID", gcloud_deploy.appengine_version_id(ver))
     table.add_row(
         "Will update",
         "\n".join(
@@ -299,138 +291,6 @@ def _render_release_summary(
             border_style="blue",
         )
     )
-
-
-def _make_staging_target(project: str) -> AppEngineTarget:
-    """Build a staging AppEngineTarget for project, refusing the prod project."""
-    cleaned = project.strip()
-    if not cleaned or any(ch.isspace() for ch in cleaned):
-        raise ValueError(f"Invalid staging GCP project: {project!r}")
-    if cleaned == TARGETS["prod"].project:
-        raise ValueError(
-            f"Refusing to use production project {cleaned!r} as a staging target "
-            "(pass --release for production)"
-        )
-    default = TARGETS["staging"]
-    if cleaned == default.project:
-        return default
-    return replace(
-        default,
-        project=cleaned,
-        url=f"https://{cleaned}.{default.appspot_domain}",
-    )
-
-
-def _prompt_staging_target(
-    default_project: str, console: Console
-) -> AppEngineTarget:
-    while True:
-        raw = Prompt.ask(
-            Text("Staging GCP project"),
-            default=default_project,
-            console=console,
-        )
-        try:
-            return _make_staging_target(raw or default_project)
-        except ValueError as exc:
-            console.print(f"[bold red]Invalid staging project:[/bold red] {escape(str(exc))}")
-
-
-def _prompt_gcloud_target(
-    console: Console,
-    *,
-    release_mode: bool,
-    default_staging: str,
-) -> AppEngineTarget | None:
-    options: list[tuple[str, str]] = (
-        [(f"Prod ({TARGETS['prod'].url})", "prod")] if release_mode else []
-    )
-    options.extend([
-        (f"Staging ({escape(default_staging)}, editable)", "staging"),
-        ("Skip GCloud upload", "skip"),
-    ])
-    body = "\n".join(
-        f"  [bold cyan][{idx}][/bold cyan] {label}"
-        for idx, (label, _) in enumerate(options, 1)
-    )
-    console.print()
-    console.print(Panel(body, title="Select GCloud Deployment Target", border_style="cyan"))
-    choices = [str(i) for i in range(1, len(options) + 1)]
-    choice = Prompt.ask("Target", choices=choices, default="1", console=console)
-    picked = options[int(choice) - 1][1]
-    if picked == "prod":
-        return TARGETS["prod"]
-    if picked == "staging":
-        return _prompt_staging_target(default_staging, console)
-    return None
-
-
-def _deploy_to_gcloud(
-    gcloud_target: AppEngineTarget,
-    input_layout: InputLayout,
-    new_version: str,
-    ae_version: str,
-    console: Console,
-    run_cmd: CmdRunner,
-    *,
-    release_mode: bool,
-) -> tuple[int, bool, bool]:
-    """Deploy built site to gcloud_target. Returns (rc, deployed, migrated)."""
-    if gcloud_target.project == TARGETS["prod"].project and not release_mode:
-        raise RuntimeError(
-            f"Refusing to deploy to production GCP project {gcloud_target.project!r} "
-            "without --release"
-        )
-    migrate = Confirm.ask(
-        Text(f"Migrate live traffic on {gcloud_target.project} after upload?"),
-        console=console,
-    )
-    site_dir = input_layout.root_dir / "software/site"
-    try:
-        deployed = deploy(
-            target=gcloud_target,
-            site_dir=site_dir,
-            releases_src_dir=input_layout.dir(Domain.RELEASE),
-            version=new_version,
-            migrate=migrate,
-            confirm_overwrite=lambda msg: Confirm.ask(Text(msg), console=console),
-            run_cmd=run_cmd,
-        )
-    except FileNotFoundError as exc:
-        if exc.filename == "gcloud":
-            console.print("[bold red]Error: 'gcloud' CLI not found on PATH.[/bold red]")
-        else:
-            console.print(f"[bold red]Deploy error:[/bold red] {escape(str(exc))}")
-        return 1, False, False
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-        console.print(f"[bold red]Deploy failed:[/bold red] {escape(str(exc))}")
-        return 1, False, False
-    if not deployed:
-        console.print(
-            f"[yellow]Skipped deploy to {escape(gcloud_target.project)}.[/yellow]"
-        )
-        return 0, False, False
-    deployed_url = (
-        gcloud_target.url
-        if migrate
-        else version_url(gcloud_target, new_version)
-    )
-    console.print(
-        f"[bold green]Deployed {escape(ae_version)}[/bold green] to "
-        f"{escape(gcloud_target.project)} ({escape(deployed_url)}).",
-        soft_wrap=True,
-    )
-    if not migrate:
-        console.print(
-            f"[yellow]Note: {escape(ae_version)} on {escape(gcloud_target.project)} "
-            f"is NOT LIVE yet.[/yellow]\n"
-            f"  QA: {escape(deployed_url)}/docs/qa.html\n"
-            "[yellow]Migrate later with:[/yellow]\n"
-            f"  gcloud --project {escape(gcloud_target.project)} app services set-traffic "
-            f"{gcloud_target.service} --splits={ae_version}=1",
-            soft_wrap=True,
-        )
-    return 0, True, migrate
 
 
 def _commit_and_push_branch(
@@ -548,21 +408,22 @@ def run_release(
     run_cmd: CmdRunner = subprocess.run,
     *,
     release_mode: bool = False,
-    staging_project: str = TARGETS["staging"].project,
+    staging_target: gcloud_deploy.AppEngineTarget = gcloud_deploy.TARGETS["staging"],
 ) -> int:
     """Execute the guided Schema.org staging or official release flow."""
     out = console or Console(emoji=False)
-    try:
-        default_staging = _make_staging_target(staging_project)
-    except ValueError as exc:
-        out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]")
+    if staging_target.is_production:
+        out.print(
+            f"[bold red]Aborting: refusing production target "
+            f"{escape(staging_target.project)} as staging.[/bold red]"
+        )
         return 1
     state: list[str] = []  # Holds release_dir_rel while uncommitted edits exist.
     try:
         return _run_release_body(
             repo_root, dry_run, release_date, progress, cpu_executor,
             out, editor_fn, clipboard_fn, run_cmd, release_mode,
-            default_staging.project, state,
+            staging_target, state,
         )
     except EOFError:
         out.print("\n[yellow]Aborted (end of input).[/yellow]")
@@ -587,7 +448,7 @@ def _run_release_body(
     clipboard_fn: ClipboardFn,
     run_cmd: CmdRunner,
     release_mode: bool,
-    staging_project: str,
+    staging_target: gcloud_deploy.AppEngineTarget,
     mutated_dir: list[str],
 ) -> int:
     process = ReleaseProcess(repo_root, run_cmd=run_cmd)
@@ -601,7 +462,6 @@ def _run_release_body(
 
     current = process.releases.current()
     new_version, bump_kind = _prompt_version_choice(current, out)
-    ae_version = appengine_version_id(new_version)
     tag_name = process.tag_name(new_version)
     try:
         process.check_target_available(new_version)
@@ -675,11 +535,10 @@ def _run_release_body(
             changelog_data,
             bump_kind,
             tag_name,
-            ae_version,
             curated_row,
             release_dir_rel,
             release_mode=release_mode,
-            staging_project=staging_project,
+            staging_target=staging_target,
         )
         if dry_run:
             lines = ["Skipping writes, builds, git push, and GCloud upload."]
@@ -689,11 +548,12 @@ def _run_release_body(
                     f'Would run: git commit -m "Release {new_version}"',
                     "Would run: git push origin HEAD",
                 ])
-            deploy_proj = (
-                TARGETS["prod"].project if release_mode else staging_project
-            )
             lines.append(
-                f"Would deploy software/site/ to {deploy_proj} as version {ae_version}"
+                gcloud_deploy.describe_deploy(
+                    new_version,
+                    release_mode=release_mode,
+                    staging=staging_target,
+                )
             )
             if release_mode:
                 lines.extend([
@@ -745,8 +605,8 @@ def _run_release_body(
         _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
         return build_rc
 
-    selected_target = _prompt_gcloud_target(
-        out, release_mode=release_mode, default_staging=staging_project
+    selected_target = gcloud_deploy.prompt_target(
+        out, release_mode=release_mode, default_staging=staging_target
     )
 
     if release_mode:
@@ -756,31 +616,27 @@ def _run_release_body(
         if git_rc or not pushed:
             return git_rc
 
-    deployed, migrated = False, False
+    outcome = gcloud_deploy.DeployOutcome()
     if selected_target is not None:
-        rc, deployed, migrated = _deploy_to_gcloud(
+        outcome = gcloud_deploy.deploy_interactive(
             selected_target,
-            process.input_layout,
-            new_version,
-            ae_version,
-            out,
-            run_cmd,
+            site_dir=repo_root / "software/site",
+            releases_src_dir=process.input_layout.dir(Domain.RELEASE),
+            version=new_version,
+            console=out,
+            run_cmd=run_cmd,
             release_mode=release_mode,
         )
-        if rc:
+        if outcome.returncode:
             if mutated_dir:
                 _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
-            return rc
+            return outcome.returncode
 
     if not release_mode:
         _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
         return 0
 
-    is_prod = (
-        selected_target is not None
-        and selected_target.project == TARGETS["prod"].project
-    )
-    if not (is_prod and deployed and migrated):
+    if not (outcome.is_production and outcome.deployed and outcome.live):
         out.print(
             f"[yellow]Holding post-release tag {tag_name} until production is live.[/yellow]"
         )
@@ -808,7 +664,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             cpu_executor=TaskExecutor(args.jobs),
             console=console,
             release_mode=args.release,
-            staging_project=args.staging_project,
+            staging_target=args.staging_target,
         )
     except KeyboardInterrupt:
         sys.exit(130)

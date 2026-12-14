@@ -43,6 +43,7 @@ forward any extra options you pass:
 | `build`             | `./software/scripts/build.py`                            | Full build: schema, unit tests, SHACL, and site |
 | `release`           | `./software/scripts/release.py`                          | Interactive wizard to cut & deploy a release    |
 | `dev_server`        | `./software/scripts/devserv.py`                          | Local web server on `http://localhost:8080`     |
+| `gcloud_deploy`     | `python -m gcloud.deploy`                                | Deploy built site to Google Cloud App Engine    |
 | `build_schema`      | `build --no-site --no-tests --no-validate`               | Regenerate `data/releases/<version>/` only      |
 | `build_site`        | `build --no-schema --no-tests --no-validate`             | Build static HTML & metadata into site dir only |
 | `run_tests`         | `build --no-schema --no-site --no-validate`              | Run unit tests only                             |
