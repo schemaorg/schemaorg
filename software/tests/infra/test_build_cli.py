@@ -640,6 +640,19 @@ class TestBuildCliExecution(unittest.TestCase):
             root = Path(tmp) / "repo"
             out_dir = Path(tmp) / "out"
             default_site, tests_dir = _create_mini_repo(root)
+            schema_dir = tests_dir / "schema"
+            schema_dir.mkdir()
+            for existing in list(tests_dir.glob("test_*.py")):
+                existing.rename(schema_dir / existing.name)
+            infra_dir = tests_dir / "infra"
+            infra_dir.mkdir()
+            infra_mod = f"test_mini_infra_{abs(hash(root))}"
+            (infra_dir / f"{infra_mod}.py").write_text(
+                "import unittest\n"
+                "class MiniInfraTest(unittest.TestCase):\n"
+                "    def test_infra_ok(self):\n        self.assertTrue(True)\n",
+                encoding="utf-8",
+            )
             buf = io.StringIO()
             console = Console(file=buf, force_terminal=False, width=110)
 
@@ -658,7 +671,8 @@ class TestBuildCliExecution(unittest.TestCase):
             self.assertIn(f"Building {constants.SITENAME} (next)", rendered)
             self.assertIn("4/4", rendered)
             self.assertIn("Exporting release files (next)", rendered)
-            self.assertIn("Running unit tests", rendered)
+            self.assertIn("Running schema tests", rendered)
+            self.assertIn("Running infra tests", rendered)
             self.assertIn("Validating 1 JSON-LD examples", rendered)
             self.assertIn("Loading site bundle (next)", rendered)
             self.assertIn("Preparing static site files", rendered)

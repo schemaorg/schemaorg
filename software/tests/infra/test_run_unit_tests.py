@@ -12,7 +12,12 @@ from unittest.mock import patch
 
 from schemaorg.executor import TaskExecutor
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
-from schemaorg.tasks.run_unit_tests import RunUnitTestsTask, _build_shards
+from schemaorg.tasks.run_unit_tests import (
+    INFRA_TESTS_SUBDIR,
+    SCHEMA_TESTS_SUBDIR,
+    RunUnitTestsTask,
+    _build_shards,
+)
 
 
 class TestRunUnitTestsTask(unittest.TestCase):
@@ -23,7 +28,12 @@ class TestRunUnitTestsTask(unittest.TestCase):
         self.addCleanup(
             lambda: [
                 sys.modules.pop(m, None)
-                for m in ("test_sample_ok", "test_sample_graphs")
+                for m in (
+                    "test_sample_ok",
+                    "test_sample_graphs",
+                    "test_sample_schema",
+                    "test_sample_infra",
+                )
             ]
         )
 
@@ -261,6 +271,52 @@ class TestRunUnitTestsTask(unittest.TestCase):
         sizes = sorted(s.countTestCases() for s in parallel)
         self.assertEqual(sizes, [3, 4, 7])
 
+    def test_runs_schema_and_infra_suites_without_double_discovery(self) -> None:
+        split_root = self.tests_dir / "split"
+        schema_dir = split_root / SCHEMA_TESTS_SUBDIR
+        infra_dir = split_root / INFRA_TESTS_SUBDIR
+        schema_dir.mkdir(parents=True)
+        infra_dir.mkdir(parents=True)
+        (schema_dir / "test_sample_schema.py").write_text(
+            textwrap.dedent("""\
+                import unittest
+                class SampleSchemaTests(unittest.TestCase):
+                    def test_schema_ok(self) -> None:
+                        self.assertTrue(True)
+                    def test_schema_fail(self) -> None:
+                        self.assertEqual(1, 2)
+            """),
+            encoding="utf-8",
+        )
+        # Even with __init__.py inside infra/, schema discovery must never pick it up.
+        (infra_dir / "__init__.py").write_text("", encoding="utf-8")
+        (infra_dir / "test_sample_infra.py").write_text(
+            textwrap.dedent("""\
+                import unittest
+                class SampleInfraTests(unittest.TestCase):
+                    def test_infra_ok(self) -> None:
+                        self.assertTrue(True)
+            """),
+            encoding="utf-8",
+        )
+
+        logger = logging.getLogger("test.run_split")
+        reporter = LogProgressReporter(logger=logger, log_steps=False)
+        with self.assertLogs(None, level=logging.INFO) as captured:
+            summary = RunUnitTestsTask(
+                tests_dir=split_root,
+                skip_basics=False,
+                progress=reporter,
+                executor=TaskExecutor(max_workers=2),
+            ).run()
+
+        self.assertEqual(summary.total_run, 3)
+        self.assertEqual(summary.failure_count, 1)
+        self.assertEqual(summary.error_count, 0)
+        self.assertFalse(summary.ok)
+        joined = "\n".join(captured.output)
+        self.assertIn("Running schema tests", joined)
+        self.assertIn("Running infra tests", joined)
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import ExitStack
 import copy
 from dataclasses import dataclass
 import io
+import itertools
 import logging
 import math
 from pathlib import Path
@@ -18,9 +20,11 @@ from schemaorg.executor import (
     TaskExecutor,
     shard_sequence,
 )
-from schemaorg.progress import ProgressReporter
+from schemaorg.progress import ProgressReporter, TaskProgress
 
 _SHARD_SIZE: int = 6
+SCHEMA_TESTS_SUBDIR: str = "schema"
+INFRA_TESTS_SUBDIR: str = "infra"
 
 
 @dataclass(frozen=True)
@@ -243,45 +247,87 @@ def _run_shard(shard: unittest.TestSuite) -> _ShardOutcome:
     )
 
 
+def _run_tagged_shard(
+    item: tuple[int, unittest.TestSuite],
+) -> tuple[int, _ShardOutcome]:
+    suite_idx, shard = item
+    return suite_idx, _run_shard(shard)
+
+
 @dataclass(frozen=True)
 class RunUnitTestsTask:
-    """Discovers and executes unittest cases in a given directory via TaskExecutor."""
+    """Discovers and executes unittest suites in a directory via TaskExecutor."""
 
     tests_dir: Path
     skip_basics: bool
     progress: ProgressReporter
     executor: TaskExecutor = SEQUENTIAL
 
-    def run(self) -> TestSuiteSummary:
-        pattern = "*graphs*.py" if self.skip_basics else "test*.py"
-        top_dir = str(self.tests_dir.resolve())
+    def _discover_dir(
+        self, tests_dir: Path, pattern: str
+    ) -> tuple[int, list[unittest.TestSuite]]:
+        top_dir = str(tests_dir.resolve())
         had_top_dir = top_dir in sys.path
-        total_run = 0
-        skipped_count = 0
-        expected_failure_count = 0
-        unexpected_success_count = 0
-        failures: list[tuple[str, str]] = []
-        errors: list[tuple[str, str]] = []
         try:
             # Pass top_level_dir=top_dir so two distinct tests_dir paths in one
             # process do not collide unless module basenames overlap.
             suite = unittest.loader.TestLoader().discover(
                 start_dir=top_dir, pattern=pattern, top_level_dir=top_dir
             )
+            return suite.countTestCases(), _build_shards(suite, self.executor)
         finally:
             if not had_top_dir and top_dir in sys.path:
                 sys.path.remove(top_dir)
-        total = suite.countTestCases()
-        shards = _build_shards(suite, self.executor)
 
-        with self.progress.task(
-            "Running unit tests",
-            total=total,
-            unit="tests",
-        ) as p:
-            if total == 0:
-                p.log(f"No unit tests in {self.tests_dir} ({pattern})", logging.ERROR)
-            for outcome in self.executor.map(_run_shard, shards):
+    def _suite_targets(self) -> list[tuple[Path, str]]:
+        subdirs = [
+            (path, label)
+            for path, label in (
+                (self.tests_dir / SCHEMA_TESTS_SUBDIR, "Running schema tests"),
+                (self.tests_dir / INFRA_TESTS_SUBDIR, "Running infra tests"),
+            )
+            if path.is_dir()
+        ]
+        return subdirs or [(self.tests_dir, "Running unit tests")]
+
+    def run(self) -> TestSuiteSummary:
+        pattern = "*graphs*.py" if self.skip_basics else "test*.py"
+        targets = self._suite_targets()
+        discovered = [self._discover_dir(path, pattern) for path, _ in targets]
+        per_suite_shards = [
+            [(idx, shard) for shard in shards]
+            for idx, (_, shards) in enumerate(discovered)
+        ]
+        # Round-robin interleave so every suite's progress bar advances together.
+        all_shards: list[tuple[int, unittest.TestSuite]] = [
+            entry
+            for group in itertools.zip_longest(*per_suite_shards)
+            for entry in group
+            if entry is not None
+        ]
+
+        total_run = 0
+        skipped_count = 0
+        expected_failure_count = 0
+        unexpected_success_count = 0
+        failures: list[tuple[str, str]] = []
+        errors: list[tuple[str, str]] = []
+
+        with ExitStack() as stack:
+            handles: list[TaskProgress] = [
+                stack.enter_context(
+                    self.progress.task(label, total=total, unit="tests")
+                )
+                for (_, label), (total, _) in zip(targets, discovered)
+            ]
+            for (path, _), (total, _), p in zip(targets, discovered, handles):
+                if total == 0:
+                    msg = f"No unit tests in {path} ({pattern})"
+                    p.log(msg, logging.ERROR)
+                    if len(targets) > 1 and not self.skip_basics:
+                        errors.append((str(path), msg))
+            for idx, outcome in self.executor.map(_run_tagged_shard, all_shards):
+                p = handles[idx]
                 total_run += outcome.total_run
                 skipped_count += outcome.skipped_count
                 expected_failure_count += outcome.expected_failure_count
