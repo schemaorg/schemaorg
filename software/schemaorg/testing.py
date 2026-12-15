@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 import functools
 import json
 from pathlib import Path
@@ -209,10 +209,16 @@ class SchemaGraphTestCase(unittest.TestCase):
         cls.rdflib_data = load_graph()
 
     def getResults(
-        self, query: str, varnames: tuple[str, ...] = ()
+        self,
+        query: str,
+        varnames: tuple[str, ...] = (),
+        *,
+        graph: rdflib.Graph | None = None,
+        init_bindings: Mapping[str, rdflib.term.Identifier] | None = None,
     ) -> list[dict[str, rdflib.term.Node]]:
         """Run SPARQL query and return rows as dicts, restricted to varnames if given."""
-        results = self.rdflib_data.query(query.strip())
+        target = self.rdflib_data if graph is None else graph
+        results = target.query(query.strip(), initBindings=init_bindings)
         rows: list[dict[str, rdflib.term.Node]] = []
         for row in results:
             assert isinstance(row, rdflib.query.ResultRow)
@@ -245,9 +251,14 @@ class SchemaGraphTestCase(unittest.TestCase):
         results: str | list[dict[str, rdflib.term.Node]],
         error_message: str = "List should be empty",
         row_pattern: str = "",
+        *,
+        graph: rdflib.Graph | None = None,
+        init_bindings: Mapping[str, rdflib.term.Identifier] | None = None,
     ) -> None:
         if isinstance(results, str):
-            results = self.getResults(results)
+            results = self.getResults(
+                results, graph=graph, init_bindings=init_bindings
+            )
         self.assertEqual(
             len(results),
             0,
