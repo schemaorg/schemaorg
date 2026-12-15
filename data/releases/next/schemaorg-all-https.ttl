@@ -145,7 +145,7 @@ gs1:PostalAddress a rdfs:Class .
 
 schema:3DModel a rdfs:Class ;
     rdfs:label "3DModel" ;
-    rdfs:comment """A 3D model represents some kind of 3D content, which may have [[encoding]]s in one or more [[MediaObject]]s. Many 3D formats are available (e.g. see [Wikipedia](https://en.wikipedia.org/wiki/Category:3D_graphics_file_formats)); specific encoding formats can be represented using the [[encodingFormat]] property applied to the relevant [[MediaObject]]. For the\r
+    rdfs:comment """A 3D model represents some kind of 3D content, which may have [[encoding]]s in one or more [[MediaObject]]s. Many 3D formats are available (e.g. see [Wikipedia](https://en.wikipedia.org/wiki/Category:3D_graphics_file_formats)); specific encoding formats can be represented using the [[encodingFormat]] property applied to the relevant [[MediaObject]]. For the
 case of a single file published after Zip compression, the convention of appending '+zip' to the [[encodingFormat]] can be used. Geospatial, AR/VR, artistic/animation, gaming, engineering and scientific content can all be represented using [[3DModel]].""" ;
     rdfs:subClassOf schema:MediaObject ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2140> .
@@ -173,17 +173,17 @@ schema:AcceptAction a rdfs:Class ;
 
 schema:Accommodation a rdfs:Class ;
     rdfs:label "Accommodation" ;
-    rdfs:comment """An accommodation is a place that can accommodate human beings, e.g. a hotel room, a camping pitch, or a meeting room. Many accommodations are for overnight stays, but this is not a mandatory requirement.\r
-For more specific types of accommodations not defined in schema.org, one can use [[additionalType]] with external vocabularies.\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """An accommodation is a place that can accommodate human beings, e.g. a hotel room, a camping pitch, or a meeting room. Many accommodations are for overnight stays, but this is not a mandatory requirement.
+For more specific types of accommodations not defined in schema.org, one can use [[additionalType]] with external vocabularies.
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:Place ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
 
 schema:AccountingService a rdfs:Class ;
     rdfs:label "AccountingService" ;
-    rdfs:comment """Accountancy business.\\n\\nAs a [[LocalBusiness]] it can be described as a [[provider]] of one or more [[Service]]\\(s).\r
+    rdfs:comment """Accountancy business.\\n\\nAs a [[LocalBusiness]] it can be described as a [[provider]] of one or more [[Service]]\\(s).
       """ ;
     rdfs:subClassOf schema:FinancialService .
 
@@ -271,7 +271,7 @@ schema:Airport a rdfs:Class ;
 
 schema:AlignmentObject a rdfs:Class ;
     rdfs:label "AlignmentObject" ;
-    rdfs:comment """An intangible item that describes an alignment between a learning resource and a node in an educational framework.\r
+    rdfs:comment """An intangible item that describes an alignment between a learning resource and a node in an educational framework.
 Should not be used where the nature of the alignment can be described using a simple property, for example to express that a resource [[teaches]] or [[assesses]] a competency.""" ;
     rdfs:subClassOf schema:Intangible ;
     schema:contributor <https://schema.org/docs/collab/LRMIClass> .
@@ -548,9 +548,9 @@ schema:BeautySalon a rdfs:Class ;
 
 schema:BedAndBreakfast a rdfs:Class ;
     rdfs:label "BedAndBreakfast" ;
-    rdfs:comment """Bed and breakfast.\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """Bed and breakfast.
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:LodgingBusiness .
 
@@ -607,8 +607,8 @@ schema:BoardingPolicyType a rdfs:Class ;
 
 schema:BoatReservation a rdfs:Class ;
     rdfs:label "BoatReservation" ;
-    rdfs:comment """A reservation for boat travel.\r
-\r
+    rdfs:comment """A reservation for boat travel.
+
 Note: This type is for information about actual reservations, e.g. in confirmation emails or HTML pages with individual confirmations of reservations. For offers of tickets, use [[Offer]].""" ;
     rdfs:subClassOf schema:Reservation ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1755> .
@@ -698,7 +698,7 @@ schema:Brand a rdfs:Class ;
 
 schema:BreadcrumbList a rdfs:Class ;
     rdfs:label "BreadcrumbList" ;
-    rdfs:comment """A BreadcrumbList is an ItemList consisting of a chain of linked Web pages, typically described using at least their URL and their name, and typically ending with the current page.\\n\\nThe [[position]] property is used to reconstruct the order of the items in a BreadcrumbList. The convention is that a breadcrumb list has an [[itemListOrder]] of [[ItemListOrderAscending]] (lower values listed first), and that the first items in this list correspond to the "top" or beginning of the breadcrumb trail, e.g. with a site or section homepage. The specific values of 'position' are not assigned meaning for a BreadcrumbList, but they should be integers, e.g. beginning with '1' for the first item in the list.\r
+    rdfs:comment """A BreadcrumbList is an ItemList consisting of a chain of linked Web pages, typically described using at least their URL and their name, and typically ending with the current page.\\n\\nThe [[position]] property is used to reconstruct the order of the items in a BreadcrumbList. The convention is that a breadcrumb list has an [[itemListOrder]] of [[ItemListOrderAscending]] (lower values listed first), and that the first items in this list correspond to the "top" or beginning of the breadcrumb trail, e.g. with a site or section homepage. The specific values of 'position' are not assigned meaning for a BreadcrumbList, but they should be integers, e.g. beginning with '1' for the first item in the list.
       """ ;
     rdfs:subClassOf schema:ItemList .
 
@@ -779,7 +779,7 @@ schema:BusinessAudience a rdfs:Class ;
 
 schema:BusinessEntityType a rdfs:Class ;
     rdfs:label "BusinessEntityType" ;
-    rdfs:comment """A business entity type is a conceptual entity representing the legal form, the size, the main line of business, the position in the value chain, or any combination thereof, of an organization or business person.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#Business\\n* http://purl.org/goodrelations/v1#Enduser\\n* http://purl.org/goodrelations/v1#PublicInstitution\\n* http://purl.org/goodrelations/v1#Reseller\r
+    rdfs:comment """A business entity type is a conceptual entity representing the legal form, the size, the main line of business, the position in the value chain, or any combination thereof, of an organization or business person.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#Business\\n* http://purl.org/goodrelations/v1#Enduser\\n* http://purl.org/goodrelations/v1#PublicInstitution\\n* http://purl.org/goodrelations/v1#Reseller
     """ ;
     rdfs:subClassOf schema:Enumeration ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
@@ -791,7 +791,7 @@ schema:BusinessEvent a rdfs:Class ;
 
 schema:BusinessFunction a rdfs:Class ;
     rdfs:label "BusinessFunction" ;
-    rdfs:comment """The business function specifies the type of activity or access (i.e., the bundle of rights) offered by the organization or business person through the offer. Typical are sell, rental or lease, maintenance or repair, manufacture / produce, recycle / dispose, engineering / construction, or installation. Proprietary specifications of access rights are also instances of this class.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#ConstructionInstallation\\n* http://purl.org/goodrelations/v1#Dispose\\n* http://purl.org/goodrelations/v1#LeaseOut\\n* http://purl.org/goodrelations/v1#Maintain\\n* http://purl.org/goodrelations/v1#ProvideService\\n* http://purl.org/goodrelations/v1#Repair\\n* http://purl.org/goodrelations/v1#Sell\\n* http://purl.org/goodrelations/v1#Buy\r
+    rdfs:comment """The business function specifies the type of activity or access (i.e., the bundle of rights) offered by the organization or business person through the offer. Typical are sell, rental or lease, maintenance or repair, manufacture / produce, recycle / dispose, engineering / construction, or installation. Proprietary specifications of access rights are also instances of this class.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#ConstructionInstallation\\n* http://purl.org/goodrelations/v1#Dispose\\n* http://purl.org/goodrelations/v1#LeaseOut\\n* http://purl.org/goodrelations/v1#Maintain\\n* http://purl.org/goodrelations/v1#ProvideService\\n* http://purl.org/goodrelations/v1#Repair\\n* http://purl.org/goodrelations/v1#Sell\\n* http://purl.org/goodrelations/v1#Buy
         """ ;
     rdfs:subClassOf schema:Enumeration ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
@@ -803,9 +803,9 @@ schema:BuyAction a rdfs:Class ;
 
 schema:CDCPMDRecord a rdfs:Class ;
     rdfs:label "CDCPMDRecord" ;
-    rdfs:comment """A CDCPMDRecord is a data structure representing a record in a CDC tabular data format\r
-      used for hospital data reporting. See [documentation](/docs/cdc-covid.html) for details, and the linked CDC materials for authoritative\r
-      definitions used as the source here.\r
+    rdfs:comment """A CDCPMDRecord is a data structure representing a record in a CDC tabular data format
+      used for hospital data reporting. See [documentation](/docs/cdc-covid.html) for details, and the linked CDC materials for authoritative
+      definitions used as the source here.
       """ ;
     rdfs:subClassOf schema:StructuredValue ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2521> .
@@ -822,10 +822,10 @@ schema:CafeOrCoffeeShop a rdfs:Class ;
 
 schema:Campground a rdfs:Class ;
     rdfs:label "Campground" ;
-    rdfs:comment """A camping site, campsite, or [[Campground]] is a place used for overnight stay in the outdoors, typically containing individual [[CampingPitch]] locations. \\n\\n\r
-In British English a campsite is an area, usually divided into a number of pitches, where people can camp overnight using tents or camper vans or caravans; this British English use of the word is synonymous with the American English expression campground. In American English the term campsite generally means an area where an individual, family, group, or military unit can pitch a tent or park a camper; a campground may contain many campsites (source: Wikipedia, see [https://en.wikipedia.org/wiki/Campsite](https://en.wikipedia.org/wiki/Campsite)).\\n\\n\r
-\r
-See also the dedicated [document on the use of schema.org for marking up hotels and other forms of accommodations](/docs/hotels.html).\r
+    rdfs:comment """A camping site, campsite, or [[Campground]] is a place used for overnight stay in the outdoors, typically containing individual [[CampingPitch]] locations. \\n\\n
+In British English a campsite is an area, usually divided into a number of pitches, where people can camp overnight using tents or camper vans or caravans; this British English use of the word is synonymous with the American English expression campground. In American English the term campsite generally means an area where an individual, family, group, or military unit can pitch a tent or park a camper; a campground may contain many campsites (source: Wikipedia, see [https://en.wikipedia.org/wiki/Campsite](https://en.wikipedia.org/wiki/Campsite)).\\n\\n
+
+See also the dedicated [document on the use of schema.org for marking up hotels and other forms of accommodations](/docs/hotels.html).
 """ ;
     rdfs:subClassOf schema:CivicStructure,
         schema:LodgingBusiness ;
@@ -833,10 +833,10 @@ See also the dedicated [document on the use of schema.org for marking up hotels 
 
 schema:CampingPitch a rdfs:Class ;
     rdfs:label "CampingPitch" ;
-    rdfs:comment """A [[CampingPitch]] is an individual place for overnight stay in the outdoors, typically being part of a larger camping site, or [[Campground]].\\n\\n\r
-In British English a campsite, or campground, is an area, usually divided into a number of pitches, where people can camp overnight using tents or camper vans or caravans; this British English use of the word is synonymous with the American English expression campground. In American English the term campsite generally means an area where an individual, family, group, or military unit can pitch a tent or park a camper; a campground may contain many campsites.\r
-(Source: Wikipedia, see [https://en.wikipedia.org/wiki/Campsite](https://en.wikipedia.org/wiki/Campsite).)\\n\\n\r
-See also the dedicated [document on the use of schema.org for marking up hotels and other forms of accommodations](/docs/hotels.html).\r
+    rdfs:comment """A [[CampingPitch]] is an individual place for overnight stay in the outdoors, typically being part of a larger camping site, or [[Campground]].\\n\\n
+In British English a campsite, or campground, is an area, usually divided into a number of pitches, where people can camp overnight using tents or camper vans or caravans; this British English use of the word is synonymous with the American English expression campground. In American English the term campsite generally means an area where an individual, family, group, or military unit can pitch a tent or park a camper; a campground may contain many campsites.
+(Source: Wikipedia, see [https://en.wikipedia.org/wiki/Campsite](https://en.wikipedia.org/wiki/Campsite).)\\n\\n
+See also the dedicated [document on the use of schema.org for marking up hotels and other forms of accommodations](/docs/hotels.html).
 """ ;
     rdfs:subClassOf schema:Accommodation ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
@@ -978,11 +978,11 @@ schema:CivicStructure a rdfs:Class ;
 
 schema:Claim a rdfs:Class ;
     rdfs:label "Claim" ;
-    rdfs:comment """A [[Claim]] in Schema.org represents a specific, factually-oriented claim that could be the [[itemReviewed]] in a [[ClaimReview]]. The content of a claim can be summarized with the [[text]] property. Variations on well known claims can have their common identity indicated via [[sameAs]] links, and summarized with a [[name]]. Ideally, a [[Claim]] description includes enough contextual information to minimize the risk of ambiguity or inclarity. In practice, many claims are better understood in the context in which they appear or the interpretations provided by claim reviews.\r
-\r
-  Beyond [[ClaimReview]], the Claim type can be associated with related creative works - for example a [[ScholarlyArticle]] or [[Question]] might be [[about]] some [[Claim]].\r
-\r
-  At this time, Schema.org does not define any types of relationship between claims. This is a natural area for future exploration.\r
+    rdfs:comment """A [[Claim]] in Schema.org represents a specific, factually-oriented claim that could be the [[itemReviewed]] in a [[ClaimReview]]. The content of a claim can be summarized with the [[text]] property. Variations on well known claims can have their common identity indicated via [[sameAs]] links, and summarized with a [[name]]. Ideally, a [[Claim]] description includes enough contextual information to minimize the risk of ambiguity or inclarity. In practice, many claims are better understood in the context in which they appear or the interpretations provided by claim reviews.
+
+  Beyond [[ClaimReview]], the Claim type can be associated with related creative works - for example a [[ScholarlyArticle]] or [[Question]] might be [[about]] some [[Claim]].
+
+  At this time, Schema.org does not define any types of relationship between claims. This is a natural area for future exploration.
   """ ;
     rdfs:subClassOf schema:CreativeWork ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1828> .
@@ -1051,27 +1051,27 @@ schema:ComicCoverArt a rdfs:Class ;
 
 schema:ComicIssue a rdfs:Class ;
     rdfs:label "ComicIssue" ;
-    rdfs:comment """Individual comic issues are serially published as\r
-    	part of a larger series. For the sake of consistency, even one-shot issues\r
-    	belong to a series comprised of a single issue. All comic issues can be\r
-    	uniquely identified by: the combination of the name and volume number of the\r
-    	series to which the issue belongs; the issue number; and the variant\r
+    rdfs:comment """Individual comic issues are serially published as
+    	part of a larger series. For the sake of consistency, even one-shot issues
+    	belong to a series comprised of a single issue. All comic issues can be
+    	uniquely identified by: the combination of the name and volume number of the
+    	series to which the issue belongs; the issue number; and the variant
     	description of the issue (if any).""" ;
     rdfs:subClassOf schema:PublicationIssue ;
     schema:isPartOf <https://bib.schema.org> .
 
 schema:ComicSeries a rdfs:Class ;
     rdfs:label "ComicSeries" ;
-    rdfs:comment """A sequential publication of comic stories under a\r
-    	unifying title, for example "The Amazing Spider-Man" or "Groo the\r
+    rdfs:comment """A sequential publication of comic stories under a
+    	unifying title, for example "The Amazing Spider-Man" or "Groo the
     	Wanderer".""" ;
     rdfs:subClassOf schema:Periodical ;
     schema:isPartOf <https://bib.schema.org> .
 
 schema:ComicStory a rdfs:Class ;
     rdfs:label "ComicStory" ;
-    rdfs:comment """The term "story" is any indivisible, re-printable\r
-    	unit of a comic, including the interior stories, covers, and backmatter. Most\r
+    rdfs:comment """The term "story" is any indivisible, re-printable
+    	unit of a comic, including the interior stories, covers, and backmatter. Most
     	comics have at least two stories: a cover (ComicCoverArt) and an interior story.""" ;
     rdfs:subClassOf schema:CreativeWork ;
     schema:isPartOf <https://bib.schema.org> .
@@ -1093,8 +1093,8 @@ schema:CommunicateAction a rdfs:Class ;
 
 schema:CompleteDataFeed a rdfs:Class ;
     rdfs:label "CompleteDataFeed" ;
-    rdfs:comment """A [[CompleteDataFeed]] is a [[DataFeed]] whose standard representation includes content for every item currently in the feed.\r
-\r
+    rdfs:comment """A [[CompleteDataFeed]] is a [[DataFeed]] whose standard representation includes content for every item currently in the feed.
+
 This is the equivalent of Atom's element as defined in Feed Paging and Archiving [RFC 5005](https://tools.ietf.org/html/rfc5005), for example (and as defined for Atom), when using data from a feed that represents a collection of items that varies over time (e.g. "Top Twenty Records") there is no need to have newer entries mixed in alongside older, obsolete entries. By marking this feed as a CompleteDataFeed, old entries can be safely discarded when the feed is refreshed, since we can assume the feed has provided descriptions for all current items.""" ;
     rdfs:subClassOf schema:DataFeed ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1397> .
@@ -1135,7 +1135,7 @@ schema:Consortium a rdfs:Class ;
 
 schema:ConstraintNode a rdfs:Class ;
     rdfs:label "ConstraintNode" ;
-    rdfs:comment """The ConstraintNode type is provided to support usecases in which a node in a structured data graph is described with properties which appear to describe a single entity, but are being used in a situation where they serve a more abstract purpose. A [[ConstraintNode]] can be described using [[constraintProperty]] and [[numConstraints]]. These constraint properties can serve a\r
+    rdfs:comment """The ConstraintNode type is provided to support usecases in which a node in a structured data graph is described with properties which appear to describe a single entity, but are being used in a situation where they serve a more abstract purpose. A [[ConstraintNode]] can be described using [[constraintProperty]] and [[numConstraints]]. These constraint properties can serve a
     variety of purposes, and their values may sometimes be understood to indicate sets of possible values rather than single, exact and specific values.""" ;
     rdfs:subClassOf schema:Intangible ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2564> .
@@ -1241,10 +1241,10 @@ schema:CoverArt a rdfs:Class ;
 
 schema:CovidTestingFacility a rdfs:Class ;
     rdfs:label "CovidTestingFacility" ;
-    rdfs:comment """A CovidTestingFacility is a [[MedicalClinic]] where testing for the COVID-19 Coronavirus\r
-      disease is available. If the facility is being made available from an established [[Pharmacy]], [[Hotel]], or other\r
-      non-medical organization, multiple types can be listed. This makes it easier to re-use existing schema.org information\r
-      about that place, e.g. contact info, address, opening hours. Note that in an emergency, such information may not always be reliable.\r
+    rdfs:comment """A CovidTestingFacility is a [[MedicalClinic]] where testing for the COVID-19 Coronavirus
+      disease is available. If the facility is being made available from an established [[Pharmacy]], [[Hotel]], or other
+      non-medical organization, multiple types can be listed. This makes it easier to re-use existing schema.org information
+      about that place, e.g. contact info, address, opening hours. Note that in an emergency, such information may not always be reliable.
       """ ;
     rdfs:subClassOf schema:MedicalClinic ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2490> .
@@ -1267,7 +1267,7 @@ schema:CreativeWorkSeason a rdfs:Class ;
 
 schema:CreativeWorkSeries a rdfs:Class ;
     rdfs:label "CreativeWorkSeries" ;
-    rdfs:comment """A CreativeWorkSeries in schema.org is a group of related items, typically but not necessarily of the same kind. CreativeWorkSeries are usually organized into some order, often chronological. Unlike [[ItemList]] which is a general purpose data structure for lists of things, the emphasis with CreativeWorkSeries is on published materials (written e.g. books and periodicals, or media such as TV, radio and games).\\n\\nSpecific subtypes are available for describing [[TVSeries]], [[RadioSeries]], [[MovieSeries]], [[BookSeries]], [[Periodical]] and [[VideoGameSeries]]. In each case, the [[hasPart]] / [[isPartOf]] properties can be used to relate the CreativeWorkSeries to its parts. The general CreativeWorkSeries type serves largely just to organize these more specific and practical subtypes.\\n\\nIt is common for properties applicable to an item from the series to be usefully applied to the containing group. Schema.org attempts to anticipate some of these cases, but publishers should be free to apply properties of the series parts to the series as a whole wherever they seem appropriate.\r
+    rdfs:comment """A CreativeWorkSeries in schema.org is a group of related items, typically but not necessarily of the same kind. CreativeWorkSeries are usually organized into some order, often chronological. Unlike [[ItemList]] which is a general purpose data structure for lists of things, the emphasis with CreativeWorkSeries is on published materials (written e.g. books and periodicals, or media such as TV, radio and games).\\n\\nSpecific subtypes are available for describing [[TVSeries]], [[RadioSeries]], [[MovieSeries]], [[BookSeries]], [[Periodical]] and [[VideoGameSeries]]. In each case, the [[hasPart]] / [[isPartOf]] properties can be used to relate the CreativeWorkSeries to its parts. The general CreativeWorkSeries type serves largely just to organize these more specific and practical subtypes.\\n\\nIt is common for properties applicable to an item from the series to be usefully applied to the containing group. Schema.org attempts to anticipate some of these cases, but publishers should be free to apply properties of the series parts to the series as a whole wherever they seem appropriate.
     """ ;
     rdfs:subClassOf schema:CreativeWork,
         schema:Series .
@@ -1280,7 +1280,7 @@ schema:Credential a rdfs:Class ;
 
 schema:CreditCard a rdfs:Class ;
     rdfs:label "CreditCard" ;
-    rdfs:comment """A card payment method of a particular brand or name.  Used to mark up a particular payment method and/or the financial product/service that supplies the card account.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#AmericanExpress\\n* http://purl.org/goodrelations/v1#DinersClub\\n* http://purl.org/goodrelations/v1#Discover\\n* http://purl.org/goodrelations/v1#JCB\\n* http://purl.org/goodrelations/v1#MasterCard\\n* http://purl.org/goodrelations/v1#VISA\r
+    rdfs:comment """A card payment method of a particular brand or name.  Used to mark up a particular payment method and/or the financial product/service that supplies the card account.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#AmericanExpress\\n* http://purl.org/goodrelations/v1#DinersClub\\n* http://purl.org/goodrelations/v1#Discover\\n* http://purl.org/goodrelations/v1#JCB\\n* http://purl.org/goodrelations/v1#MasterCard\\n* http://purl.org/goodrelations/v1#VISA
        """ ;
     rdfs:subClassOf schema:LoanOrCredit,
         schema:PaymentCard ;
@@ -1392,9 +1392,9 @@ schema:DatedMoneySpecification a rdfs:Class ;
 
 schema:DayOfWeek a rdfs:Class ;
     rdfs:label "DayOfWeek" ;
-    rdfs:comment """The day of the week, e.g. used to specify to which day the opening hours of an OpeningHoursSpecification refer.\r
-\r
-Originally, URLs from [GoodRelations](http://purl.org/goodrelations/v1) were used (for [[Monday]], [[Tuesday]], [[Wednesday]], [[Thursday]], [[Friday]], [[Saturday]], [[Sunday]] plus a special entry for [[PublicHolidays]]); these have now been integrated directly into schema.org.\r
+    rdfs:comment """The day of the week, e.g. used to specify to which day the opening hours of an OpeningHoursSpecification refer.
+
+Originally, URLs from [GoodRelations](http://purl.org/goodrelations/v1) were used (for [[Monday]], [[Tuesday]], [[Wednesday]], [[Thursday]], [[Friday]], [[Saturday]], [[Sunday]] plus a special entry for [[PublicHolidays]]); these have now been integrated directly into schema.org.
       """ ;
     rdfs:subClassOf schema:Enumeration ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
@@ -1423,19 +1423,19 @@ schema:DefenceEstablishment a rdfs:Class ;
 
 schema:DefinedRegion a rdfs:Class ;
     rdfs:label "DefinedRegion" ;
-    rdfs:comment """A DefinedRegion is a geographic area defined by potentially arbitrary (rather than political, administrative or natural geographical) criteria. Properties are provided for defining a region by reference to sets of postal codes.\r
-\r
-Examples: a delivery destination when shopping. Region where regional pricing is configured.\r
-\r
-Requirement 1:\r
-Country: US\r
-States: "NY", "CA"\r
-\r
-Requirement 2:\r
-Country: US\r
-PostalCode Set: { [94000-94585], [97000, 97999], [13000, 13599]}\r
-{ [12345, 12345], [78945, 78945], }\r
-Region = state, canton, prefecture, autonomous community...\r
+    rdfs:comment """A DefinedRegion is a geographic area defined by potentially arbitrary (rather than political, administrative or natural geographical) criteria. Properties are provided for defining a region by reference to sets of postal codes.
+
+Examples: a delivery destination when shopping. Region where regional pricing is configured.
+
+Requirement 1:
+Country: US
+States: "NY", "CA"
+
+Requirement 2:
+Country: US
+PostalCode Set: { [94000-94585], [97000, 97999], [13000, 13599]}
+{ [12345, 12345], [78945, 78945], }
+Region = state, canton, prefecture, autonomous community...
 """ ;
     rdfs:subClassOf schema:Place,
         schema:StructuredValue ;
@@ -1471,7 +1471,7 @@ schema:DeliveryEvent a rdfs:Class ;
 
 schema:DeliveryMethod a rdfs:Class ;
     rdfs:label "DeliveryMethod" ;
-    rdfs:comment """A delivery method is a standardized procedure for transferring the product or service to the destination of fulfillment chosen by the customer. Delivery methods are characterized by the means of transportation used, and by the organization or group that is the contracting party for the sending organization or person.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#DeliveryModeDirectDownload\\n* http://purl.org/goodrelations/v1#DeliveryModeFreight\\n* http://purl.org/goodrelations/v1#DeliveryModeMail\\n* http://purl.org/goodrelations/v1#DeliveryModeOwnFleet\\n* http://purl.org/goodrelations/v1#DeliveryModePickUp\\n* http://purl.org/goodrelations/v1#DHL\\n* http://purl.org/goodrelations/v1#FederalExpress\\n* http://purl.org/goodrelations/v1#UPS\r
+    rdfs:comment """A delivery method is a standardized procedure for transferring the product or service to the destination of fulfillment chosen by the customer. Delivery methods are characterized by the means of transportation used, and by the organization or group that is the contracting party for the sending organization or person.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#DeliveryModeDirectDownload\\n* http://purl.org/goodrelations/v1#DeliveryModeFreight\\n* http://purl.org/goodrelations/v1#DeliveryModeMail\\n* http://purl.org/goodrelations/v1#DeliveryModeOwnFleet\\n* http://purl.org/goodrelations/v1#DeliveryModePickUp\\n* http://purl.org/goodrelations/v1#DHL\\n* http://purl.org/goodrelations/v1#FederalExpress\\n* http://purl.org/goodrelations/v1#UPS
         """ ;
     rdfs:subClassOf schema:Enumeration ;
     owl:equivalentClass unece:TransportMethod ;
@@ -1802,12 +1802,12 @@ schema:EndorseAction a rdfs:Class ;
 
 schema:EndorsementRating a rdfs:Class ;
     rdfs:label "EndorsementRating" ;
-    rdfs:comment """An EndorsementRating is a rating that expresses some level of endorsement, for example inclusion in a "critic's pick" blog, a\r
-"Like" or "+1" on a social network. It can be considered the [[result]] of an [[EndorseAction]] in which the [[object]] of the action is rated positively by\r
-some [[agent]]. As is common elsewhere in schema.org, it is sometimes more useful to describe the results of such an action without explicitly describing the [[Action]].\r
-\r
-An [[EndorsementRating]] may be part of a numeric scale or organized system, but this is not required: having an explicit type for indicating a positive,\r
-endorsement rating is particularly useful in the absence of numeric scales as it helps consumers understand that the rating is broadly positive.\r
+    rdfs:comment """An EndorsementRating is a rating that expresses some level of endorsement, for example inclusion in a "critic's pick" blog, a
+"Like" or "+1" on a social network. It can be considered the [[result]] of an [[EndorseAction]] in which the [[object]] of the action is rated positively by
+some [[agent]]. As is common elsewhere in schema.org, it is sometimes more useful to describe the results of such an action without explicitly describing the [[Action]].
+
+An [[EndorsementRating]] may be part of a numeric scale or organized system, but this is not required: having an explicit type for indicating a positive,
+endorsement rating is particularly useful in the absence of numeric scales as it helps consumers understand that the rating is broadly positive.
 """ ;
     rdfs:subClassOf schema:Rating ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1293> .
@@ -1898,19 +1898,19 @@ schema:EventReservation a rdfs:Class ;
 
 schema:EventSeries a rdfs:Class ;
     rdfs:label "EventSeries" ;
-    rdfs:comment """A series of [[Event]]s. Included events can relate with the series using the [[superEvent]] property.\r
-\r
-An EventSeries is a collection of events that share some unifying characteristic. For example, "The Olympic Games" is a series, which\r
-is repeated regularly. The "2012 London Olympics" can be presented both as an [[Event]] in the series "Olympic Games", and as an\r
-[[EventSeries]] that included a number of sporting competitions as Events.\r
-\r
-The nature of the association between the events in an [[EventSeries]] can vary, but typical examples could\r
-include a thematic event series (e.g. topical meetups or classes), or a series of regular events that share a location, attendee group and/or organizers.\r
-\r
-EventSeries has been defined as a kind of Event to make it easy for publishers to use it in an Event context without\r
-worrying about which kinds of series are really event-like enough to call an Event. In general an EventSeries\r
-may seem more Event-like when the period of time is compact and when aspects such as location are fixed, but\r
-it may also sometimes prove useful to describe a longer-term series as an Event.\r
+    rdfs:comment """A series of [[Event]]s. Included events can relate with the series using the [[superEvent]] property.
+
+An EventSeries is a collection of events that share some unifying characteristic. For example, "The Olympic Games" is a series, which
+is repeated regularly. The "2012 London Olympics" can be presented both as an [[Event]] in the series "Olympic Games", and as an
+[[EventSeries]] that included a number of sporting competitions as Events.
+
+The nature of the association between the events in an [[EventSeries]] can vary, but typical examples could
+include a thematic event series (e.g. topical meetups or classes), or a series of regular events that share a location, attendee group and/or organizers.
+
+EventSeries has been defined as a kind of Event to make it easy for publishers to use it in an Event context without
+worrying about which kinds of series are really event-like enough to call an Event. In general an EventSeries
+may seem more Event-like when the period of time is compact and when aspects such as location are fixed, but
+it may also sometimes prove useful to describe a longer-term series as an Event.
    """ ;
     rdfs:subClassOf schema:Event,
         schema:Series ;
@@ -1984,11 +1984,11 @@ schema:FilmAction a rdfs:Class ;
 
 schema:FinancialIncentive a rdfs:Class ;
     rdfs:label "FinancialIncentive" ;
-    rdfs:comment """<p>Represents financial incentives for goods/services offered by an organization (or individual).</p>\r
-\r
-<p>Typically contains the [[name]] of the incentive, the [[incentivizedItem]], the [[incentiveAmount]], the [[incentiveStatus]], [[incentiveType]], the [[provider]] of the incentive, and [[eligibleWithSupplier]].</p>\r
-\r
-<p>Optionally contains criteria on whether the incentive is limited based on [[purchaseType]], [[purchasePriceLimit]], [[incomeLimit]], and the [[qualifiedExpense]].\r
+    rdfs:comment """<p>Represents financial incentives for goods/services offered by an organization (or individual).</p>
+
+<p>Typically contains the [[name]] of the incentive, the [[incentivizedItem]], the [[incentiveAmount]], the [[incentiveStatus]], [[incentiveType]], the [[provider]] of the incentive, and [[eligibleWithSupplier]].</p>
+
+<p>Optionally contains criteria on whether the incentive is limited based on [[purchaseType]], [[purchasePriceLimit]], [[incomeLimit]], and the [[qualifiedExpense]].
     """ ;
     rdfs:subClassOf schema:Intangible ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/3572> .
@@ -2075,19 +2075,19 @@ schema:FulfillmentTypeEnumeration a rdfs:Class ;
 
 schema:FundingAgency a rdfs:Class ;
     rdfs:label "FundingAgency" ;
-    rdfs:comment """A FundingAgency is an organization that implements one or more [[FundingScheme]]s and manages\r
-    the granting process (via [[Grant]]s, typically [[MonetaryGrant]]s).\r
-    A funding agency is not always required for grant funding, e.g. philanthropic giving, corporate sponsorship etc.\r
-    \r
-Examples of funding agencies include ERC, REA, NIH, Bill and Melinda Gates Foundation, ...\r
+    rdfs:comment """A FundingAgency is an organization that implements one or more [[FundingScheme]]s and manages
+    the granting process (via [[Grant]]s, typically [[MonetaryGrant]]s).
+    A funding agency is not always required for grant funding, e.g. philanthropic giving, corporate sponsorship etc.
+    
+Examples of funding agencies include ERC, REA, NIH, Bill and Melinda Gates Foundation, ...
     """ ;
     rdfs:subClassOf schema:Project ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/383> .
 
 schema:FundingScheme a rdfs:Class ;
     rdfs:label "FundingScheme" ;
-    rdfs:comment """A FundingScheme combines organizational, project and policy aspects of grant-based funding\r
-    that sets guidelines, principles and mechanisms to support other kinds of projects and activities.\r
+    rdfs:comment """A FundingScheme combines organizational, project and policy aspects of grant-based funding
+    that sets guidelines, principles and mechanisms to support other kinds of projects and activities.
     Funding is typically organized via [[Grant]] funding. Examples of funding schemes: Swiss Priority Programmes (SPPs); EU Framework 7 (FP7); Horizon 2020; the NIH-R01 Grant Program; Wellcome institutional strategic support fund. For large scale public sector funding, the management and administration of grant awards is often handled by other, dedicated, organizations - [[FundingAgency]]s such as ERC, REA, ...""" ;
     rdfs:subClassOf schema:Organization ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/383>,
@@ -2158,9 +2158,9 @@ schema:GeneralContractor a rdfs:Class ;
 
 schema:GeoCircle a rdfs:Class ;
     rdfs:label "GeoCircle" ;
-    rdfs:comment """A GeoCircle is a GeoShape representing a circular geographic area. As it is a GeoShape\r
-          it provides the simple textual property 'circle', but also allows the combination of postalCode alongside geoRadius.\r
-          The center of the circle can be indicated via the 'geoMidpoint' property, or more approximately using 'address', 'postalCode'.\r
+    rdfs:comment """A GeoCircle is a GeoShape representing a circular geographic area. As it is a GeoShape
+          it provides the simple textual property 'circle', but also allows the combination of postalCode alongside geoRadius.
+          The center of the circle can be indicated via the 'geoMidpoint' property, or more approximately using 'address', 'postalCode'.
        """ ;
     rdfs:subClassOf schema:GeoShape .
 
@@ -2227,12 +2227,12 @@ schema:GovernmentService a rdfs:Class ;
 
 schema:Grant a rdfs:Class ;
     rdfs:label "Grant" ;
-    rdfs:comment """A grant, typically financial or otherwise quantifiable, of resources. Typically a [[funder]] sponsors some [[MonetaryAmount]] to an [[Organization]] or [[Person]],\r
-    sometimes not necessarily via a dedicated or long-lived [[Project]], resulting in one or more outputs, or [[fundedItem]]s. For financial sponsorship, indicate the [[funder]] of a [[MonetaryGrant]]. For non-financial support, indicate [[sponsor]] of [[Grant]]s of resources (e.g. office space).\r
-\r
-Grants support  activities directed towards some agreed collective goals, often but not always organized as [[Project]]s. Long-lived projects are sometimes sponsored by a variety of grants over time, but it is also common for a project to be associated with a single grant.\r
-\r
-The amount of a [[Grant]] is represented using [[amount]] as a [[MonetaryAmount]].\r
+    rdfs:comment """A grant, typically financial or otherwise quantifiable, of resources. Typically a [[funder]] sponsors some [[MonetaryAmount]] to an [[Organization]] or [[Person]],
+    sometimes not necessarily via a dedicated or long-lived [[Project]], resulting in one or more outputs, or [[fundedItem]]s. For financial sponsorship, indicate the [[funder]] of a [[MonetaryGrant]]. For non-financial support, indicate [[sponsor]] of [[Grant]]s of resources (e.g. office space).
+
+Grants support  activities directed towards some agreed collective goals, often but not always organized as [[Project]]s. Long-lived projects are sometimes sponsored by a variety of grants over time, but it is also common for a project to be associated with a single grant.
+
+The amount of a [[Grant]] is represented using [[amount]] as a [[MonetaryAmount]].
     """ ;
     rdfs:subClassOf schema:Intangible ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/383>,
@@ -2317,7 +2317,7 @@ schema:HealthPlanNetwork a rdfs:Class ;
 
 schema:HealthTopicContent a rdfs:Class ;
     rdfs:label "HealthTopicContent" ;
-    rdfs:comment """[[HealthTopicContent]] is [[WebContent]] that is about some aspect of a health topic, e.g. a condition, its symptoms or treatments. Such content may be comprised of several parts or sections and use different types of media. Multiple instances of [[WebContent]] (and hence [[HealthTopicContent]]) can be related using [[hasPart]] / [[isPartOf]] where there is some kind of content hierarchy, and their content described with [[about]] and [[mentions]] e.g. building upon the existing [[MedicalCondition]] vocabulary.\r
+    rdfs:comment """[[HealthTopicContent]] is [[WebContent]] that is about some aspect of a health topic, e.g. a condition, its symptoms or treatments. Such content may be comprised of several parts or sections and use different types of media. Multiple instances of [[WebContent]] (and hence [[HealthTopicContent]]) can be related using [[hasPart]] / [[isPartOf]] where there is some kind of content hierarchy, and their content described with [[about]] and [[mentions]] e.g. building upon the existing [[MedicalCondition]] vocabulary.
   """ ;
     rdfs:subClassOf schema:WebContent ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2374> .
@@ -2356,26 +2356,26 @@ schema:Hospital a rdfs:Class ;
 
 schema:Hostel a rdfs:Class ;
     rdfs:label "Hostel" ;
-    rdfs:comment """A hostel - cheap accommodation, often in shared dormitories.\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A hostel - cheap accommodation, often in shared dormitories.
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:LodgingBusiness .
 
 schema:Hotel a rdfs:Class ;
     rdfs:label "Hotel" ;
-    rdfs:comment """A hotel is an establishment that provides lodging paid on a short-term basis (source: Wikipedia, the free encyclopedia, see http://en.wikipedia.org/wiki/Hotel).\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A hotel is an establishment that provides lodging paid on a short-term basis (source: Wikipedia, the free encyclopedia, see http://en.wikipedia.org/wiki/Hotel).
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:LodgingBusiness ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
 
 schema:HotelRoom a rdfs:Class ;
     rdfs:label "HotelRoom" ;
-    rdfs:comment """A hotel room is a single room in a hotel.\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A hotel room is a single room in a hotel.
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:Room ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
@@ -2453,8 +2453,8 @@ schema:HyperTocEntry a rdfs:Class ;
 
 schema:IPTCDigitalSourceEnumeration a rdfs:Class ;
     rdfs:label "IPTCDigitalSourceEnumeration" ;
-    rdfs:comment """<a href="https://www.iptc.org/">IPTC</a> "Digital Source" codes for use with the [[digitalSourceType]] property, providing information about the source for a digital media object.\r
-In general these codes are not declared here to be mutually exclusive, although some combinations would be contradictory if applied simultaneously, or might be considered mutually incompatible by upstream maintainers of the definitions. See the IPTC <a href="https://www.iptc.org/std/photometadata/documentation/userguide/">documentation</a>\r
+    rdfs:comment """<a href="https://www.iptc.org/">IPTC</a> "Digital Source" codes for use with the [[digitalSourceType]] property, providing information about the source for a digital media object.
+In general these codes are not declared here to be mutually exclusive, although some combinations would be contradictory if applied simultaneously, or might be considered mutually incompatible by upstream maintainers of the definitions. See the IPTC <a href="https://www.iptc.org/std/photometadata/documentation/userguide/">documentation</a>
  for <a href="https://cv.iptc.org/newscodes/digitalsourcetype/">detailed definitions</a> of all terms.""" ;
     rdfs:subClassOf schema:MediaEnumeration ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/3392> .
@@ -2519,7 +2519,7 @@ schema:IncentiveType a rdfs:Class ;
 
 schema:IndividualPhysician a rdfs:Class ;
     rdfs:label "IndividualPhysician" ;
-    rdfs:comment """An individual medical practitioner. For their official address use [[address]], for affiliations to hospitals use [[hospitalAffiliation]]. \r
+    rdfs:comment """An individual medical practitioner. For their official address use [[address]], for affiliations to hospitals use [[hospitalAffiliation]]. 
 The [[practicesAt]] property can be used to indicate [[MedicalOrganization]] hospitals, clinics, pharmacies etc. where this physician practices.""" ;
     rdfs:subClassOf schema:Physician .
 
@@ -2684,10 +2684,10 @@ schema:Language a rdfs:Class ;
 
 schema:LearningResource a rdfs:Class ;
     rdfs:label "LearningResource" ;
-    rdfs:comment """The LearningResource type can be used to indicate [[CreativeWork]]s (whether physical or digital) that have a particular and explicit orientation towards learning, education, skill acquisition, and other educational purposes.\r
-\r
-[[LearningResource]] is expected to be used as an addition to a primary type such as [[Book]], [[VideoObject]], [[Product]] etc.\r
-\r
+    rdfs:comment """The LearningResource type can be used to indicate [[CreativeWork]]s (whether physical or digital) that have a particular and explicit orientation towards learning, education, skill acquisition, and other educational purposes.
+
+[[LearningResource]] is expected to be used as an addition to a primary type such as [[Book]], [[VideoObject]], [[Product]] etc.
+
 [[EducationEvent]] serves a similar purpose for event-like things (e.g. a [[Trip]]). A [[LearningResource]] may be created as a result of an [[EducationEvent]], for example by recording one.""" ;
     rdfs:subClassOf schema:CreativeWork ;
     schema:isPartOf <https://pending.schema.org> ;
@@ -2937,9 +2937,9 @@ schema:MediaObject a rdfs:Class ;
 
 schema:MediaReview a rdfs:Class ;
     rdfs:label "MediaReview" ;
-    rdfs:comment """A [[MediaReview]] is a more specialized form of Review dedicated to the evaluation of media content online, typically in the context of fact-checking and misinformation.\r
-    For more general reviews of media in the broader sense, use [[UserReview]], [[CriticReview]] or other [[Review]] types. This definition is\r
-    a work in progress. While the [[MediaManipulationRatingEnumeration]] list reflects significant community review amongst fact-checkers and others working\r
+    rdfs:comment """A [[MediaReview]] is a more specialized form of Review dedicated to the evaluation of media content online, typically in the context of fact-checking and misinformation.
+    For more general reviews of media in the broader sense, use [[UserReview]], [[CriticReview]] or other [[Review]] types. This definition is
+    a work in progress. While the [[MediaManipulationRatingEnumeration]] list reflects significant community review amongst fact-checkers and others working
     to combat misinformation, the specific structures for representing media objects, their versions and publication context, are still evolving. Similarly, best practices for the relationship between [[MediaReview]] and [[ClaimReview]] markup have not yet been finalized.""" ;
     rdfs:subClassOf schema:Review ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
@@ -3222,9 +3222,9 @@ schema:MedicineSystem a rdfs:Class ;
 
 schema:MeetingRoom a rdfs:Class ;
     rdfs:label "MeetingRoom" ;
-    rdfs:comment """A meeting room, conference room, or conference hall is a room provided for singular events such as business conferences and meetings (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Conference_hall">http://en.wikipedia.org/wiki/Conference_hall</a>).\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A meeting room, conference room, or conference hall is a room provided for singular events such as business conferences and meetings (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Conference_hall">http://en.wikipedia.org/wiki/Conference_hall</a>).
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:Room ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
@@ -3346,9 +3346,9 @@ schema:Mosque a rdfs:Class ;
 
 schema:Motel a rdfs:Class ;
     rdfs:label "Motel" ;
-    rdfs:comment """A motel.\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A motel.
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:LodgingBusiness .
 
@@ -3523,9 +3523,9 @@ schema:Nerve a rdfs:Class ;
 
 schema:NewsArticle a rdfs:Class ;
     rdfs:label "NewsArticle" ;
-    rdfs:comment """A NewsArticle is an article whose content reports news, or provides background context and supporting materials for understanding the news.\r
-\r
-A more detailed overview of [schema.org News markup](/docs/news.html) is also available.\r
+    rdfs:comment """A NewsArticle is an article whose content reports news, or provides background context and supporting materials for understanding the news.
+
+A more detailed overview of [schema.org News markup](/docs/news.html) is also available.
 """ ;
     rdfs:subClassOf schema:Article ;
     schema:contributor <https://schema.org/docs/collab/TP>,
@@ -3578,11 +3578,11 @@ schema:NutritionInformation a rdfs:Class ;
 
 schema:Observation a rdfs:Class ;
     rdfs:label "Observation" ;
-    rdfs:comment """Instances of the class [[Observation]] are used to specify observations about an entity at a particular time. The principal properties of an [[Observation]] are [[observationAbout]], [[measuredProperty]], [[statType]], [[value] and [[observationDate]]  and [[measuredProperty]]. Some but not all Observations represent a [[QuantitativeValue]]. Quantitative observations can be about a [[StatisticalVariable]], which is an abstract specification about which we can make observations that are grounded at a particular location and time.\r
-\r
-Observations can also encode a subset of simple RDF-like statements (its observationAbout, a StatisticalVariable, defining the measuredPoperty; its observationAbout property indicating the entity the statement is about, and [[value]] )\r
-\r
-In the context of a quantitative knowledge graph, typical properties could include [[measuredProperty]], [[observationAbout]], [[observationDate]], [[value]], [[unitCode]], [[unitText]], [[measurementMethod]].\r
+    rdfs:comment """Instances of the class [[Observation]] are used to specify observations about an entity at a particular time. The principal properties of an [[Observation]] are [[observationAbout]], [[measuredProperty]], [[statType]], [[value] and [[observationDate]]  and [[measuredProperty]]. Some but not all Observations represent a [[QuantitativeValue]]. Quantitative observations can be about a [[StatisticalVariable]], which is an abstract specification about which we can make observations that are grounded at a particular location and time.
+
+Observations can also encode a subset of simple RDF-like statements (its observationAbout, a StatisticalVariable, defining the measuredPoperty; its observationAbout property indicating the entity the statement is about, and [[value]] )
+
+In the context of a quantitative knowledge graph, typical properties could include [[measuredProperty]], [[observationAbout]], [[observationDate]], [[value]], [[unitCode]], [[unitText]], [[measurementMethod]].
     """ ;
     rdfs:subClassOf schema:Intangible,
         schema:QuantitativeValue ;
@@ -3627,9 +3627,9 @@ schema:OfferCatalog a rdfs:Class ;
 
 schema:OfferForLease a rdfs:Class ;
     rdfs:label "OfferForLease" ;
-    rdfs:comment """An [[OfferForLease]] in Schema.org represents an [[Offer]] to lease out something, i.e. an [[Offer]] whose\r
-  [[businessFunction]] is [lease out](http://purl.org/goodrelations/v1#LeaseOut.). See [Good Relations](https://en.wikipedia.org/wiki/GoodRelations) for\r
-  background on the underlying concepts.\r
+    rdfs:comment """An [[OfferForLease]] in Schema.org represents an [[Offer]] to lease out something, i.e. an [[Offer]] whose
+  [[businessFunction]] is [lease out](http://purl.org/goodrelations/v1#LeaseOut.). See [Good Relations](https://en.wikipedia.org/wiki/GoodRelations) for
+  background on the underlying concepts.
   """ ;
     rdfs:subClassOf schema:Offer ;
     schema:isPartOf <https://pending.schema.org> ;
@@ -3637,9 +3637,9 @@ schema:OfferForLease a rdfs:Class ;
 
 schema:OfferForPurchase a rdfs:Class ;
     rdfs:label "OfferForPurchase" ;
-    rdfs:comment """An [[OfferForPurchase]] in Schema.org represents an [[Offer]] to sell something, i.e. an [[Offer]] whose\r
-  [[businessFunction]] is [sell](http://purl.org/goodrelations/v1#Sell.). See [Good Relations](https://en.wikipedia.org/wiki/GoodRelations) for\r
-  background on the underlying concepts.\r
+    rdfs:comment """An [[OfferForPurchase]] in Schema.org represents an [[Offer]] to sell something, i.e. an [[Offer]] whose
+  [[businessFunction]] is [sell](http://purl.org/goodrelations/v1#Sell.). See [Good Relations](https://en.wikipedia.org/wiki/GoodRelations) for
+  background on the underlying concepts.
   """ ;
     rdfs:subClassOf schema:Offer ;
     schema:isPartOf <https://pending.schema.org> ;
@@ -3652,17 +3652,17 @@ schema:OfferItemCondition a rdfs:Class ;
 
 schema:OfferShippingDetails a rdfs:Class ;
     rdfs:label "OfferShippingDetails" ;
-    rdfs:comment """OfferShippingDetails represents information about shipping destinations.\r
-\r
-Multiple of these entities can be used to represent different shipping rates for different destinations:\r
-\r
-One entity for Alaska/Hawaii. A different one for continental US. A different one for all France.\r
-\r
-Multiple of these entities can be used to represent different shipping costs and delivery times.\r
-\r
-Two entities that are identical but differ in rate and time:\r
-\r
-E.g. Cheaper and slower: $5 in 5-7 days\r
+    rdfs:comment """OfferShippingDetails represents information about shipping destinations.
+
+Multiple of these entities can be used to represent different shipping rates for different destinations:
+
+One entity for Alaska/Hawaii. A different one for continental US. A different one for all France.
+
+Multiple of these entities can be used to represent different shipping costs and delivery times.
+
+Two entities that are identical but differ in rate and time:
+
+E.g. Cheaper and slower: $5 in 5-7 days
 or Fast and expensive: $15 in 1-2 days.""" ;
     rdfs:subClassOf schema:StructuredValue ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2506> .
@@ -3697,8 +3697,8 @@ schema:OnlineStore a rdfs:Class ;
 
 schema:OpeningHoursSpecification a rdfs:Class ;
     rdfs:label "OpeningHoursSpecification" ;
-    rdfs:comment """A structured value providing information about the opening hours of a place or a certain service inside a place.\\n\\n\r
-The place is __open__ if the [[opens]] property is specified, and __closed__ otherwise.\\n\\nIf the value for the [[closes]] property is less than the value for the [[opens]] property then the hour range is assumed to span over the next day.\r
+    rdfs:comment """A structured value providing information about the opening hours of a place or a certain service inside a place.\\n\\n
+The place is __open__ if the [[opens]] property is specified, and __closed__ otherwise.\\n\\nIf the value for the [[closes]] property is less than the value for the [[opens]] property then the hour range is assumed to span over the next day.
       """ ;
     rdfs:subClassOf schema:StructuredValue ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
@@ -4168,8 +4168,8 @@ schema:ProductCollection a rdfs:Class ;
 
 schema:ProductGroup a rdfs:Class ;
     rdfs:label "ProductGroup" ;
-    rdfs:comment """A ProductGroup represents a group of [[Product]]s that vary only in certain well-described ways, such as by [[size]], [[color]], [[material]] etc.\r
-\r
+    rdfs:comment """A ProductGroup represents a group of [[Product]]s that vary only in certain well-described ways, such as by [[size]], [[color]], [[material]] etc.
+
 While a ProductGroup itself is not directly offered for sale, the various varying products that it represents can be. The ProductGroup serves as a prototype or template, standing in for all of the products who have an [[isVariantOf]] relationship to it. As such, properties (including additional types) can be applied to the ProductGroup to represent characteristics shared by each of the (possibly very many) variants. Properties that reference a ProductGroup are not included in this mechanism; neither are the following specific properties [[variesBy]], [[hasVariant]], [[url]]. """ ;
     rdfs:subClassOf schema:Product,
         cmns-cls:Classifier,
@@ -4198,8 +4198,8 @@ schema:ProductReturnPolicy a rdfs:Class ;
 
 schema:ProfessionalService a rdfs:Class ;
     rdfs:label "ProfessionalService" ;
-    rdfs:comment """Original definition: "provider of professional services."\\n\\nThe general [[ProfessionalService]] type for local businesses was deprecated due to confusion with [[Service]]. For reference, the types that it included were: [[Dentist]],\r
-        [[AccountingService]], [[Attorney]], [[Notary]], as well as types for several kinds of [[HomeAndConstructionBusiness]]: [[Electrician]], [[GeneralContractor]],\r
+    rdfs:comment """Original definition: "provider of professional services."\\n\\nThe general [[ProfessionalService]] type for local businesses was deprecated due to confusion with [[Service]]. For reference, the types that it included were: [[Dentist]],
+        [[AccountingService]], [[Attorney]], [[Notary]], as well as types for several kinds of [[HomeAndConstructionBusiness]]: [[Electrician]], [[GeneralContractor]],
         [[HousePainter]], [[Locksmith]], [[Plumber]], [[RoofingContractor]]. [[LegalService]] was introduced as a more inclusive supertype of [[Attorney]].""" ;
     rdfs:subClassOf schema:LocalBusiness .
 
@@ -4215,8 +4215,8 @@ schema:ProgramMembership a rdfs:Class ;
 
 schema:Project a rdfs:Class ;
     rdfs:label "Project" ;
-    rdfs:comment """An enterprise (potentially individual but typically collaborative), planned to achieve a particular aim.\r
-Use properties from [[Organization]], [[subOrganization]]/[[parentOrganization]] to indicate project sub-structures. \r
+    rdfs:comment """An enterprise (potentially individual but typically collaborative), planned to achieve a particular aim.
+Use properties from [[Organization]], [[subOrganization]]/[[parentOrganization]] to indicate project sub-structures. 
    """ ;
     rdfs:subClassOf schema:Organization ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/383>,
@@ -4237,7 +4237,7 @@ schema:Property a rdfs:Class ;
 
 schema:PropertyValue a rdfs:Class ;
     rdfs:label "PropertyValue" ;
-    rdfs:comment """A property-value pair, e.g. representing a feature of a product or place. Use the 'name' property for the name of the property. If there is an additional human-readable version of the value, put that into the 'description' property.\\n\\n Always use specific schema.org properties when a) they exist and b) you can populate them. Using PropertyValue as a substitute will typically not trigger the same effect as using the original, specific property.\r
+    rdfs:comment """A property-value pair, e.g. representing a feature of a product or place. Use the 'name' property for the name of the property. If there is an additional human-readable version of the value, put that into the 'description' property.\\n\\n Always use specific schema.org properties when a) they exist and b) you can populate them. Using PropertyValue as a substitute will typically not trigger the same effect as using the original, specific property.
     """ ;
     rdfs:subClassOf schema:StructuredValue ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
@@ -4418,8 +4418,8 @@ schema:RealEstateAgent a rdfs:Class ;
 
 schema:RealEstateListing a rdfs:Class ;
     rdfs:label "RealEstateListing" ;
-    rdfs:comment """A [[RealEstateListing]] is a listing that describes one or more real-estate [[Offer]]s (whose [[businessFunction]] is typically to lease out, or to sell).\r
-  The [[RealEstateListing]] type itself represents the overall listing, as manifested in some [[WebPage]].\r
+    rdfs:comment """A [[RealEstateListing]] is a listing that describes one or more real-estate [[Offer]]s (whose [[businessFunction]] is typically to lease out, or to sell).
+  The [[RealEstateListing]] type itself represents the overall listing, as manifested in some [[WebPage]].
   """ ;
     rdfs:subClassOf schema:WebPage ;
     schema:isPartOf <https://pending.schema.org> ;
@@ -4502,14 +4502,14 @@ schema:Report a rdfs:Class ;
 
 schema:ReportageNewsArticle a rdfs:Class ;
     rdfs:label "ReportageNewsArticle" ;
-    rdfs:comment """The [[ReportageNewsArticle]] type is a subtype of [[NewsArticle]] representing\r
- news articles which are the result of journalistic news reporting conventions.\r
-\r
-In practice many news publishers produce a wide variety of article types, many of which might be considered a [[NewsArticle]] but not a [[ReportageNewsArticle]]. For example, opinion pieces, reviews, analysis, sponsored or satirical articles, or articles that combine several of these elements.\r
-\r
-The [[ReportageNewsArticle]] type is based on a stricter ideal for "news" as a work of journalism, with articles based on factual information either observed or verified by the author, or reported and verified from knowledgeable sources.  This often includes perspectives from multiple viewpoints on a particular issue (distinguishing news reports from public relations or propaganda).  News reports in the [[ReportageNewsArticle]] sense de-emphasize the opinion of the author, with commentary and value judgements typically expressed elsewhere.\r
-\r
-A [[ReportageNewsArticle]] which goes deeper into analysis can also be marked with an additional type of [[AnalysisNewsArticle]].\r
+    rdfs:comment """The [[ReportageNewsArticle]] type is a subtype of [[NewsArticle]] representing
+ news articles which are the result of journalistic news reporting conventions.
+
+In practice many news publishers produce a wide variety of article types, many of which might be considered a [[NewsArticle]] but not a [[ReportageNewsArticle]]. For example, opinion pieces, reviews, analysis, sponsored or satirical articles, or articles that combine several of these elements.
+
+The [[ReportageNewsArticle]] type is based on a stricter ideal for "news" as a work of journalism, with articles based on factual information either observed or verified by the author, or reported and verified from knowledgeable sources.  This often includes perspectives from multiple viewpoints on a particular issue (distinguishing news reports from public relations or propaganda).  News reports in the [[ReportageNewsArticle]] sense de-emphasize the opinion of the author, with commentary and value judgements typically expressed elsewhere.
+
+A [[ReportageNewsArticle]] which goes deeper into analysis can also be marked with an additional type of [[AnalysisNewsArticle]].
 """ ;
     rdfs:subClassOf schema:NewsArticle ;
     schema:contributor <https://schema.org/docs/collab/TP> ;
@@ -4579,9 +4579,9 @@ schema:Residence a rdfs:Class ;
 
 schema:Resort a rdfs:Class ;
     rdfs:label "Resort" ;
-    rdfs:comment """A resort is a place used for relaxation or recreation, attracting visitors for holidays or vacations. Resorts are places, towns or sometimes commercial establishments operated by a single company (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Resort">http://en.wikipedia.org/wiki/Resort</a>).\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A resort is a place used for relaxation or recreation, attracting visitors for holidays or vacations. Resorts are places, towns or sometimes commercial establishments operated by a single company (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Resort">http://en.wikipedia.org/wiki/Resort</a>).
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
     """ ;
     rdfs:subClassOf schema:LodgingBusiness ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
@@ -4659,9 +4659,9 @@ schema:RoofingContractor a rdfs:Class ;
 
 schema:Room a rdfs:Class ;
     rdfs:label "Room" ;
-    rdfs:comment """A room is a distinguishable space within a structure, usually separated from other spaces by interior walls (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Room">http://en.wikipedia.org/wiki/Room</a>).\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A room is a distinguishable space within a structure, usually separated from other spaces by interior walls (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Room">http://en.wikipedia.org/wiki/Room</a>).
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:Accommodation ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
@@ -4697,8 +4697,8 @@ schema:SatiricalArticle a rdfs:Class ;
 
 schema:Schedule a rdfs:Class ;
     rdfs:label "Schedule" ;
-    rdfs:comment """A schedule defines a repeating time period used to describe a regularly occurring [[Event]]. At a minimum a schedule will specify [[repeatFrequency]] which describes the interval between occurrences of the event. Additional information can be provided to specify the schedule more precisely.\r
-      This includes identifying the day(s) of the week or month when the recurring event will take place, in addition to its start and end time. Schedules may also\r
+    rdfs:comment """A schedule defines a repeating time period used to describe a regularly occurring [[Event]]. At a minimum a schedule will specify [[repeatFrequency]] which describes the interval between occurrences of the event. Additional information can be provided to specify the schedule more precisely.
+      This includes identifying the day(s) of the week or month when the recurring event will take place, in addition to its start and end time. Schedules may also
       have start and end dates to indicate when they are active, e.g. to define a limited calendar of events.""" ;
     rdfs:subClassOf schema:Intangible ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1457> .
@@ -4944,41 +4944,41 @@ schema:SpeakableSpecification a rdfs:Class ;
 
 schema:SpecialAnnouncement a rdfs:Class ;
     rdfs:label "SpecialAnnouncement" ;
-    rdfs:comment """A SpecialAnnouncement combines a simple date-stamped textual information update\r
-      with contextualized Web links and other structured data.  It represents an information update made by a\r
-      locally-oriented organization, for example schools, pharmacies, healthcare providers,  community groups, police,\r
-      local government.\r
-\r
-For work in progress guidelines on Coronavirus-related markup see [this doc](https://docs.google.com/document/d/14ikaGCKxo50rRM7nvKSlbUpjyIk2WMQd3IkB1lItlrM/edit#).\r
-\r
-The motivating scenario for SpecialAnnouncement is the [Coronavirus pandemic](https://en.wikipedia.org/wiki/2019%E2%80%9320_coronavirus_pandemic), and the initial vocabulary is oriented to this urgent situation. Schema.org\r
-expect to improve the markup iteratively as it is deployed and as feedback emerges from use. In addition to our\r
-usual [Github entry](https://github.com/schemaorg/schemaorg/issues/2490), feedback comments can also be provided in [this document](https://docs.google.com/document/d/1fpdFFxk8s87CWwACs53SGkYv3aafSxz_DTtOQxMrBJQ/edit#).\r
-\r
-\r
-While this schema is designed to communicate urgent crisis-related information, it is not the same as an emergency warning technology like [CAP](https://en.wikipedia.org/wiki/Common_Alerting_Protocol), although there may be overlaps. The intent is to cover\r
-the kinds of everyday practical information being posted to existing websites during an emergency situation.\r
-\r
-Several kinds of information can be provided:\r
-\r
-We encourage the provision of "name", "text", "datePosted", "expires" (if appropriate), "category" and\r
-"url" as a simple baseline. It is important to provide a value for "category" where possible, most ideally as a well known\r
-URL from Wikipedia or Wikidata. In the case of the 2019-2020 Coronavirus pandemic, this should be "https://en.wikipedia.org/w/index.php?title=2019-20\\_coronavirus\\_pandemic" or "https://www.wikidata.org/wiki/Q81068910".\r
-\r
-For many of the possible properties, values can either be simple links or an inline description, depending on whether a summary is available. For a link, provide just the URL of the appropriate page as the property's value. For an inline description, use a [[WebContent]] type, and provide the url as a property of that, alongside at least a simple "[[text]]" summary of the page. It is\r
-unlikely that a single SpecialAnnouncement will need all of the possible properties simultaneously.\r
-\r
-We expect that in many cases the page referenced might contain more specialized structured data, e.g. contact info, [[openingHours]], [[Event]], [[FAQPage]] etc. By linking to those pages from a [[SpecialAnnouncement]] you can help make it clearer that the events are related to the situation (e.g. Coronavirus) indicated by the [[category]] property of the [[SpecialAnnouncement]].\r
-\r
-Many [[SpecialAnnouncement]]s will relate to particular regions and to identifiable local organizations. Use [[spatialCoverage]] for the region, and [[announcementLocation]] to indicate specific [[LocalBusiness]]es and [[CivicStructure]]s. If the announcement affects both a particular region and a specific location (for example, a library closure that serves an entire region), use both [[spatialCoverage]] and [[announcementLocation]].\r
-\r
-The [[about]] property can be used to indicate entities that are the focus of the announcement. We now recommend using [[about]] only\r
-for representing non-location entities (e.g. a [[Course]] or a [[RadioStation]]). For places, use [[announcementLocation]] and [[spatialCoverage]]. Consumers of this markup should be aware that the initial design encouraged the use of [[about]] for locations too.\r
-\r
-The basic content of [[SpecialAnnouncement]] is similar to that of an [RSS](https://en.wikipedia.org/wiki/RSS) or [Atom](https://en.wikipedia.org/wiki/Atom_(Web_standard)) feed. For publishers without such feeds, basic feed-like information can be shared by posting\r
-[[SpecialAnnouncement]] updates in a page, e.g. using JSON-LD. For sites with Atom/RSS functionality, you can point to a feed\r
-with the [[webFeed]] property. This can be a simple URL, or an inline [[DataFeed]] object, with [[encodingFormat]] providing\r
-media type information, e.g. "application/rss+xml" or "application/atom+xml".\r
+    rdfs:comment """A SpecialAnnouncement combines a simple date-stamped textual information update
+      with contextualized Web links and other structured data.  It represents an information update made by a
+      locally-oriented organization, for example schools, pharmacies, healthcare providers,  community groups, police,
+      local government.
+
+For work in progress guidelines on Coronavirus-related markup see [this doc](https://docs.google.com/document/d/14ikaGCKxo50rRM7nvKSlbUpjyIk2WMQd3IkB1lItlrM/edit#).
+
+The motivating scenario for SpecialAnnouncement is the [Coronavirus pandemic](https://en.wikipedia.org/wiki/2019%E2%80%9320_coronavirus_pandemic), and the initial vocabulary is oriented to this urgent situation. Schema.org
+expect to improve the markup iteratively as it is deployed and as feedback emerges from use. In addition to our
+usual [Github entry](https://github.com/schemaorg/schemaorg/issues/2490), feedback comments can also be provided in [this document](https://docs.google.com/document/d/1fpdFFxk8s87CWwACs53SGkYv3aafSxz_DTtOQxMrBJQ/edit#).
+
+
+While this schema is designed to communicate urgent crisis-related information, it is not the same as an emergency warning technology like [CAP](https://en.wikipedia.org/wiki/Common_Alerting_Protocol), although there may be overlaps. The intent is to cover
+the kinds of everyday practical information being posted to existing websites during an emergency situation.
+
+Several kinds of information can be provided:
+
+We encourage the provision of "name", "text", "datePosted", "expires" (if appropriate), "category" and
+"url" as a simple baseline. It is important to provide a value for "category" where possible, most ideally as a well known
+URL from Wikipedia or Wikidata. In the case of the 2019-2020 Coronavirus pandemic, this should be "https://en.wikipedia.org/w/index.php?title=2019-20\\_coronavirus\\_pandemic" or "https://www.wikidata.org/wiki/Q81068910".
+
+For many of the possible properties, values can either be simple links or an inline description, depending on whether a summary is available. For a link, provide just the URL of the appropriate page as the property's value. For an inline description, use a [[WebContent]] type, and provide the url as a property of that, alongside at least a simple "[[text]]" summary of the page. It is
+unlikely that a single SpecialAnnouncement will need all of the possible properties simultaneously.
+
+We expect that in many cases the page referenced might contain more specialized structured data, e.g. contact info, [[openingHours]], [[Event]], [[FAQPage]] etc. By linking to those pages from a [[SpecialAnnouncement]] you can help make it clearer that the events are related to the situation (e.g. Coronavirus) indicated by the [[category]] property of the [[SpecialAnnouncement]].
+
+Many [[SpecialAnnouncement]]s will relate to particular regions and to identifiable local organizations. Use [[spatialCoverage]] for the region, and [[announcementLocation]] to indicate specific [[LocalBusiness]]es and [[CivicStructure]]s. If the announcement affects both a particular region and a specific location (for example, a library closure that serves an entire region), use both [[spatialCoverage]] and [[announcementLocation]].
+
+The [[about]] property can be used to indicate entities that are the focus of the announcement. We now recommend using [[about]] only
+for representing non-location entities (e.g. a [[Course]] or a [[RadioStation]]). For places, use [[announcementLocation]] and [[spatialCoverage]]. Consumers of this markup should be aware that the initial design encouraged the use of [[about]] for locations too.
+
+The basic content of [[SpecialAnnouncement]] is similar to that of an [RSS](https://en.wikipedia.org/wiki/RSS) or [Atom](https://en.wikipedia.org/wiki/Atom_(Web_standard)) feed. For publishers without such feeds, basic feed-like information can be shared by posting
+[[SpecialAnnouncement]] updates in a page, e.g. using JSON-LD. For sites with Atom/RSS functionality, you can point to a feed
+with the [[webFeed]] property. This can be a simple URL, or an inline [[DataFeed]] object, with [[encodingFormat]] providing
+media type information, e.g. "application/rss+xml" or "application/atom+xml".
 """ ;
     rdfs:subClassOf schema:CreativeWork ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2490> .
@@ -5042,8 +5042,8 @@ schema:Statement a rdfs:Class ;
 
 schema:StatisticalPopulation a rdfs:Class ;
     rdfs:label "StatisticalPopulation" ;
-    rdfs:comment """A StatisticalPopulation is a set of instances of a certain given type that satisfy some set of constraints. The property [[populationType]] is used to specify the type. Any property that can be used on instances of that type can appear on the statistical population. For example, a [[StatisticalPopulation]] representing all [[Person]]s with a [[homeLocation]] of East Podunk California would be described by applying the appropriate [[homeLocation]] and [[populationType]] properties to a [[StatisticalPopulation]] item that stands for that set of people.\r
-The properties [[numConstraints]] and [[constraintProperty]] are used to specify which of the populations properties are used to specify the population. Note that the sense of "population" used here is the general sense of a statistical\r
+    rdfs:comment """A StatisticalPopulation is a set of instances of a certain given type that satisfy some set of constraints. The property [[populationType]] is used to specify the type. Any property that can be used on instances of that type can appear on the statistical population. For example, a [[StatisticalPopulation]] representing all [[Person]]s with a [[homeLocation]] of East Podunk California would be described by applying the appropriate [[homeLocation]] and [[populationType]] properties to a [[StatisticalPopulation]] item that stands for that set of people.
+The properties [[numConstraints]] and [[constraintProperty]] are used to specify which of the populations properties are used to specify the population. Note that the sense of "population" used here is the general sense of a statistical
 population, and does not imply that the population consists of people. For example, a [[populationType]] of [[Event]] or [[NewsArticle]] could be used. See also [[Observation]], where a [[populationType]] such as [[Person]] or [[Event]] can be indicated directly. In most cases it may be better to use [[StatisticalVariable]] instead of [[StatisticalPopulation]].""" ;
     rdfs:subClassOf schema:Intangible ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2291> .
@@ -5101,9 +5101,9 @@ schema:SubwayStation a rdfs:Class ;
 
 schema:Suite a rdfs:Class ;
     rdfs:label "Suite" ;
-    rdfs:comment """A suite in a hotel or other public accommodation, denotes a class of luxury accommodations, the key feature of which is multiple rooms (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Suite_(hotel)">http://en.wikipedia.org/wiki/Suite_(hotel)</a>).\r
-<br /><br />\r
-See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.\r
+    rdfs:comment """A suite in a hotel or other public accommodation, denotes a class of luxury accommodations, the key feature of which is multiple rooms (source: Wikipedia, the free encyclopedia, see <a href="http://en.wikipedia.org/wiki/Suite_(hotel)">http://en.wikipedia.org/wiki/Suite_(hotel)</a>).
+<br /><br />
+See also the <a href="/docs/hotels.html">dedicated document on the use of schema.org for marking up hotels and other forms of accommodations</a>.
 """ ;
     rdfs:subClassOf schema:Accommodation ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> .
@@ -5306,7 +5306,7 @@ schema:TouristAttraction a rdfs:Class ;
 
 schema:TouristDestination a rdfs:Class ;
     rdfs:label "TouristDestination" ;
-    rdfs:comment """A tourist destination. In principle any [[Place]] can be a [[TouristDestination]] from a [[City]], Region or [[Country]] to an [[AmusementPark]] or [[Hotel]]. This Type can be used on its own to describe a general [[TouristDestination]], or be used as an [[additionalType]] to add tourist relevant properties to any other [[Place]].  A [[TouristDestination]] is defined as a [[Place]] that contains, or is colocated with, one or more [[TouristAttraction]]s, often linked by a similar theme or interest to a particular [[touristType]]. The [UNWTO](http://www2.unwto.org/) defines Destination (main destination of a tourism trip) as the place visited that is central to the decision to take the trip.\r
+    rdfs:comment """A tourist destination. In principle any [[Place]] can be a [[TouristDestination]] from a [[City]], Region or [[Country]] to an [[AmusementPark]] or [[Hotel]]. This Type can be used on its own to describe a general [[TouristDestination]], or be used as an [[additionalType]] to add tourist relevant properties to any other [[Place]].  A [[TouristDestination]] is defined as a [[Place]] that contains, or is colocated with, one or more [[TouristAttraction]]s, often linked by a similar theme or interest to a particular [[touristType]]. The [UNWTO](http://www2.unwto.org/) defines Destination (main destination of a tourism trip) as the place visited that is central to the decision to take the trip.
   (See examples below.)""" ;
     rdfs:subClassOf schema:Place ;
     schema:contributor <https://schema.org/docs/collab/IIT-CNR.it>,
@@ -5321,7 +5321,7 @@ schema:TouristInformationCenter a rdfs:Class ;
 
 schema:TouristTrip a rdfs:Class ;
     rdfs:label "TouristTrip" ;
-    rdfs:comment """A tourist trip. A created itinerary of visits to one or more places of interest ([[TouristAttraction]]/[[TouristDestination]]) often linked by a similar theme, geographic area, or interest to a particular [[touristType]]. The [UNWTO](http://www2.unwto.org/) defines tourism trip as the Trip taken by visitors.\r
+    rdfs:comment """A tourist trip. A created itinerary of visits to one or more places of interest ([[TouristAttraction]]/[[TouristDestination]]) often linked by a similar theme, geographic area, or interest to a particular [[touristType]]. The [UNWTO](http://www2.unwto.org/) defines tourism trip as the Trip taken by visitors.
   (See examples below.)""" ;
     rdfs:subClassOf schema:Trip ;
     schema:contributor <https://schema.org/docs/collab/IIT-CNR.it>,
@@ -5629,7 +5629,7 @@ schema:WarrantyPromise a rdfs:Class ;
 
 schema:WarrantyScope a rdfs:Class ;
     rdfs:label "WarrantyScope" ;
-    rdfs:comment """A range of services that will be provided to a customer free of charge in case of a defect or malfunction of a product.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#Labor-BringIn\\n* http://purl.org/goodrelations/v1#PartsAndLabor-BringIn\\n* http://purl.org/goodrelations/v1#PartsAndLabor-PickUp\r
+    rdfs:comment """A range of services that will be provided to a customer free of charge in case of a defect or malfunction of a product.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#Labor-BringIn\\n* http://purl.org/goodrelations/v1#PartsAndLabor-BringIn\\n* http://purl.org/goodrelations/v1#PartsAndLabor-PickUp
       """ ;
     rdfs:subClassOf schema:Enumeration ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
@@ -6228,21 +6228,21 @@ schema:DataDrivenMediaDigitalSource a schema:IPTCDigitalSourceEnumeration ;
 
 schema:DecontextualizedContent a schema:MediaManipulationRatingEnumeration ;
     rdfs:label "DecontextualizedContent" ;
-    rdfs:comment """Content coded 'missing context' in a [[MediaReview]], considered in the context of how it was published or shared.\r
-\r
-For a [[VideoObject]] to be 'missing context': Presenting unaltered video in an inaccurate manner that misrepresents the footage. For example, using incorrect dates or locations, altering the transcript or sharing brief clips from a longer video to mislead viewers. (A video rated 'original' can also be missing context.)\r
-\r
-For an [[ImageObject]] to be 'missing context': Presenting unaltered images in an inaccurate manner to misrepresent the image and mislead the viewer. For example, a common tactic is using an unaltered image but saying it came from a different time or place. (An image rated 'original' can also be missing context.)\r
-\r
-For an [[ImageObject]] with embedded text to be 'missing context': An unaltered image presented in an inaccurate manner to misrepresent the image and mislead the viewer. For example, a common tactic is using an unaltered image but saying it came from a different time or place. (An 'original' image with inaccurate text would generally fall in this category.)\r
-\r
-For an [[AudioObject]] to be 'missing context': Unaltered audio presented in an inaccurate manner that misrepresents it. For example, using incorrect dates or locations, or sharing brief clips from a longer recording to mislead viewers. (Audio rated “original” can also be missing context.)\r
+    rdfs:comment """Content coded 'missing context' in a [[MediaReview]], considered in the context of how it was published or shared.
+
+For a [[VideoObject]] to be 'missing context': Presenting unaltered video in an inaccurate manner that misrepresents the footage. For example, using incorrect dates or locations, altering the transcript or sharing brief clips from a longer video to mislead viewers. (A video rated 'original' can also be missing context.)
+
+For an [[ImageObject]] to be 'missing context': Presenting unaltered images in an inaccurate manner to misrepresent the image and mislead the viewer. For example, a common tactic is using an unaltered image but saying it came from a different time or place. (An image rated 'original' can also be missing context.)
+
+For an [[ImageObject]] with embedded text to be 'missing context': An unaltered image presented in an inaccurate manner to misrepresent the image and mislead the viewer. For example, a common tactic is using an unaltered image but saying it came from a different time or place. (An 'original' image with inaccurate text would generally fall in this category.)
+
+For an [[AudioObject]] to be 'missing context': Unaltered audio presented in an inaccurate manner that misrepresents it. For example, using incorrect dates or locations, or sharing brief clips from a longer recording to mislead viewers. (Audio rated “original” can also be missing context.)
 """ ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
 
 schema:DefinitiveLegalValue a schema:LegalValueLevel ;
     rdfs:label "DefinitiveLegalValue" ;
-    rdfs:comment """Indicates a document for which the text is conclusively what the law says and is legally binding. (e.g. The digitally signed version of an Official Journal.)\r
+    rdfs:comment """Indicates a document for which the text is conclusively what the law says and is legally binding. (e.g. The digitally signed version of an Official Journal.)
   Something "Definitive" is considered to be also [[AuthoritativeLegalValue]].""" ;
     skos:exactMatch eli:LegalValue-definitive ;
     schema:contributor <https://schema.org/docs/collab/ELI> ;
@@ -6412,15 +6412,15 @@ schema:Ear a schema:PhysicalExam ;
 
 schema:EditedOrCroppedContent a schema:MediaManipulationRatingEnumeration ;
     rdfs:label "EditedOrCroppedContent" ;
-    rdfs:comment """Content coded 'edited or cropped content' in a [[MediaReview]], considered in the context of how it was published or shared.\r
-\r
-For a [[VideoObject]] to be 'edited or cropped content': The video has been edited or rearranged. This category applies to time edits, including editing multiple videos together to alter the story being told or editing out large portions from a video.\r
-\r
-For an [[ImageObject]] to be 'edited or cropped content': Presenting a part of an image from a larger whole to mislead the viewer.\r
-\r
-For an [[ImageObject]] with embedded text to be 'edited or cropped content': Presenting a part of an image from a larger whole to mislead the viewer.\r
-\r
-For an [[AudioObject]] to be 'edited or cropped content': The audio has been edited or rearranged. This category applies to time edits, including editing multiple audio clips together to alter the story being told or editing out large portions from the recording.\r
+    rdfs:comment """Content coded 'edited or cropped content' in a [[MediaReview]], considered in the context of how it was published or shared.
+
+For a [[VideoObject]] to be 'edited or cropped content': The video has been edited or rearranged. This category applies to time edits, including editing multiple videos together to alter the story being told or editing out large portions from a video.
+
+For an [[ImageObject]] to be 'edited or cropped content': Presenting a part of an image from a larger whole to mislead the viewer.
+
+For an [[ImageObject]] with embedded text to be 'edited or cropped content': Presenting a part of an image from a larger whole to mislead the viewer.
+
+For an [[AudioObject]] to be 'edited or cropped content': The audio has been edited or rearranged. This category applies to time edits, including editing multiple audio clips together to alter the story being told or editing out large portions from the recording.
 """ ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
 
@@ -7464,15 +7464,15 @@ schema:OrderReturned a schema:OrderStatus ;
 
 schema:OriginalMediaContent a schema:MediaManipulationRatingEnumeration ;
     rdfs:label "OriginalMediaContent" ;
-    rdfs:comment """Content coded 'as original media content' in a [[MediaReview]], considered in the context of how it was published or shared.\r
-\r
-For a [[VideoObject]] to be 'original': No evidence the footage has been misleadingly altered or manipulated, though it may contain false or misleading claims.\r
-\r
-For an [[ImageObject]] to be 'original': No evidence the image has been misleadingly altered or manipulated, though it may still contain false or misleading claims.\r
-\r
-For an [[ImageObject]] with embedded text to be 'original': No evidence the image has been misleadingly altered or manipulated, though it may still contain false or misleading claims.\r
-\r
-For an [[AudioObject]] to be 'original': No evidence the audio has been misleadingly altered or manipulated, though it may contain false or misleading claims.\r
+    rdfs:comment """Content coded 'as original media content' in a [[MediaReview]], considered in the context of how it was published or shared.
+
+For a [[VideoObject]] to be 'original': No evidence the footage has been misleadingly altered or manipulated, though it may contain false or misleading claims.
+
+For an [[ImageObject]] to be 'original': No evidence the image has been misleadingly altered or manipulated, though it may still contain false or misleading claims.
+
+For an [[ImageObject]] with embedded text to be 'original': No evidence the image has been misleadingly altered or manipulated, though it may still contain false or misleading claims.
+
+For an [[AudioObject]] to be 'original': No evidence the audio has been misleadingly altered or manipulated, though it may contain false or misleading claims.
 """ ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
 
@@ -7521,7 +7521,7 @@ schema:Paperback a schema:BookFormatType ;
 
 schema:ParcelService a schema:DeliveryMethod ;
     rdfs:label "ParcelService" ;
-    rdfs:comment """A private parcel service as the delivery mode available for a certain offer.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#DHL\\n* http://purl.org/goodrelations/v1#FederalExpress\\n* http://purl.org/goodrelations/v1#UPS\r
+    rdfs:comment """A private parcel service as the delivery mode available for a certain offer.\\n\\nCommonly used values:\\n\\n* http://purl.org/goodrelations/v1#DHL\\n* http://purl.org/goodrelations/v1#FederalExpress\\n* http://purl.org/goodrelations/v1#UPS
       """ ;
     schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/> .
 
@@ -7942,15 +7942,15 @@ schema:SalePrice a schema:PriceTypeEnumeration ;
 
 schema:SatireOrParodyContent a schema:MediaManipulationRatingEnumeration ;
     rdfs:label "SatireOrParodyContent" ;
-    rdfs:comment """Content coded 'satire or parody content' in a [[MediaReview]], considered in the context of how it was published or shared.\r
-\r
-For a [[VideoObject]] to be 'satire or parody content': A video that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)\r
-\r
-For an [[ImageObject]] to be 'satire or parody content': An image that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)\r
-\r
-For an [[ImageObject]] with embedded text to be 'satire or parody content': An image that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)\r
-\r
-For an [[AudioObject]] to be 'satire or parody content': Audio that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)\r
+    rdfs:comment """Content coded 'satire or parody content' in a [[MediaReview]], considered in the context of how it was published or shared.
+
+For a [[VideoObject]] to be 'satire or parody content': A video that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)
+
+For an [[ImageObject]] to be 'satire or parody content': An image that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)
+
+For an [[ImageObject]] with embedded text to be 'satire or parody content': An image that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)
+
+For an [[AudioObject]] to be 'satire or parody content': Audio that was created as political or humorous commentary and is presented in that context. (Reshares of satire/parody content that do not include relevant context are more likely to fall under the “missing context” rating.)
 """ ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
 
@@ -8050,15 +8050,15 @@ schema:SpokenWordAlbum a schema:MusicAlbumProductionType ;
 
 schema:StagedContent a schema:MediaManipulationRatingEnumeration ;
     rdfs:label "StagedContent" ;
-    rdfs:comment """Content coded 'staged content' in a [[MediaReview]], considered in the context of how it was published or shared.\r
-\r
-For a [[VideoObject]] to be 'staged content': A video that has been created using actors or similarly contrived.\r
-\r
-For an [[ImageObject]] to be 'staged content': An image that was created using actors or similarly contrived, such as a screenshot of a fake tweet.\r
-\r
-For an [[ImageObject]] with embedded text to be 'staged content': An image that was created using actors or similarly contrived, such as a screenshot of a fake tweet.\r
-\r
-For an [[AudioObject]] to be 'staged content': Audio that has been created using actors or similarly contrived.\r
+    rdfs:comment """Content coded 'staged content' in a [[MediaReview]], considered in the context of how it was published or shared.
+
+For a [[VideoObject]] to be 'staged content': A video that has been created using actors or similarly contrived.
+
+For an [[ImageObject]] to be 'staged content': An image that was created using actors or similarly contrived, such as a screenshot of a fake tweet.
+
+For an [[ImageObject]] with embedded text to be 'staged content': An image that was created using actors or similarly contrived, such as a screenshot of a fake tweet.
+
+For an [[AudioObject]] to be 'staged content': Audio that has been created using actors or similarly contrived.
 """ ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
 
@@ -8186,15 +8186,15 @@ schema:TrainedAlgorithmicMediaDigitalSource a schema:IPTCDigitalSourceEnumeratio
 
 schema:TransformedContent a schema:MediaManipulationRatingEnumeration ;
     rdfs:label "TransformedContent" ;
-    rdfs:comment """Content coded 'transformed content' in a [[MediaReview]], considered in the context of how it was published or shared.\r
-\r
-For a [[VideoObject]] to be 'transformed content':  or all of the video has been manipulated to transform the footage itself. This category includes using tools like the Adobe Suite to change the speed of the video, add or remove visual elements or dub audio. Deepfakes are also a subset of transformation.\r
-\r
-For an [[ImageObject]] to be 'transformed content': Adding or deleting visual elements to give the image a different meaning with the intention to mislead.\r
-\r
-For an [[ImageObject]] with embedded text to be 'transformed content': Adding or deleting visual elements to give the image a different meaning with the intention to mislead.\r
-\r
-For an [[AudioObject]] to be 'transformed content': Part or all of the audio has been manipulated to alter the words or sounds, or the audio has been synthetically generated, such as to create a sound-alike voice.\r
+    rdfs:comment """Content coded 'transformed content' in a [[MediaReview]], considered in the context of how it was published or shared.
+
+For a [[VideoObject]] to be 'transformed content':  or all of the video has been manipulated to transform the footage itself. This category includes using tools like the Adobe Suite to change the speed of the video, add or remove visual elements or dub audio. Deepfakes are also a subset of transformation.
+
+For an [[ImageObject]] to be 'transformed content': Adding or deleting visual elements to give the image a different meaning with the intention to mislead.
+
+For an [[ImageObject]] with embedded text to be 'transformed content': Adding or deleting visual elements to give the image a different meaning with the intention to mislead.
+
+For an [[AudioObject]] to be 'transformed content': Part or all of the audio has been manipulated to alter the words or sounds, or the audio has been synthetically generated, such as to create a sound-alike voice.
 """ ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/2450> .
 
@@ -8841,7 +8841,7 @@ schema:additionalNumberOfGuests a rdf:Property ;
 
 schema:additionalProperty a rdf:Property ;
     rdfs:label "additionalProperty" ;
-    rdfs:comment """A property-value pair representing an additional characteristic of the entity, e.g. a product feature or another characteristic for which there is no matching property in schema.org.\\n\\nNote: Publishers should be aware that applications designed to use specific schema.org properties (e.g. https://schema.org/width, https://schema.org/color, https://schema.org/gtin13, ...) will typically expect such data to be provided using those properties, rather than using the generic property/value mechanism.\r
+    rdfs:comment """A property-value pair representing an additional characteristic of the entity, e.g. a product feature or another characteristic for which there is no matching property in schema.org.\\n\\nNote: Publishers should be aware that applications designed to use specific schema.org properties (e.g. https://schema.org/width, https://schema.org/color, https://schema.org/gtin13, ...) will typically expect such data to be provided using those properties, rather than using the generic property/value mechanism.
 """ ;
     schema:domainIncludes schema:MerchantReturnPolicy,
         schema:Offer,
@@ -8853,7 +8853,7 @@ schema:additionalProperty a rdf:Property ;
 
 schema:additionalType a rdf:Property ;
     rdfs:label "additionalType" ;
-    rdfs:comment """An additional type for the item, typically used for adding more specific types from external vocabularies in microdata syntax. This is a relationship between something and a class that the thing is in. Typically the value is a URI-identified RDF class, and in this case corresponds to the\r
+    rdfs:comment """An additional type for the item, typically used for adding more specific types from external vocabularies in microdata syntax. This is a relationship between something and a class that the thing is in. Typically the value is a URI-identified RDF class, and in this case corresponds to the
     use of rdf:type in RDF. Text values can be used sparingly, for cases where useful information can be added without their being an appropriate schema to reference. In the case of text values, the class label should follow the schema.org <a href="https://schema.org/docs/styleguide.html">style guide</a>.""" ;
     rdfs:subPropertyOf rdf:type ;
     schema:domainIncludes schema:Thing ;
@@ -9317,8 +9317,8 @@ schema:articleSection a rdf:Property ;
 
 schema:artist a rdf:Property ;
     rdfs:label "artist" ;
-    rdfs:comment """The primary artist for a work\r
-    	in a medium other than pencils or digital line art--for example, if the\r
+    rdfs:comment """The primary artist for a work
+    	in a medium other than pencils or digital line art--for example, if the
     	primary artwork is done in watercolors or digital paints.""" ;
     schema:domainIncludes schema:ComicIssue,
         schema:ComicStory,
@@ -9328,9 +9328,9 @@ schema:artist a rdf:Property ;
 
 schema:asin a rdf:Property ;
     rdfs:label "asin" ;
-    rdfs:comment """An Amazon Standard Identification Number (ASIN) is a 10-character alphanumeric unique identifier assigned by Amazon.com and its partners for product identification within the Amazon organization (summary from [Wikipedia](https://en.wikipedia.org/wiki/Amazon_Standard_Identification_Number)'s article).\r
-\r
-Note also that this is a definition for how to include ASINs in Schema.org data, and not a definition of ASINs in general - see documentation from Amazon for authoritative details.\r
+    rdfs:comment """An Amazon Standard Identification Number (ASIN) is a 10-character alphanumeric unique identifier assigned by Amazon.com and its partners for product identification within the Amazon organization (summary from [Wikipedia](https://en.wikipedia.org/wiki/Amazon_Standard_Identification_Number)'s article).
+
+Note also that this is a definition for how to include ASINs in Schema.org data, and not a definition of ASINs in general - see documentation from Amazon for authoritative details.
 ASINs are most commonly encoded as text strings, but the [asin] property supports URL/URI as potential values too.""" ;
     rdfs:subPropertyOf schema:identifier ;
     schema:domainIncludes schema:Demand,
@@ -9660,7 +9660,7 @@ schema:bccRecipient a rdf:Property ;
 
 schema:bed a rdf:Property ;
     rdfs:label "bed" ;
-    rdfs:comment """The type of bed or beds included in the accommodation. For the single case of just one bed of a certain type, you use bed directly with a text.\r
+    rdfs:comment """The type of bed or beds included in the accommodation. For the single case of just one bed of a certain type, you use bed directly with a text.
       If you want to indicate the quantity of a certain kind of bed, use an instance of BedDetails. For more detailed information, use the amenityFeature property.""" ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> ;
     schema:domainIncludes schema:Accommodation,
@@ -9888,7 +9888,7 @@ schema:branch a rdf:Property ;
 
 schema:branchCode a rdf:Property ;
     rdfs:label "branchCode" ;
-    rdfs:comment """A short textual code (also called "store code") that uniquely identifies a place of business. The code is typically assigned by the parentOrganization and used in structured URLs.\\n\\nFor example, in the URL http://www.starbucks.co.uk/store-locator/etc/detail/3047 the code "3047" is a branchCode for a particular branch.\r
+    rdfs:comment """A short textual code (also called "store code") that uniquely identifies a place of business. The code is typically assigned by the parentOrganization and used in structured URLs.\\n\\nFor example, in the URL http://www.starbucks.co.uk/store-locator/etc/detail/3047 the code "3047" is a branchCode for a particular branch.
       """ ;
     schema:domainIncludes schema:Place ;
     schema:rangeIncludes schema:Text .
@@ -10714,10 +10714,10 @@ schema:countryOfLastProcessing a rdf:Property ;
 
 schema:countryOfOrigin a rdf:Property ;
     rdfs:label "countryOfOrigin" ;
-    rdfs:comment """The country of origin of something, including products as well as creative  works such as movie and TV content.\r
-\r
-In the case of TV and movie, this would be the country of the principle offices of the production company or individual responsible for the movie. For other kinds of [[CreativeWork]] it is difficult to provide fully general guidance, and properties such as [[contentLocation]] and [[locationCreated]] may be more applicable.\r
-\r
+    rdfs:comment """The country of origin of something, including products as well as creative  works such as movie and TV content.
+
+In the case of TV and movie, this would be the country of the principle offices of the production company or individual responsible for the movie. For other kinds of [[CreativeWork]] it is difficult to provide fully general guidance, and properties such as [[contentLocation]] and [[locationCreated]] may be more applicable.
+
 In the case of products, the country of origin of the product. The exact interpretation of this may vary by context and product type, and cannot be fully enumerated here.""" ;
     owl:equivalentProperty unece:originCountry ;
     schema:domainIncludes schema:CreativeWork,
@@ -11095,11 +11095,11 @@ schema:dateVehicleFirstRegistered a rdf:Property ;
 
 schema:dateline a rdf:Property ;
     rdfs:label "dateline" ;
-    rdfs:comment """A [dateline](https://en.wikipedia.org/wiki/Dateline) is a brief piece of text included in news articles that describes where and when the story was written or filed though the date is often omitted. Sometimes only a placename is provided.\r
-\r
-Structured representations of dateline-related information can also be expressed more explicitly using [[locationCreated]] (which represents where a work was created, e.g. where a news report was written).  For location depicted or described in the content, use [[contentLocation]].\r
-\r
-Dateline summaries are oriented more towards human readers than towards automated processing, and can vary substantially. Some examples: "BEIRUT, Lebanon, June 2.", "Paris, France", "December 19, 2017 11:43AM Reporting from Washington", "Beijing/Moscow", "QUEZON CITY, Philippines".\r
+    rdfs:comment """A [dateline](https://en.wikipedia.org/wiki/Dateline) is a brief piece of text included in news articles that describes where and when the story was written or filed though the date is often omitted. Sometimes only a placename is provided.
+
+Structured representations of dateline-related information can also be expressed more explicitly using [[locationCreated]] (which represents where a work was created, e.g. where a news report was written).  For location depicted or described in the content, use [[contentLocation]].
+
+Dateline summaries are oriented more towards human readers than towards automated processing, and can vary substantially. Some examples: "BEIRUT, Lebanon, June 2.", "Paris, France", "December 19, 2017 11:43AM Reporting from Washington", "Beijing/Moscow", "QUEZON CITY, Philippines".
       """ ;
     schema:domainIncludes schema:NewsArticle ;
     schema:rangeIncludes schema:Text .
@@ -11367,8 +11367,8 @@ schema:diseasePreventionInfo a rdf:Property ;
 
 schema:diseaseSpreadStatistics a rdf:Property ;
     rdfs:label "diseaseSpreadStatistics" ;
-    rdfs:comment """Statistical information about the spread of a disease, either as [[WebContent]], or\r
-  described directly as a [[Dataset]], or the specific [[Observation]]s in the dataset. When a [[WebContent]] URL is\r
+    rdfs:comment """Statistical information about the spread of a disease, either as [[WebContent]], or
+  described directly as a [[Dataset]], or the specific [[Observation]]s in the dataset. When a [[WebContent]] URL is
   provided, the page indicated might also contain more such markup.""" ;
     schema:domainIncludes schema:SpecialAnnouncement ;
     schema:rangeIncludes schema:Dataset,
@@ -11619,11 +11619,11 @@ schema:earlyPrepaymentPenalty a rdf:Property ;
 
 schema:editEIDR a rdf:Property ;
     rdfs:label "editEIDR" ;
-    rdfs:comment """An [EIDR](https://eidr.org/) (Entertainment Identifier Registry) [[identifier]] representing a specific edit / edition for a work of film or television.\r
-\r
-For example, the motion picture known as "Ghostbusters" whose [[titleEIDR]] is "10.5240/7EC7-228A-510A-053E-CBB8-J" has several edits, e.g. "10.5240/1F2A-E1C5-680A-14C6-E76B-I" and "10.5240/8A35-3BEE-6497-5D12-9E4F-3".\r
-\r
-Since schema.org types like [[Movie]] and [[TVEpisode]] can be used for both works and their multiple expressions, it is possible to use [[titleEIDR]] alone (for a general description), or alongside [[editEIDR]] for a more edit-specific description.\r
+    rdfs:comment """An [EIDR](https://eidr.org/) (Entertainment Identifier Registry) [[identifier]] representing a specific edit / edition for a work of film or television.
+
+For example, the motion picture known as "Ghostbusters" whose [[titleEIDR]] is "10.5240/7EC7-228A-510A-053E-CBB8-J" has several edits, e.g. "10.5240/1F2A-E1C5-680A-14C6-E76B-I" and "10.5240/8A35-3BEE-6497-5D12-9E4F-3".
+
+Since schema.org types like [[Movie]] and [[TVEpisode]] can be used for both works and their multiple expressions, it is possible to use [[titleEIDR]] alone (for a general description), or alongside [[editEIDR]] for a more edit-specific description.
 """ ;
     rdfs:subPropertyOf schema:identifier ;
     schema:domainIncludes schema:CreativeWork ;
@@ -11658,8 +11658,8 @@ schema:educationRequirements a rdf:Property ;
 
 schema:educationalAlignment a rdf:Property ;
     rdfs:label "educationalAlignment" ;
-    rdfs:comment """An alignment to an established educational framework.\r
-\r
+    rdfs:comment """An alignment to an established educational framework.
+
 This property should not be used where the nature of the alignment can be described using a simple property, for example to express that a resource [[teaches]] or [[assesses]] a competency.""" ;
     schema:domainIncludes schema:CreativeWork,
         schema:LearningResource ;
@@ -11758,7 +11758,7 @@ schema:eligibleQuantity a rdf:Property ;
 
 schema:eligibleRegion a rdf:Property ;
     rdfs:label "eligibleRegion" ;
-    rdfs:comment """The ISO 3166-1 (ISO 3166-1 alpha-2) or ISO 3166-2 code, the place, or the GeoShape for the geo-political region(s) for which the offer or delivery charge specification is valid.\\n\\nSee also [[ineligibleRegion]].\r
+    rdfs:comment """The ISO 3166-1 (ISO 3166-1 alpha-2) or ISO 3166-2 code, the place, or the GeoShape for the geo-political region(s) for which the offer or delivery charge specification is valid.\\n\\nSee also [[ineligibleRegion]].
     """ ;
     rdfs:subPropertyOf schema:areaServed ;
     schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms> ;
@@ -11920,7 +11920,7 @@ schema:engineDisplacement a rdf:Property ;
 
 schema:enginePower a rdf:Property ;
     rdfs:label "enginePower" ;
-    rdfs:comment """The power of the vehicle's engine.\r
+    rdfs:comment """The power of the vehicle's engine.
     Typical unit code(s): KWT for kilowatt, BHP for brake horsepower, N12 for metric horsepower (PS, with 1 PS = 735,49875 W)\\n\\n* Note 1: There are many different ways of measuring an engine's power. For an overview, see  [http://en.wikipedia.org/wiki/Horsepower#Engine\\_power\\_test\\_codes](http://en.wikipedia.org/wiki/Horsepower#Engine_power_test_codes).\\n* Note 2: You can link to information about how the given value has been determined using the [[valueReference]] property.\\n* Note 3: You can use [[minValue]] and [[maxValue]] to indicate ranges.""" ;
     schema:contributor <https://schema.org/docs/collab/Automotive_Ontology_Working_Group> ;
     schema:domainIncludes schema:EngineSpecification ;
@@ -12043,11 +12043,11 @@ schema:eventAttendanceMode a rdf:Property ;
 
 schema:eventSchedule a rdf:Property ;
     rdfs:label "eventSchedule" ;
-    rdfs:comment """Associates an [[Event]] with a [[Schedule]]. There are circumstances where it is preferable to share a schedule for a series of\r
-      repeating events rather than data on the individual events themselves. For example, a website or application might prefer to publish a schedule for a weekly\r
-      gym class rather than provide data on every event. A schedule could be processed by applications to add forthcoming events to a calendar. An [[Event]] that\r
-      is associated with a [[Schedule]] using this property should not have [[startDate]] or [[endDate]] properties. These are instead defined within the associated\r
-      [[Schedule]], this avoids any ambiguity for clients using the data. The property might have repeated values to specify different schedules, e.g. for different months\r
+    rdfs:comment """Associates an [[Event]] with a [[Schedule]]. There are circumstances where it is preferable to share a schedule for a series of
+      repeating events rather than data on the individual events themselves. For example, a website or application might prefer to publish a schedule for a weekly
+      gym class rather than provide data on every event. A schedule could be processed by applications to add forthcoming events to a calendar. An [[Event]] that
+      is associated with a [[Schedule]] using this property should not have [[startDate]] or [[endDate]] properties. These are instead defined within the associated
+      [[Schedule]], this avoids any ambiguity for clients using the data. The property might have repeated values to specify different schedules, e.g. for different months
       or seasons.""" ;
     schema:domainIncludes schema:Event ;
     schema:rangeIncludes schema:Schedule ;
@@ -12083,9 +12083,9 @@ schema:evidenceOrigin a rdf:Property ;
 
 schema:exceptDate a rdf:Property ;
     rdfs:label "exceptDate" ;
-    rdfs:comment """Defines a [[Date]] or [[DateTime]] during which a scheduled [[Event]] will not take place. The property allows exceptions to\r
-      a [[Schedule]] to be specified. If an exception is specified as a [[DateTime]] then only the event that would have started at that specific date and time\r
-      should be excluded from the schedule. If an exception is specified as a [[Date]] then any event that is scheduled for that 24 hour period should be\r
+    rdfs:comment """Defines a [[Date]] or [[DateTime]] during which a scheduled [[Event]] will not take place. The property allows exceptions to
+      a [[Schedule]] to be specified. If an exception is specified as a [[DateTime]] then only the event that would have started at that specific date and time
+      should be excluded from the schedule. If an exception is specified as a [[Date]] then any event that is scheduled for that 24 hour period should be
       excluded from the schedule. This allows a whole day to be excluded from the schedule without having to itemise every scheduled event.""" ;
     schema:domainIncludes schema:Schedule ;
     schema:rangeIncludes schema:Date,
@@ -12310,7 +12310,7 @@ schema:flightNumber a rdf:Property ;
 
 schema:floorLevel a rdf:Property ;
     rdfs:label "floorLevel" ;
-    rdfs:comment """The floor level for an [[Accommodation]] in a multi-storey building. Since counting\r
+    rdfs:comment """The floor level for an [[Accommodation]] in a multi-storey building. Since counting
   systems [vary internationally](https://en.wikipedia.org/wiki/Storey#Consecutive_number_floor_designations), the local system should be used where possible.""" ;
     schema:domainIncludes schema:Accommodation,
         schema:LocalBusiness,
@@ -12329,7 +12329,7 @@ schema:floorLimit a rdf:Property ;
 
 schema:floorSize a rdf:Property ;
     rdfs:label "floorSize" ;
-    rdfs:comment """The size of the accommodation, e.g. in square meter or squarefoot.\r
+    rdfs:comment """The size of the accommodation, e.g. in square meter or squarefoot.
 Typical unit code(s): MTK for square meter, FTK for square foot, or YDK for square yard.""" ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> ;
     schema:domainIncludes schema:Accommodation,
@@ -12774,10 +12774,10 @@ schema:guidelineSubject a rdf:Property ;
 
 schema:handlingTime a rdf:Property ;
     rdfs:label "handlingTime" ;
-    rdfs:comment """The typical delay between the receipt of the order and the goods either leaving the warehouse or being prepared for pickup, in case the delivery method is on site pickup.\r
-\r
-In the context of [[ShippingDeliveryTime]], Typical properties: minValue, maxValue, unitCode (d for DAY).  This is by common convention assumed to mean business days (if a unitCode is used, coded as "d"), i.e. only counting days when the business normally operates.\r
-\r
+    rdfs:comment """The typical delay between the receipt of the order and the goods either leaving the warehouse or being prepared for pickup, in case the delivery method is on site pickup.
+
+In the context of [[ShippingDeliveryTime]], Typical properties: minValue, maxValue, unitCode (d for DAY).  This is by common convention assumed to mean business days (if a unitCode is used, coded as "d"), i.e. only counting days when the business normally operates.
+
 In the context of [[ShippingService]], use the [[ServicePeriod]] format, that contains the same information in a structured form, with cut-off time, business days and duration.""" ;
     rdfs:subPropertyOf schema:duration ;
     schema:domainIncludes schema:ShippingDeliveryTime,
@@ -13351,69 +13351,69 @@ schema:inSupportOf a rdf:Property ;
 
 schema:incentiveAmount a rdf:Property ;
     rdfs:label "incentiveAmount" ;
-    rdfs:comment """Describes the amount that can be redeemed from this incentive.\r
-    \r
-<p>[[QuantitativeValue]]: Use this for incentives based on price (either raw amount or percentage-based). For a raw amount example, "You can claim $2,500 - $7,500 from the total cost of installation" would be represented as the following:</p>\r
-    {\r
-        "@type": "QuantitativeValue",\r
-        “minValue”: 2500,\r
-        “maxValue”: 7500,\r
-        "unitCode": "USD"\r
-    }\r
-<p>[[QuantitativeValue]] can also be used for percentage amounts. In such cases, value is used to represent the incentive’s percentage, while maxValue represents a limit (if one exists) to that incentive. The unitCode should be 'P1' and the unitText should be '%', while valueReference should be used for holding the currency type. For example, "You can claim up to 30% of the total cost of installation, up to a maximum of $7,500" would be:</p>\r
-    {\r
-        "@type": "QuantitativeValue",\r
-        "value": 30,\r
-        "unitCode": "P1",\r
-        "unitText": "%",\r
-        “maxValue”: 7500,\r
-        “valueReference”: “USD”\r
-    }\r
-<p>[[UnitPriceSpecification]]: Use this for incentives that are based on amounts rather than price. For example, a net metering rebate that pays $10/kWh, up to $1,000:</p>\r
-    {\r
-        "@type": "UnitPriceSpecification",\r
-        "price": 10,\r
-        "priceCurrency": "USD",\r
-        "referenceQuantity": 1,\r
-        "unitCode": "DO3",\r
-        "unitText": "kw/h",\r
-        "maxPrice": 1000,\r
-        "description": "$10 / kwh up to $1000"\r
-    }\r
-<p>[[LoanOrCredit]]: Use for incentives that are loan based. For example, a loan of $4,000 - $50,000 with a repayment term of 10 years, interest free would look like:</p>\r
-    {\r
-        "@type": "LoanOrCredit",\r
-        "loanTerm": {\r
-                "@type":"QuantitativeValue",\r
-                "value":"10",\r
-                "unitCode": "ANN"\r
-            },\r
-        "amount":[\r
-            {\r
-                "@type": "QuantitativeValue",\r
-                "Name":"fixed interest rate",\r
-                "value":"0",\r
-            },\r
-        ],\r
-        "amount":[\r
-            {\r
-                "@type": "MonetaryAmount",\r
-                "Name":"min loan amount",\r
-                "value":"4000",\r
-                "currency":"CAD"\r
-            },\r
-            {\r
-                "@type": "MonetaryAmount",\r
-                "Name":"max loan amount",\r
-                "value":"50000",\r
-                "currency":"CAD"\r
-            }\r
-        ],\r
-    }\r
-\r
-In summary: <ul><li>Use [[QuantitativeValue]] for absolute/percentage-based incentives applied on the price of a good/service.</li>\r
-<li>Use [[UnitPriceSpecification]] for incentives based on a per-unit basis (e.g. net metering).</li>\r
-<li>Use [[LoanOrCredit]] for loans/credits.</li>\r
+    rdfs:comment """Describes the amount that can be redeemed from this incentive.
+    
+<p>[[QuantitativeValue]]: Use this for incentives based on price (either raw amount or percentage-based). For a raw amount example, "You can claim $2,500 - $7,500 from the total cost of installation" would be represented as the following:</p>
+    {
+        "@type": "QuantitativeValue",
+        “minValue”: 2500,
+        “maxValue”: 7500,
+        "unitCode": "USD"
+    }
+<p>[[QuantitativeValue]] can also be used for percentage amounts. In such cases, value is used to represent the incentive’s percentage, while maxValue represents a limit (if one exists) to that incentive. The unitCode should be 'P1' and the unitText should be '%', while valueReference should be used for holding the currency type. For example, "You can claim up to 30% of the total cost of installation, up to a maximum of $7,500" would be:</p>
+    {
+        "@type": "QuantitativeValue",
+        "value": 30,
+        "unitCode": "P1",
+        "unitText": "%",
+        “maxValue”: 7500,
+        “valueReference”: “USD”
+    }
+<p>[[UnitPriceSpecification]]: Use this for incentives that are based on amounts rather than price. For example, a net metering rebate that pays $10/kWh, up to $1,000:</p>
+    {
+        "@type": "UnitPriceSpecification",
+        "price": 10,
+        "priceCurrency": "USD",
+        "referenceQuantity": 1,
+        "unitCode": "DO3",
+        "unitText": "kw/h",
+        "maxPrice": 1000,
+        "description": "$10 / kwh up to $1000"
+    }
+<p>[[LoanOrCredit]]: Use for incentives that are loan based. For example, a loan of $4,000 - $50,000 with a repayment term of 10 years, interest free would look like:</p>
+    {
+        "@type": "LoanOrCredit",
+        "loanTerm": {
+                "@type":"QuantitativeValue",
+                "value":"10",
+                "unitCode": "ANN"
+            },
+        "amount":[
+            {
+                "@type": "QuantitativeValue",
+                "Name":"fixed interest rate",
+                "value":"0",
+            },
+        ],
+        "amount":[
+            {
+                "@type": "MonetaryAmount",
+                "Name":"min loan amount",
+                "value":"4000",
+                "currency":"CAD"
+            },
+            {
+                "@type": "MonetaryAmount",
+                "Name":"max loan amount",
+                "value":"50000",
+                "currency":"CAD"
+            }
+        ],
+    }
+
+In summary: <ul><li>Use [[QuantitativeValue]] for absolute/percentage-based incentives applied on the price of a good/service.</li>
+<li>Use [[UnitPriceSpecification]] for incentives based on a per-unit basis (e.g. net metering).</li>
+<li>Use [[LoanOrCredit]] for loans/credits.</li>
 </ul>.""" ;
     schema:domainIncludes schema:FinancialIncentive ;
     schema:rangeIncludes schema:LoanOrCredit,
@@ -13444,20 +13444,20 @@ schema:incentives a rdf:Property ;
 
 schema:incentivizedItem a rdf:Property ;
     rdfs:label "incentivizedItem" ;
-    rdfs:comment """The type or specific product(s) and/or service(s) being incentivized.\r
-<p>DefinedTermSets are used for product and service categories such as the United Nations Standard Products and Services Code:</p>\r
-    {\r
-        "@type": "DefinedTerm",\r
-        "inDefinedTermSet": "https://www.unspsc.org/",\r
-        "termCode": "261315XX",\r
-        "name": "Photovoltaic module"\r
-    }\r
-\r
-<p>For a specific product or service, use the Product type:</p>\r
-    {\r
-        "@type": "Product",\r
-        "name": "Kenmore White 17" Microwave",\r
-    }\r
+    rdfs:comment """The type or specific product(s) and/or service(s) being incentivized.
+<p>DefinedTermSets are used for product and service categories such as the United Nations Standard Products and Services Code:</p>
+    {
+        "@type": "DefinedTerm",
+        "inDefinedTermSet": "https://www.unspsc.org/",
+        "termCode": "261315XX",
+        "name": "Photovoltaic module"
+    }
+
+<p>For a specific product or service, use the Product type:</p>
+    {
+        "@type": "Product",
+        "name": "Kenmore White 17" Microwave",
+    }
 For multiple different incentivized items, use multiple [[DefinedTerm]] or [[Product]].""" ;
     schema:domainIncludes schema:FinancialIncentive ;
     schema:rangeIncludes schema:DefinedTerm,
@@ -13530,15 +13530,15 @@ schema:includesObject a rdf:Property ;
 
 schema:incomeLimit a rdf:Property ;
     rdfs:label "incomeLimit" ;
-    rdfs:comment """Optional. Income limit for which the incentive is applicable for.\r
-    \r
-<p>If MonetaryAmount is specified, this should be based on annualized income (e.g. if an incentive is limited to those making <$114,000 annually):</p>\r
-    {\r
-        "@type": "MonetaryAmount",\r
-        "maxValue": 114000,\r
-        "currency": "USD",\r
-    }\r
-\r
+    rdfs:comment """Optional. Income limit for which the incentive is applicable for.
+    
+<p>If MonetaryAmount is specified, this should be based on annualized income (e.g. if an incentive is limited to those making <$114,000 annually):</p>
+    {
+        "@type": "MonetaryAmount",
+        "maxValue": 114000,
+        "currency": "USD",
+    }
+
 Use Text for incentives that are limited based on other criteria, for example if an incentive is only available to recipients making 120% of the median poverty income in their area.""" ;
     schema:domainIncludes schema:FinancialIncentive ;
     schema:rangeIncludes schema:MonetaryAmount,
@@ -13561,7 +13561,7 @@ schema:industry a rdf:Property ;
 
 schema:ineligibleRegion a rdf:Property ;
     rdfs:label "ineligibleRegion" ;
-    rdfs:comment """The ISO 3166-1 (ISO 3166-1 alpha-2) or ISO 3166-2 code, the place, or the GeoShape for the geo-political region(s) for which the offer or delivery charge specification is not valid, e.g. a region where the transaction is not allowed.\\n\\nSee also [[eligibleRegion]].\r
+    rdfs:comment """The ISO 3166-1 (ISO 3166-1 alpha-2) or ISO 3166-2 code, the place, or the GeoShape for the geo-political region(s) for which the offer or delivery charge specification is not valid, e.g. a region where the transaction is not allowed.\\n\\nSee also [[eligibleRegion]].
       """ ;
     schema:domainIncludes schema:ActionAccessSpecification,
         schema:DeliveryChargeSpecification,
@@ -14613,7 +14613,7 @@ schema:lyrics a rdf:Property ;
 
 schema:maintainer a rdf:Property ;
     rdfs:label "maintainer" ;
-    rdfs:comment """A maintainer of a [[Dataset]], software package ([[SoftwareApplication]]), or other [[Project]]. A maintainer is a [[Person]] or [[Organization]] that manages contributions to, and/or publication of, some (typically complex) artifact. It is common for distributions of software and data to be based on "upstream" sources. When [[maintainer]] is applied to a specific version of something e.g. a particular version or packaging of a [[Dataset]], it is always  possible that the upstream source has a different maintainer. The [[isBasedOn]] property can be used to indicate such relationships between datasets to make the different maintenance roles clear. Similarly in the case of software, a package may have dedicated maintainers working on integration into software distributions such as Ubuntu, as well as upstream maintainers of the underlying work.\r
+    rdfs:comment """A maintainer of a [[Dataset]], software package ([[SoftwareApplication]]), or other [[Project]]. A maintainer is a [[Person]] or [[Organization]] that manages contributions to, and/or publication of, some (typically complex) artifact. It is common for distributions of software and data to be based on "upstream" sources. When [[maintainer]] is applied to a specific version of something e.g. a particular version or packaging of a [[Dataset]], it is always  possible that the upstream source has a different maintainer. The [[isBasedOn]] property can be used to indicate such relationships between datasets to make the different maintenance roles clear. Similarly in the case of software, a package may have dedicated maintainers working on integration into software distributions such as Ubuntu, as well as upstream maintainers of the underlying work.
       """ ;
     schema:domainIncludes schema:CreativeWork ;
     schema:rangeIncludes schema:Organization,
@@ -14979,9 +14979,9 @@ schema:missionCoveragePrioritiesPolicy a rdf:Property ;
 
 schema:mobileUrl a rdf:Property ;
     rdfs:label "mobileUrl" ;
-    rdfs:comment """The [[mobileUrl]] property is provided for specific situations in which data consumers need to determine whether one of several provided URLs is a dedicated 'mobile site'.\r
-\r
-To discourage over-use, and reflecting intial usecases, the property is expected only on [[Product]] and [[Offer]], rather than [[Thing]]. The general trend in web technology is towards [responsive design](https://en.wikipedia.org/wiki/Responsive_web_design) in which content can be flexibly adapted to a wide range of browsing environments. Pages and sites referenced with the long-established [[url]] property should ideally also be usable on a wide variety of devices, including mobile phones. In most cases, it would be pointless and counter productive to attempt to update all [[url]] markup to use [[mobileUrl]] for more mobile-oriented pages. The property is intended for the case when items (primarily [[Product]] and [[Offer]]) have extra URLs hosted on an additional "mobile site" alongside the main one. It should not be taken as an endorsement of this publication style.\r
+    rdfs:comment """The [[mobileUrl]] property is provided for specific situations in which data consumers need to determine whether one of several provided URLs is a dedicated 'mobile site'.
+
+To discourage over-use, and reflecting intial usecases, the property is expected only on [[Product]] and [[Offer]], rather than [[Thing]]. The general trend in web technology is towards [responsive design](https://en.wikipedia.org/wiki/Responsive_web_design) in which content can be flexibly adapted to a wide range of browsing environments. Pages and sites referenced with the long-established [[url]] property should ideally also be usable on a wide variety of devices, including mobile phones. In most cases, it would be pointless and counter productive to attempt to update all [[url]] markup to use [[mobileUrl]] for more mobile-oriented pages. The property is intended for the case when items (primarily [[Product]] and [[Offer]]) have extra URLs hosted on an additional "mobile site" alongside the main one. It should not be taken as an endorsement of this publication style.
     """ ;
     schema:domainIncludes schema:Offer,
         schema:Product ;
@@ -15170,11 +15170,11 @@ schema:naturalProgression a rdf:Property ;
 
 schema:negativeNotes a rdf:Property ;
     rdfs:label "negativeNotes" ;
-    rdfs:comment """Provides negative considerations regarding something, most typically in pro/con lists for reviews (alongside [[positiveNotes]]). For symmetry \r
-\r
-In the case of a [[Review]], the property describes the [[itemReviewed]] from the perspective of the review; in the case of a [[Product]], the product itself is being described. Since product descriptions \r
-tend to emphasise positive claims, it may be relatively unusual to find [[negativeNotes]] used in this way. Nevertheless for the sake of symmetry, [[negativeNotes]] can be used on [[Product]].\r
-\r
+    rdfs:comment """Provides negative considerations regarding something, most typically in pro/con lists for reviews (alongside [[positiveNotes]]). For symmetry 
+
+In the case of a [[Review]], the property describes the [[itemReviewed]] from the perspective of the review; in the case of a [[Product]], the product itself is being described. Since product descriptions 
+tend to emphasise positive claims, it may be relatively unusual to find [[negativeNotes]] used in this way. Nevertheless for the sake of symmetry, [[negativeNotes]] can be used on [[Product]].
+
 The property values can be expressed either as unstructured text (repeated as necessary), or if ordered, as a list (in which case the most negative is at the beginning of the list).""" ;
     schema:domainIncludes schema:Product,
         schema:Review ;
@@ -15454,7 +15454,7 @@ schema:numberOfPreviousOwners a rdf:Property ;
 
 schema:numberOfRooms a rdf:Property ;
     rdfs:label "numberOfRooms" ;
-    rdfs:comment """The number of rooms (excluding bathrooms and closets) of the accommodation or lodging business.\r
+    rdfs:comment """The number of rooms (excluding bathrooms and closets) of the accommodation or lodging business.
 Typical unit code(s): ROM for room or C62 for no unit. The type of room can be put in the unitText property of the QuantitativeValue.""" ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> ;
     schema:domainIncludes schema:Accommodation,
@@ -15513,7 +15513,7 @@ schema:observationPeriod a rdf:Property ;
 
 schema:occupancy a rdf:Property ;
     rdfs:label "occupancy" ;
-    rdfs:comment """The allowed total occupancy for the accommodation in persons (including infants etc). For individual accommodations, this is not necessarily the legal maximum but defines the permitted usage as per the contractual agreement (e.g. a double room used by a single person).\r
+    rdfs:comment """The allowed total occupancy for the accommodation in persons (including infants etc). For individual accommodations, this is not necessarily the legal maximum but defines the permitted usage as per the contractual agreement (e.g. a double room used by a single person).
 Typical unit code(s): C62 for person.""" ;
     schema:contributor <https://schema.org/docs/collab/STI_Accommodation_Ontology> ;
     schema:domainIncludes schema:Accommodation,
@@ -15532,7 +15532,7 @@ schema:occupationLocation a rdf:Property ;
 
 schema:occupationalCategory a rdf:Property ;
     rdfs:label "occupationalCategory" ;
-    rdfs:comment """A category describing the job, preferably using a term from a taxonomy such as [BLS O*NET-SOC](http://www.onetcenter.org/taxonomy.html), [ISCO-08](https://www.ilo.org/public/english/bureau/stat/isco/isco08/) or similar, with the property repeated for each applicable value. Ideally the taxonomy should be identified, and both the textual label and formal code for the category should be provided.\\n\r
+    rdfs:comment """A category describing the job, preferably using a term from a taxonomy such as [BLS O*NET-SOC](http://www.onetcenter.org/taxonomy.html), [ISCO-08](https://www.ilo.org/public/english/bureau/stat/isco/isco08/) or similar, with the property repeated for each applicable value. Ideally the taxonomy should be identified, and both the textual label and formal code for the category should be provided.\\n
 Note: for historical reasons, any textual label and formal code provided as a literal may be assumed to be from O*NET-SOC.""" ;
     schema:domainIncludes schema:EducationalOccupationalProgram,
         schema:JobPosting,
@@ -16137,10 +16137,10 @@ schema:populationType a rdf:Property ;
 
 schema:positiveNotes a rdf:Property ;
     rdfs:label "positiveNotes" ;
-    rdfs:comment """Provides positive considerations regarding something, for example product highlights or (alongside [[negativeNotes]]) pro/con lists for reviews.\r
-\r
-In the case of a [[Review]], the property describes the [[itemReviewed]] from the perspective of the review; in the case of a [[Product]], the product itself is being described.\r
-\r
+    rdfs:comment """Provides positive considerations regarding something, for example product highlights or (alongside [[negativeNotes]]) pro/con lists for reviews.
+
+In the case of a [[Review]], the property describes the [[itemReviewed]] from the perspective of the review; in the case of a [[Product]], the product itself is being described.
+
 The property values can be expressed either as unstructured text (repeated as necessary), or if ordered, as a list (in which case the most positive is at the beginning of the list).""" ;
     schema:domainIncludes schema:Product,
         schema:Review ;
@@ -16322,7 +16322,7 @@ schema:previousStartDate a rdf:Property ;
 
 schema:price a rdf:Property ;
     rdfs:label "price" ;
-    rdfs:comment """The offer price of a product, or of a price component when attached to PriceSpecification and its subtypes.\\n\\nUsage guidelines:\\n\\n* Use the [[priceCurrency]] property (with standard formats: [ISO 4217 currency format](http://en.wikipedia.org/wiki/ISO_4217), e.g. "USD"; [Ticker symbol](https://en.wikipedia.org/wiki/List_of_cryptocurrencies) for cryptocurrencies, e.g. "BTC"; well known names for [Local Exchange Trading Systems](https://en.wikipedia.org/wiki/Local_exchange_trading_system) (LETS) and other currency types, e.g. "Ithaca HOUR") instead of including [ambiguous symbols](http://en.wikipedia.org/wiki/Dollar_sign#Currencies_that_use_the_dollar_or_peso_sign) such as '$' in the value.\\n* Use '.' (Unicode 'FULL STOP' (U+002E)) rather than ',' to indicate a decimal point. Avoid using these symbols as a readability separator.\\n* Note that both [RDFa](http://www.w3.org/TR/xhtml-rdfa-primer/#using-the-content-attribute) and Microdata syntax allow the use of a "content=" attribute for publishing simple machine-readable values alongside more human-friendly formatting.\\n* Use values from 0123456789 (Unicode 'DIGIT ZERO' (U+0030) to 'DIGIT NINE' (U+0039)) rather than superficially similar Unicode symbols.\r
+    rdfs:comment """The offer price of a product, or of a price component when attached to PriceSpecification and its subtypes.\\n\\nUsage guidelines:\\n\\n* Use the [[priceCurrency]] property (with standard formats: [ISO 4217 currency format](http://en.wikipedia.org/wiki/ISO_4217), e.g. "USD"; [Ticker symbol](https://en.wikipedia.org/wiki/List_of_cryptocurrencies) for cryptocurrencies, e.g. "BTC"; well known names for [Local Exchange Trading Systems](https://en.wikipedia.org/wiki/Local_exchange_trading_system) (LETS) and other currency types, e.g. "Ithaca HOUR") instead of including [ambiguous symbols](http://en.wikipedia.org/wiki/Dollar_sign#Currencies_that_use_the_dollar_or_peso_sign) such as '$' in the value.\\n* Use '.' (Unicode 'FULL STOP' (U+002E)) rather than ',' to indicate a decimal point. Avoid using these symbols as a readability separator.\\n* Note that both [RDFa](http://www.w3.org/TR/xhtml-rdfa-primer/#using-the-content-attribute) and Microdata syntax allow the use of a "content=" attribute for publishing simple machine-readable values alongside more human-friendly formatting.\\n* Use values from 0123456789 (Unicode 'DIGIT ZERO' (U+0030) to 'DIGIT NINE' (U+0039)) rather than superficially similar Unicode symbols.
       """ ;
     rdfs:subPropertyOf fibo-fnd-acc-cur:hasAmount,
         cmns-q:hasNumericValue ;
@@ -16589,9 +16589,9 @@ schema:programmingModel a rdf:Property ;
 
 schema:pronouns a rdf:Property ;
     rdfs:label "pronouns" ;
-    rdfs:comment """A short string listing or describing pronouns for a person. Typically the person concerned is the best authority as pronouns are a critical part of personal identity and expression. Publishers and consumers of this information are reminded to treat this data responsibly, take country-specific laws related to gender expression into account, and be wary of out-of-date data and drawing unwarranted inferences about the person being described.\r
-\r
-In English, formulations such as "they/them", "she/her", and "he/him" are commonly used online and can also be used here. We do not intend to enumerate all possible micro-syntaxes in all languages. More structured and well-defined external values for pronouns can be referenced using the [[StructuredValue]] or [[DefinedTerm]] values.\r
+    rdfs:comment """A short string listing or describing pronouns for a person. Typically the person concerned is the best authority as pronouns are a critical part of personal identity and expression. Publishers and consumers of this information are reminded to treat this data responsibly, take country-specific laws related to gender expression into account, and be wary of out-of-date data and drawing unwarranted inferences about the person being described.
+
+In English, formulations such as "they/them", "she/her", and "he/him" are commonly used online and can also be used here. We do not intend to enumerate all possible micro-syntaxes in all languages. More structured and well-defined external values for pronouns can be referenced using the [[StructuredValue]] or [[DefinedTerm]] values.
 """ ;
     schema:domainIncludes schema:Person ;
     schema:isPartOf <https://pending.schema.org> ;
@@ -16602,9 +16602,9 @@ In English, formulations such as "they/them", "she/her", and "he/him" are common
 
 schema:propertyID a rdf:Property ;
     rdfs:label "propertyID" ;
-    rdfs:comment """A commonly used identifier for the characteristic represented by the property, e.g. a manufacturer or a standard code for a property. propertyID can be\r
-(1) a prefixed string, mainly meant to be used with standards for product properties; (2) a site-specific, non-prefixed string (e.g. the primary key of the property or the vendor-specific ID of the property), or (3)\r
-a URL indicating the type of the property, either pointing to an external vocabulary, or a Web resource that describes the property (e.g. a glossary entry).\r
+    rdfs:comment """A commonly used identifier for the characteristic represented by the property, e.g. a manufacturer or a standard code for a property. propertyID can be
+(1) a prefixed string, mainly meant to be used with standards for product properties; (2) a site-specific, non-prefixed string (e.g. the primary key of the property or the vendor-specific ID of the property), or (3)
+a URL indicating the type of the property, either pointing to an external vocabulary, or a Web resource that describes the property (e.g. a glossary entry).
 Standards bodies should promote a standard prefix for the identifiers of properties from their standards.""" ;
     schema:domainIncludes schema:PropertyValue ;
     schema:rangeIncludes schema:Text,
@@ -17051,7 +17051,7 @@ schema:repeatCount a rdf:Property ;
 
 schema:repeatFrequency a rdf:Property ;
     rdfs:label "repeatFrequency" ;
-    rdfs:comment """Defines the frequency at which [[Event]]s will occur according to a schedule [[Schedule]]. The intervals between\r
+    rdfs:comment """Defines the frequency at which [[Event]]s will occur according to a schedule [[Schedule]]. The intervals between
       events should be defined as a [[Duration]] of time.""" ;
     rdfs:subPropertyOf schema:frequency ;
     schema:domainIncludes schema:Schedule ;
@@ -17427,7 +17427,7 @@ schema:scheduledTime a rdf:Property ;
 
 schema:schemaVersion a rdf:Property ;
     rdfs:label "schemaVersion" ;
-    rdfs:comment """Indicates (by URL or string) a particular version of a schema used in some CreativeWork. This property was created primarily to\r
+    rdfs:comment """Indicates (by URL or string) a particular version of a schema used in some CreativeWork. This property was created primarily to
     indicate the use of a specific schema.org release, e.g. ```10.0``` as a simple string, or more explicitly via URL, ```https://schema.org/docs/releases.html#v10.0```. There may be situations in which other schemas might usefully be referenced this way, e.g. ```http://dublincore.org/specifications/dublin-core/dces/1999-07-02/``` but this has not been carefully explored in the community.""" ;
     schema:domainIncludes schema:CreativeWork ;
     schema:rangeIncludes schema:Text,
@@ -17471,7 +17471,7 @@ schema:sdLicense a rdf:Property ;
 
 schema:sdPublisher a rdf:Property ;
     rdfs:label "sdPublisher" ;
-    rdfs:comment """Indicates the party responsible for generating and publishing the current structured data markup, typically in cases where the structured data is derived automatically from existing published content but published on a different site. For example, student projects and open data initiatives often re-publish existing content with more explicitly structured metadata. The\r
+    rdfs:comment """Indicates the party responsible for generating and publishing the current structured data markup, typically in cases where the structured data is derived automatically from existing published content but published on a different site. For example, student projects and open data initiatives often re-publish existing content with more explicitly structured metadata. The
 [[sdPublisher]] property helps make such practices more explicit.""" ;
     schema:domainIncludes schema:CreativeWork ;
     schema:rangeIncludes schema:Organization,
@@ -17911,7 +17911,7 @@ schema:sourcedFrom a rdf:Property ;
 
 schema:spatial a rdf:Property ;
     rdfs:label "spatial" ;
-    rdfs:comment """The "spatial" property can be used in cases when more specific properties\r
+    rdfs:comment """The "spatial" property can be used in cases when more specific properties
 (e.g. [[locationCreated]], [[spatialCoverage]], [[contentLocation]]) are not known to be appropriate.""" ;
     owl:equivalentProperty dct:spatial ;
     schema:domainIncludes schema:CreativeWork ;
@@ -17919,19 +17919,19 @@ schema:spatial a rdf:Property ;
 
 schema:speakable a rdf:Property ;
     rdfs:label "speakable" ;
-    rdfs:comment """Indicates sections of a Web page that are particularly 'speakable' in the sense of being highlighted as being especially appropriate for text-to-speech conversion. Other sections of a page may also be usefully spoken in particular circumstances; the 'speakable' property serves to indicate the parts most likely to be generally useful for speech.\r
-\r
-The *speakable* property can be repeated an arbitrary number of times, with three kinds of possible 'content-locator' values:\r
-\r
-1.) *id-value* URL references - uses *id-value* of an element in the page being annotated. The simplest use of *speakable* has (potentially relative) URL values, referencing identified sections of the document concerned.\r
-\r
-2.) CSS Selectors - addresses content in the annotated page, e.g. via class attribute. Use the [[cssSelector]] property.\r
-\r
-3.)  XPaths - addresses content via XPaths (assuming an XML view of the content). Use the [[xpath]] property.\r
-\r
-\r
-For more sophisticated markup of speakable sections beyond simple ID references, either CSS selectors or XPath expressions to pick out document section(s) as speakable. For this\r
-we define a supporting type, [[SpeakableSpecification]]  which is defined to be a possible value of the *speakable* property.\r
+    rdfs:comment """Indicates sections of a Web page that are particularly 'speakable' in the sense of being highlighted as being especially appropriate for text-to-speech conversion. Other sections of a page may also be usefully spoken in particular circumstances; the 'speakable' property serves to indicate the parts most likely to be generally useful for speech.
+
+The *speakable* property can be repeated an arbitrary number of times, with three kinds of possible 'content-locator' values:
+
+1.) *id-value* URL references - uses *id-value* of an element in the page being annotated. The simplest use of *speakable* has (potentially relative) URL values, referencing identified sections of the document concerned.
+
+2.) CSS Selectors - addresses content in the annotated page, e.g. via class attribute. Use the [[cssSelector]] property.
+
+3.)  XPaths - addresses content via XPaths (assuming an XML view of the content). Use the [[xpath]] property.
+
+
+For more sophisticated markup of speakable sections beyond simple ID references, either CSS selectors or XPath expressions to pick out document section(s) as speakable. For this
+we define a supporting type, [[SpeakableSpecification]]  which is defined to be a possible value of the *speakable* property.
          """ ;
     schema:domainIncludes schema:Article,
         schema:WebPage ;
@@ -17947,7 +17947,7 @@ schema:specialCommitments a rdf:Property ;
 
 schema:specialOpeningHoursSpecification a rdf:Property ;
     rdfs:label "specialOpeningHoursSpecification" ;
-    rdfs:comment """The special opening hours of a certain place.\\n\\nUse this to explicitly override general opening hours brought in scope by [[openingHoursSpecification]] or [[openingHours]].\r
+    rdfs:comment """The special opening hours of a certain place.\\n\\nUse this to explicitly override general opening hours brought in scope by [[openingHoursSpecification]] or [[openingHours]].
       """ ;
     schema:domainIncludes schema:Place ;
     schema:rangeIncludes schema:OpeningHoursSpecification .
@@ -18451,7 +18451,7 @@ schema:telephone a rdf:Property ;
 
 schema:temporal a rdf:Property ;
     rdfs:label "temporal" ;
-    rdfs:comment """The "temporal" property can be used in cases where more specific properties\r
+    rdfs:comment """The "temporal" property can be used in cases where more specific properties
 (e.g. [[temporalCoverage]], [[dateCreated]], [[dateModified]], [[datePublished]]) are not known to be appropriate.""" ;
     schema:domainIncludes schema:CreativeWork ;
     schema:rangeIncludes schema:DateTime,
@@ -18573,11 +18573,11 @@ schema:title a rdf:Property ;
 
 schema:titleEIDR a rdf:Property ;
     rdfs:label "titleEIDR" ;
-    rdfs:comment """An [EIDR](https://eidr.org/) (Entertainment Identifier Registry) [[identifier]] representing at the most general/abstract level, a work of film or television.\r
-\r
-For example, the motion picture known as "Ghostbusters" has a titleEIDR of  "10.5240/7EC7-228A-510A-053E-CBB8-J". This title (or work) may have several variants, which EIDR calls "edits". See [[editEIDR]].\r
-\r
-Since schema.org types like [[Movie]], [[TVEpisode]], [[TVSeason]], and [[TVSeries]] can be used for both works and their multiple expressions, it is possible to use [[titleEIDR]] alone (for a general description), or alongside [[editEIDR]] for a more edit-specific description.\r
+    rdfs:comment """An [EIDR](https://eidr.org/) (Entertainment Identifier Registry) [[identifier]] representing at the most general/abstract level, a work of film or television.
+
+For example, the motion picture known as "Ghostbusters" has a titleEIDR of  "10.5240/7EC7-228A-510A-053E-CBB8-J". This title (or work) may have several variants, which EIDR calls "edits". See [[editEIDR]].
+
+Since schema.org types like [[Movie]], [[TVEpisode]], [[TVSeason]], and [[TVSeries]] can be used for both works and their multiple expressions, it is possible to use [[titleEIDR]] alone (for a general description), or alongside [[editEIDR]] for a more edit-specific description.
 """ ;
     rdfs:subPropertyOf schema:identifier ;
     schema:domainIncludes schema:Movie,
@@ -18785,11 +18785,11 @@ schema:transcript a rdf:Property ;
 
 schema:transitTime a rdf:Property ;
     rdfs:label "transitTime" ;
-    rdfs:comment """The typical delay the order has been sent for delivery and the goods reach the final customer.\r
-\r
-  In the context of [[ShippingDeliveryTime]], use the [[QuantitativeValue]]. Typical properties: minValue, maxValue, unitCode (d for DAY).\r
-\r
-  In the context of [[ShippingConditions]], use the [[ServicePeriod]]. It has a duration (as a [[QuantitativeValue]]) and also business days and a cut-off time.\r
+    rdfs:comment """The typical delay the order has been sent for delivery and the goods reach the final customer.
+
+  In the context of [[ShippingDeliveryTime]], use the [[QuantitativeValue]]. Typical properties: minValue, maxValue, unitCode (d for DAY).
+
+  In the context of [[ShippingConditions]], use the [[ServicePeriod]]. It has a duration (as a [[QuantitativeValue]]) and also business days and a cut-off time.
 """ ;
     schema:domainIncludes schema:ShippingConditions,
         schema:ShippingDeliveryTime ;
@@ -18909,7 +18909,7 @@ schema:unitCode a rdf:Property ;
 
 schema:unitText a rdf:Property ;
     rdfs:label "unitText" ;
-    rdfs:comment """A string or text indicating the unit of measurement. Useful if you cannot provide a standard unit code for\r
+    rdfs:comment """A string or text indicating the unit of measurement. Useful if you cannot provide a standard unit code for
 <a href='unitCode'>unitCode</a>.""" ;
     schema:domainIncludes schema:PropertyValue,
         schema:QuantitativeValue,
@@ -18962,7 +18962,7 @@ schema:urlTemplate a rdf:Property ;
 
 schema:usNPI a rdf:Property ;
     rdfs:label "usNPI" ;
-    rdfs:comment """A <a href="https://en.wikipedia.org/wiki/National_Provider_Identifier">National Provider Identifier</a> (NPI) \r
+    rdfs:comment """A <a href="https://en.wikipedia.org/wiki/National_Provider_Identifier">National Provider Identifier</a> (NPI) 
     is a unique 10-digit identification number issued to health care providers in the United States by the Centers for Medicare and Medicaid Services.""" ;
     rdfs:subPropertyOf schema:identifier ;
     schema:domainIncludes schema:Physician ;
@@ -19170,8 +19170,8 @@ schema:variablesMeasured a rdf:Property ;
 
 schema:variantCover a rdf:Property ;
     rdfs:label "variantCover" ;
-    rdfs:comment """A description of the variant cover\r
-    	for the issue, if the issue is a variant printing. For example, "Bryan Hitch\r
+    rdfs:comment """A description of the variant cover
+    	for the issue, if the issue is a variant printing. For example, "Bryan Hitch
     	Variant Cover" or "2nd Printing Variant".""" ;
     schema:domainIncludes schema:ComicIssue ;
     schema:isPartOf <https://bib.schema.org> ;
@@ -20022,10 +20022,10 @@ schema:encodesCreativeWork a rdf:Property ;
 
 schema:encodingFormat a rdf:Property ;
     rdfs:label "encodingFormat" ;
-    rdfs:comment """Media type typically expressed using a MIME format (see [IANA site](http://www.iana.org/assignments/media-types/media-types.xhtml) and [MDN reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types)), e.g. application/zip for a SoftwareApplication binary, audio/mpeg for .mp3 etc.\r
-\r
-In cases where a [[CreativeWork]] has several media type representations, [[encoding]] can be used to indicate each [[MediaObject]] alongside particular [[encodingFormat]] information.\r
-\r
+    rdfs:comment """Media type typically expressed using a MIME format (see [IANA site](http://www.iana.org/assignments/media-types/media-types.xhtml) and [MDN reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types)), e.g. application/zip for a SoftwareApplication binary, audio/mpeg for .mp3 etc.
+
+In cases where a [[CreativeWork]] has several media type representations, [[encoding]] can be used to indicate each [[MediaObject]] alongside particular [[encodingFormat]] information.
+
 Unregistered or niche encoding and file formats can be indicated instead via the most appropriate URL, e.g. defining Web page or a Wikipedia/Wikidata entry.""" ;
     schema:domainIncludes schema:CreativeWork,
         schema:MediaObject ;
@@ -20406,12 +20406,12 @@ schema:makesOffer a rdf:Property ;
 
 schema:measurementTechnique a rdf:Property ;
     rdfs:label "measurementTechnique" ;
-    rdfs:comment """A technique, method or technology used in an [[Observation]], [[StatisticalVariable]] or [[Dataset]] (or [[DataDownload]], [[DataCatalog]]), corresponding to the method used for measuring the corresponding variable(s) (for datasets, described using [[variableMeasured]]; for [[Observation]], a [[StatisticalVariable]]). Often but not necessarily each [[variableMeasured]] will have an explicit representation as (or mapping to) an property such as those defined in Schema.org, or other RDF vocabularies and "knowledge graphs". In that case the subproperty of [[variableMeasured]] called [[measuredProperty]] is applicable.\r
-    \r
-The [[measurementTechnique]] property helps when extra clarification is needed about how a [[measuredProperty]] was measured. This is oriented towards scientific and scholarly dataset publication but may have broader applicability; it is not intended as a full representation of measurement, but can often serve as a high level summary for dataset discovery. \r
-\r
-For example, if [[variableMeasured]] is: molecule concentration, [[measurementTechnique]] could be: "mass spectrometry" or "nmr spectroscopy" or "colorimetry" or "immunofluorescence". If the [[variableMeasured]] is "depression rating", the [[measurementTechnique]] could be "Zung Scale" or "HAM-D" or "Beck Depression Inventory". \r
-\r
+    rdfs:comment """A technique, method or technology used in an [[Observation]], [[StatisticalVariable]] or [[Dataset]] (or [[DataDownload]], [[DataCatalog]]), corresponding to the method used for measuring the corresponding variable(s) (for datasets, described using [[variableMeasured]]; for [[Observation]], a [[StatisticalVariable]]). Often but not necessarily each [[variableMeasured]] will have an explicit representation as (or mapping to) an property such as those defined in Schema.org, or other RDF vocabularies and "knowledge graphs". In that case the subproperty of [[variableMeasured]] called [[measuredProperty]] is applicable.
+    
+The [[measurementTechnique]] property helps when extra clarification is needed about how a [[measuredProperty]] was measured. This is oriented towards scientific and scholarly dataset publication but may have broader applicability; it is not intended as a full representation of measurement, but can often serve as a high level summary for dataset discovery. 
+
+For example, if [[variableMeasured]] is: molecule concentration, [[measurementTechnique]] could be: "mass spectrometry" or "nmr spectroscopy" or "colorimetry" or "immunofluorescence". If the [[variableMeasured]] is "depression rating", the [[measurementTechnique]] could be "Zung Scale" or "HAM-D" or "Beck Depression Inventory". 
+
 If there are several [[variableMeasured]] properties recorded for some given data object, use a [[PropertyValue]] for each [[variableMeasured]] and attach the corresponding [[measurementTechnique]]. The value can also be from an enumeration, organized as a [[MeasurementMethodEnum]].""" ;
     schema:domainIncludes schema:DataCatalog,
         schema:DataDownload,
@@ -20453,7 +20453,7 @@ schema:offeredBy a rdf:Property ;
 
 schema:offers a rdf:Property ;
     rdfs:label "offers" ;
-    rdfs:comment """An offer to provide this item&#x2014;for example, an offer to sell a product, rent the DVD of a movie, perform a service, or give away tickets to an event. Use [[businessFunction]] to indicate the kind of transaction offered, i.e. sell, lease, etc. This property can also be used to describe a [[Demand]]. While this property is listed as expected on a number of common types, it can be used in others. In that case, using a second type, such as Product or a subtype of Product, can clarify the nature of the offer.\r
+    rdfs:comment """An offer to provide this item&#x2014;for example, an offer to sell a product, rent the DVD of a movie, perform a service, or give away tickets to an event. Use [[businessFunction]] to indicate the kind of transaction offered, i.e. sell, lease, etc. This property can also be used to describe a [[Demand]]. While this property is listed as expected on a number of common types, it can be used in others. In that case, using a second type, such as Product or a subtype of Product, can clarify the nature of the offer.
       """ ;
     owl:equivalentProperty fibo-fnd-pas-pas:isProductOf ;
     schema:domainIncludes schema:AggregateOffer,
@@ -20788,10 +20788,10 @@ schema:targetCollection a rdf:Property ;
 
 schema:temporalCoverage a rdf:Property ;
     rdfs:label "temporalCoverage" ;
-    rdfs:comment """The temporalCoverage of a CreativeWork indicates the period that the content applies to, i.e. that it describes, either as a DateTime or as a textual string indicating a time period in [ISO 8601 time interval format](https://en.wikipedia.org/wiki/ISO_8601#Time_intervals). In\r
-      the case of a Dataset it will typically indicate the relevant time period in a precise notation (e.g. for a 2011 census dataset, the year 2011 would be written "2011/2012"). Other forms of content, e.g. ScholarlyArticle, Book, TVSeries or TVEpisode, may indicate their temporalCoverage in broader terms - textually or via well-known URL.\r
-      Written works such as books may sometimes have precise temporal coverage too, e.g. a work set in 1939 - 1945 can be indicated in ISO 8601 interval format format via "1939/1945".\r
-\r
+    rdfs:comment """The temporalCoverage of a CreativeWork indicates the period that the content applies to, i.e. that it describes, either as a DateTime or as a textual string indicating a time period in [ISO 8601 time interval format](https://en.wikipedia.org/wiki/ISO_8601#Time_intervals). In
+      the case of a Dataset it will typically indicate the relevant time period in a precise notation (e.g. for a 2011 census dataset, the year 2011 would be written "2011/2012"). Other forms of content, e.g. ScholarlyArticle, Book, TVSeries or TVEpisode, may indicate their temporalCoverage in broader terms - textually or via well-known URL.
+      Written works such as books may sometimes have precise temporal coverage too, e.g. a work set in 1939 - 1945 can be indicated in ISO 8601 interval format format via "1939/1945".
+
 Open-ended date ranges can be written with ".." in place of the end date. For example, "2015-11/.." indicates a range beginning in November 2015 and with no specified final date. This is tentative and might be updated in future when ISO 8601 is officially updated.""" ;
     owl:equivalentProperty dct:temporal ;
     schema:domainIncludes schema:CreativeWork ;
@@ -20825,8 +20825,8 @@ schema:translationOfWork a rdf:Property ;
 
 schema:usageInfo a rdf:Property ;
     rdfs:label "usageInfo" ;
-    rdfs:comment """The schema.org [[usageInfo]] property indicates further information about a [[CreativeWork]]. This property is applicable both to works that are freely available and to those that require payment or other transactions. It can reference additional information, e.g. community expectations on preferred linking and citation conventions, as well as purchasing details. For something that can be commercially licensed, usageInfo can provide detailed, resource-specific information about licensing options.\r
-\r
+    rdfs:comment """The schema.org [[usageInfo]] property indicates further information about a [[CreativeWork]]. This property is applicable both to works that are freely available and to those that require payment or other transactions. It can reference additional information, e.g. community expectations on preferred linking and citation conventions, as well as purchasing details. For something that can be commercially licensed, usageInfo can provide detailed, resource-specific information about licensing options.
+
 This property can be used alongside the license property which indicates license(s) applicable to some piece of content. The usageInfo property can provide information about other licensing options, e.g. acquiring commercial usage rights for an image that is also available under non-commercial creative commons licenses.""" ;
     schema:domainIncludes schema:CreativeWork ;
     schema:rangeIncludes schema:CreativeWork,
@@ -21098,8 +21098,8 @@ schema:seller a rdf:Property ;
 
 schema:spatialCoverage a rdf:Property ;
     rdfs:label "spatialCoverage" ;
-    rdfs:comment """The spatialCoverage of a CreativeWork indicates the place(s) which are the focus of the content. It is a subproperty of\r
-      contentLocation intended primarily for more technical and detailed materials. For example with a Dataset, it indicates\r
+    rdfs:comment """The spatialCoverage of a CreativeWork indicates the place(s) which are the focus of the content. It is a subproperty of
+      contentLocation intended primarily for more technical and detailed materials. For example with a Dataset, it indicates
       areas that the dataset describes: a dataset of New York weather would have spatialCoverage which was the place: the state of New York.""" ;
     rdfs:subPropertyOf schema:contentLocation ;
     owl:equivalentProperty dct:spatial ;
@@ -21133,7 +21133,7 @@ schema:supply a rdf:Property ;
 
 schema:workFeatured a rdf:Property ;
     rdfs:label "workFeatured" ;
-    rdfs:comment """A work featured in some event, e.g. exhibited in an ExhibitionEvent.\r
+    rdfs:comment """A work featured in some event, e.g. exhibited in an ExhibitionEvent.
        Specific subproperties are available for workPerformed (e.g. a play), or a workPresented (a Movie at a ScreeningEvent).""" ;
     schema:domainIncludes schema:Event ;
     schema:rangeIncludes schema:CreativeWork .
@@ -21254,13 +21254,13 @@ schema:description a rdf:Property ;
 
 schema:gtin a rdf:Property ;
     rdfs:label "gtin" ;
-    rdfs:comment """A Global Trade Item Number ([GTIN](https://www.gs1.org/standards/id-keys/gtin)). GTINs identify trade items, including products and services, using numeric identification codes.\r
-\r
-A correct [[gtin]] value should be a valid GTIN, which means that it should be an all-numeric string of either 8, 12, 13 or 14 digits, or a "GS1 Digital Link" URL based on such a string. The numeric component should also have a [valid GS1 check digit](https://www.gs1.org/services/check-digit-calculator) and meet the other rules for valid GTINs. See also [GS1's GTIN Summary](http://www.gs1.org/barcodes/technical/idkeys/gtin) and [Wikipedia](https://en.wikipedia.org/wiki/Global_Trade_Item_Number) for more details. Left-padding of the gtin values is not required or encouraged. The [[gtin]] property generalizes the earlier [[gtin8]], [[gtin12]], [[gtin13]], and [[gtin14]] properties.\r
-\r
-The GS1 [digital link specifications](https://www.gs1.org/standards/Digital-Link/) expresses GTINs as URLs (URIs, IRIs, etc.).\r
-Digital Links should be populated into the [[hasGS1DigitalLink]] attribute.\r
-\r
+    rdfs:comment """A Global Trade Item Number ([GTIN](https://www.gs1.org/standards/id-keys/gtin)). GTINs identify trade items, including products and services, using numeric identification codes.
+
+A correct [[gtin]] value should be a valid GTIN, which means that it should be an all-numeric string of either 8, 12, 13 or 14 digits, or a "GS1 Digital Link" URL based on such a string. The numeric component should also have a [valid GS1 check digit](https://www.gs1.org/services/check-digit-calculator) and meet the other rules for valid GTINs. See also [GS1's GTIN Summary](http://www.gs1.org/barcodes/technical/idkeys/gtin) and [Wikipedia](https://en.wikipedia.org/wiki/Global_Trade_Item_Number) for more details. Left-padding of the gtin values is not required or encouraged. The [[gtin]] property generalizes the earlier [[gtin8]], [[gtin12]], [[gtin13]], and [[gtin14]] properties.
+
+The GS1 [digital link specifications](https://www.gs1.org/standards/Digital-Link/) expresses GTINs as URLs (URIs, IRIs, etc.).
+Digital Links should be populated into the [[hasGS1DigitalLink]] attribute.
+
 Note also that this is a definition for how to include GTINs in Schema.org data, and not a definition of GTINs in general - see the GS1 documentation for authoritative details.""" ;
     rdfs:subPropertyOf schema:identifier ;
     owl:equivalentProperty unece:gTINId,
@@ -21343,9 +21343,9 @@ schema:object a rdf:Property ;
 
 schema:publishingPrinciples a rdf:Property ;
     rdfs:label "publishingPrinciples" ;
-    rdfs:comment """The publishingPrinciples property indicates (typically via [[URL]]) a document describing the editorial principles of an [[Organization]] (or individual, e.g. a [[Person]] writing a blog) that relate to their activities as a publisher, e.g. ethics or diversity policies. When applied to a [[CreativeWork]] (e.g. [[NewsArticle]]) the principles are those of the party primarily responsible for the creation of the [[CreativeWork]].\r
-\r
-While such policies are most typically expressed in natural language, sometimes related information (e.g. indicating a [[funder]]) can be expressed using schema.org terminology.\r
+    rdfs:comment """The publishingPrinciples property indicates (typically via [[URL]]) a document describing the editorial principles of an [[Organization]] (or individual, e.g. a [[Person]] writing a blog) that relate to their activities as a publisher, e.g. ethics or diversity policies. When applied to a [[CreativeWork]] (e.g. [[NewsArticle]]) the principles are those of the party primarily responsible for the creation of the [[CreativeWork]].
+
+While such policies are most typically expressed in natural language, sometimes related information (e.g. indicating a [[funder]]) can be expressed using schema.org terminology.
 """ ;
     schema:domainIncludes schema:CreativeWork,
         schema:Organization,
@@ -21375,7 +21375,7 @@ schema:participant a rdf:Property ;
 
 schema:identifier a rdf:Property ;
     rdfs:label "identifier" ;
-    rdfs:comment """The identifier property represents any kind of identifier for any kind of [[Thing]], such as ISBNs, GTIN codes, UUIDs etc. Schema.org provides dedicated properties for representing many of these, either as textual strings or as URL (URI) links. See [background notes](/docs/datamodel.html#identifierBg) for more details.\r
+    rdfs:comment """The identifier property represents any kind of identifier for any kind of [[Thing]], such as ISBNs, GTIN codes, UUIDs etc. Schema.org provides dedicated properties for representing many of these, either as textual strings or as URL (URI) links. See [background notes](/docs/datamodel.html#identifierBg) for more details.
         """ ;
     owl:equivalentProperty dct:identifier,
         cmns-id:identifiedBy ;
