@@ -1273,8 +1273,7 @@ schema:CreativeWorkSeries a rdfs:Class ;
 schema:Credential a rdfs:Class ;
     rdfs:label "Credential" ;
     rdfs:comment "A credential is a certificate that is used to verify the identity of a person or entity." ;
-    rdfs:subClassOf schema:CreativeWork ;
-    schema:isPartOf <https://pending.schema.org> .
+    rdfs:subClassOf schema:CreativeWork .
 
 schema:CreditCard a rdfs:Class ;
     rdfs:label "CreditCard" ;
@@ -1725,7 +1724,6 @@ schema:EducationalOccupationalCredential a rdfs:Class ;
     rdfs:label "EducationalOccupationalCredential" ;
     rdfs:comment "An educational or occupational credential. A diploma, academic degree, certification, qualification, badge, etc., that may be awarded to a person or other entity that meets the requirements defined by the credentialer." ;
     rdfs:subClassOf schema:Credential ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 schema:EducationalOccupationalProgram a rdfs:Class ;
@@ -2519,7 +2517,9 @@ schema:IndividualPhysician a rdfs:Class ;
     rdfs:label "IndividualPhysician" ;
     rdfs:comment """An individual medical practitioner. For their official address use [[address]], for affiliations to hospitals use [[hospitalAffiliation]]. 
 The [[practicesAt]] property can be used to indicate [[MedicalOrganization]] hospitals, clinics, pharmacies etc. where this physician practices.""" ;
-    rdfs:subClassOf schema:Physician .
+    rdfs:subClassOf schema:Physician ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/3420> .
 
 schema:IndividualProduct a rdfs:Class ;
     rdfs:label "IndividualProduct" ;
@@ -2688,7 +2688,6 @@ schema:LearningResource a rdfs:Class ;
 
 [[EducationEvent]] serves a similar purpose for event-like things (e.g. a [[Trip]]). A [[LearningResource]] may be created as a result of an [[EducationEvent]], for example by recording one.""" ;
     rdfs:subClassOf schema:CreativeWork ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1401> .
 
 schema:LeaveAction a rdfs:Class ;
@@ -3983,7 +3982,9 @@ schema:Physician a rdfs:Class ;
 schema:PhysiciansOffice a rdfs:Class ;
     rdfs:label "PhysiciansOffice" ;
     rdfs:comment "A doctor's office or clinic." ;
-    rdfs:subClassOf schema:Physician .
+    rdfs:subClassOf schema:Physician ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/3420> .
 
 schema:Place a rdfs:Class ;
     rdfs:label "Place" ;
@@ -7501,7 +7502,9 @@ schema:PaidLeave a schema:GovernmentBenefitsType ;
 
 schema:Pamphlet a schema:BookFormatType ;
     rdfs:label "Pamphlet" ;
-    rdfs:comment "A small, unbound or stapled booklet consisting of few pages with a flexible paper cover, designed for the economical distribution of focused information on a single subject." .
+    rdfs:comment "A small, unbound or stapled booklet consisting of few pages with a flexible paper cover, designed for the economical distribution of focused information on a single subject." ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/3697> .
 
 schema:Paperback a schema:BookFormatType ;
     rdfs:label "Paperback" ;
@@ -10438,7 +10441,6 @@ schema:competencyRequired a rdf:Property ;
     rdfs:comment "Knowledge, skill, ability or personal attribute that must be demonstrated by a person or other entity in order to do something such as earn an Educational Occupational Credential or understand a LearningResource." ;
     schema:domainIncludes schema:EducationalOccupationalCredential,
         schema:LearningResource ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
         schema:URL ;
@@ -10784,7 +10786,6 @@ schema:credentialCategory a rdf:Property ;
     rdfs:label "credentialCategory" ;
     rdfs:comment "The category or type of credential being described, for example \"degree”, “certificate”, “badge”, or more specific term." ;
     schema:domainIncludes schema:Credential ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
         schema:URL ;
@@ -11638,7 +11639,6 @@ schema:educationRequirements a rdf:Property ;
     rdfs:comment "Educational background needed for the position or Occupation." ;
     schema:domainIncludes schema:JobPosting,
         schema:Occupation ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:EducationalOccupationalCredential,
         schema:Text ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1698>,
@@ -11676,7 +11676,6 @@ schema:educationalLevel a rdf:Property ;
         schema:EducationEvent,
         schema:EducationalOccupationalCredential,
         schema:LearningResource ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
         schema:URL ;
@@ -11976,10 +11975,12 @@ schema:errorCode a rdf:Property ;
     rdfs:comment "Application or platform dependant error code." ;
     rdfs:seeAlso hydra:statusCode ;
     schema:domainIncludes schema:Error ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Integer,
         schema:StatusEnumeration,
-        schema:Text .
+        schema:Text ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/4579> .
 
 schema:estimatedCost a rdf:Property ;
     rdfs:label "estimatedCost" ;
@@ -12536,56 +12537,70 @@ schema:geoContains a rdf:Property ;
     rdfs:comment "Represents a relationship between two geometries (or the places they represent), relating a containing geometry to a contained geometry. \"a contains b iff no points of b lie in the exterior of a, and at least one point of the interior of b lies in the interior of a\". As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoCoveredBy a rdf:Property ;
     rdfs:label "geoCoveredBy" ;
     rdfs:comment "Represents a relationship between two geometries (or the places they represent), relating a geometry to another that covers it. As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoCovers a rdf:Property ;
     rdfs:label "geoCovers" ;
     rdfs:comment "Represents a relationship between two geometries (or the places they represent), relating a covering geometry to a covered geometry. \"Every point of b is a point of (the interior or boundary of) a\". As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoCrosses a rdf:Property ;
     rdfs:label "geoCrosses" ;
     rdfs:comment "Represents a relationship between two geometries (or the places they represent), relating a geometry to another that crosses it: \"a crosses b: they have some but not all interior points in common, and the dimension of the intersection is less than that of at least one of them\". As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoDisjoint a rdf:Property ;
     rdfs:label "geoDisjoint" ;
     rdfs:comment "Represents spatial relations in which two geometries (or the places they represent) are topologically disjoint: \"they have no point in common. They form a set of disconnected geometries.\" (A symmetric relationship, as defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM).)" ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoEquals a rdf:Property ;
     rdfs:label "geoEquals" ;
     rdfs:comment "Represents spatial relations in which two geometries (or the places they represent) are topologically equal, as defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM). \"Two geometries are topologically equal if their interiors intersect and no part of the interior or boundary of one geometry intersects the exterior of the other\" (a symmetric relationship)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoIntersects a rdf:Property ;
     rdfs:label "geoIntersects" ;
     rdfs:comment "Represents spatial relations in which two geometries (or the places they represent) have at least one point in common. As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoMidpoint a rdf:Property ;
     rdfs:label "geoMidpoint" ;
@@ -12598,8 +12613,10 @@ schema:geoOverlaps a rdf:Property ;
     rdfs:comment "Represents a relationship between two geometries (or the places they represent), relating a geometry to another that geospatially overlaps it, i.e. they have some but not all points in common. As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoRadius a rdf:Property ;
     rdfs:label "geoRadius" ;
@@ -12614,16 +12631,20 @@ schema:geoTouches a rdf:Property ;
     rdfs:comment "Represents spatial relations in which two geometries (or the places they represent) touch: \"they have at least one boundary point in common, but no interior points.\" (A symmetric relationship, as defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM).)" ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geoWithin a rdf:Property ;
     rdfs:label "geoWithin" ;
     rdfs:comment "Represents a relationship between two geometries (or the places they represent), relating a geometry to one that contains it, i.e. it is inside (i.e. within) its interior. As defined in [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM)." ;
     schema:domainIncludes schema:GeospatialGeometry,
         schema:Place ;
+    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:GeospatialGeometry,
-        schema:Place .
+        schema:Place ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1375> .
 
 schema:geographicArea a rdf:Property ;
     rdfs:label "geographicArea" ;
@@ -15526,7 +15547,6 @@ Note: for historical reasons, any textual label and formal code provided as a li
         schema:Occupation,
         schema:Physician,
         schema:WorkBasedProgram ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:CategoryCode,
         schema:Text ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1698>,
@@ -16707,7 +16727,6 @@ schema:qualifications a rdf:Property ;
     rdfs:comment "Specific qualifications required for this role or Occupation." ;
     schema:domainIncludes schema:JobPosting,
         schema:Occupation ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Credential,
         schema:Text ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1698>,
@@ -16837,7 +16856,6 @@ schema:recognizedBy a rdf:Property ;
     rdfs:label "recognizedBy" ;
     rdfs:comment "An organization that acknowledges the validity, value or utility of a credential. Note: recognition may include a process of quality assurance or accreditation." ;
     schema:domainIncludes schema:Credential ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Organization ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1779> .
 

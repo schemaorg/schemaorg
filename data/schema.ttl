@@ -955,7 +955,8 @@ This is the equivalent of Atom's element as defined in Feed Paging and Archiving
 :Course a rdfs:Class ;
     rdfs:label "Course" ;
     rdfs:comment "A description of an educational course which may be offered as distinct instances which take place at different times or take place at different locations, or be offered through different media or modes of study. An educational course is a sequence of one or more educational events and/or creative works which aims to build knowledge, competence or ability of learners." ;
-    rdfs:subClassOf :CreativeWork .
+    rdfs:subClassOf :CreativeWork,
+        :LearningResource .
 
 :CourseInstance a rdfs:Class ;
     rdfs:label "CourseInstance" ;
@@ -999,6 +1000,11 @@ This is the equivalent of Atom's element as defined in Feed Paging and Archiving
     """ ;
     rdfs:subClassOf :CreativeWork,
         :Series .
+
+:Credential a rdfs:Class ;
+    rdfs:label "Credential" ;
+    rdfs:comment "A credential is a certificate that is used to verify the identity of a person or entity." ;
+    rdfs:subClassOf :CreativeWork .
 
 :CreditCard a rdfs:Class ;
     rdfs:label "CreditCard" ;
@@ -1327,6 +1333,12 @@ Region = state, canton, prefecture, autonomous community...
     rdfs:comment "An EducationalAudience." ;
     rdfs:subClassOf :Audience ;
     :contributor <https://schema.org/docs/collab/LRMIClass> .
+
+:EducationalOccupationalCredential a rdfs:Class ;
+    rdfs:label "EducationalOccupationalCredential" ;
+    rdfs:comment "An educational or occupational credential. A diploma, academic degree, certification, qualification, badge, etc., that may be awarded to a person or other entity that meets the requirements defined by the credentialer." ;
+    rdfs:subClassOf :Credential ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :EducationalOccupationalProgram a rdfs:Class ;
     rdfs:label "EducationalOccupationalProgram" ;
@@ -2148,6 +2160,16 @@ In general these codes are not declared here to be mutually exclusive, although 
     rdfs:label "Language" ;
     rdfs:comment "Natural languages such as Spanish, Tamil, Hindi, English, etc. Formal language code tags expressed in [BCP 47](https://en.wikipedia.org/wiki/IETF_language_tag) can be used via the [[alternateName]] property. The Language type previously also covered programming languages such as Scheme and Lisp, which are now best represented using [[ComputerLanguage]]." ;
     rdfs:subClassOf :Intangible .
+
+:LearningResource a rdfs:Class ;
+    rdfs:label "LearningResource" ;
+    rdfs:comment """The LearningResource type can be used to indicate [[CreativeWork]]s (whether physical or digital) that have a particular and explicit orientation towards learning, education, skill acquisition, and other educational purposes.
+
+[[LearningResource]] is expected to be used as an addition to a primary type such as [[Book]], [[VideoObject]], [[Product]] etc.
+
+[[EducationEvent]] serves a similar purpose for event-like things (e.g. a [[Trip]]). A [[LearningResource]] may be created as a result of an [[EducationEvent]], for example by recording one.""" ;
+    rdfs:subClassOf :CreativeWork ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1401> .
 
 :LeaveAction a rdfs:Class ;
     rdfs:label "LeaveAction" ;
@@ -5217,7 +5239,8 @@ See also the <a href="/docs/hotels.html">dedicated document on the use of schema
     rdfs:label "assesses" ;
     rdfs:comment "The item being described is intended to assess the competency or learning outcome defined by the referenced term." ;
     :domainIncludes :CreativeWork,
-        :EducationEvent ;
+        :EducationEvent,
+        :LearningResource ;
     :rangeIncludes :DefinedTerm,
         :Text ;
     :source <https://github.com/schemaorg/schemaorg/issues/2427> .
@@ -6172,6 +6195,16 @@ See also the <a href="/docs/hotels.html">dedicated document on the use of schema
     :domainIncludes :Organization ;
     :rangeIncludes :Certification .
 
+:competencyRequired a rdf:Property ;
+    rdfs:label "competencyRequired" ;
+    rdfs:comment "Knowledge, skill, ability or personal attribute that must be demonstrated by a person or other entity in order to do something such as earn an Educational Occupational Credential or understand a LearningResource." ;
+    :domainIncludes :EducationalOccupationalCredential,
+        :LearningResource ;
+    :rangeIncludes :DefinedTerm,
+        :Text,
+        :URL ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
+
 :competitor a rdf:Property ;
     rdfs:label "competitor" ;
     rdfs:comment "A competitor in a sports event." ;
@@ -6487,6 +6520,15 @@ In the case of products, the country of origin of the product. The exact interpr
         :UserComments ;
     :rangeIncludes :Organization,
         :Person .
+
+:credentialCategory a rdf:Property ;
+    rdfs:label "credentialCategory" ;
+    rdfs:comment "The category or type of credential being described, for example \"degree”, “certificate”, “badge”, or more specific term." ;
+    :domainIncludes :Credential ;
+    :rangeIncludes :DefinedTerm,
+        :Text,
+        :URL ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :creditText a rdf:Property ;
     rdfs:label "creditText" ;
@@ -7242,15 +7284,18 @@ Since schema.org types like [[Movie]] and [[TVEpisode]] can be used for both wor
     rdfs:comment "Educational background needed for the position or Occupation." ;
     :domainIncludes :JobPosting,
         :Occupation ;
-    :rangeIncludes :Text ;
-    :source <https://github.com/schemaorg/schemaorg/issues/1698> .
+    :rangeIncludes :EducationalOccupationalCredential,
+        :Text ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1698>,
+        <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :educationalAlignment a rdf:Property ;
     rdfs:label "educationalAlignment" ;
     rdfs:comment """An alignment to an established educational framework.
 
 This property should not be used where the nature of the alignment can be described using a simple property, for example to express that a resource [[teaches]] or [[assesses]] a competency.""" ;
-    :domainIncludes :CreativeWork ;
+    :domainIncludes :CreativeWork,
+        :LearningResource ;
     :rangeIncludes :AlignmentObject .
 
 :educationalCredentialAwarded a rdf:Property ;
@@ -7269,6 +7314,18 @@ This property should not be used where the nature of the alignment can be descri
     :domainIncludes :AlignmentObject ;
     :rangeIncludes :Text .
 
+:educationalLevel a rdf:Property ;
+    rdfs:label "educationalLevel" ;
+    rdfs:comment "The level in terms of progression through an educational or training context. Examples of educational levels include 'beginner', 'intermediate' or 'advanced', and formal sets of level indicators." ;
+    :domainIncludes :CreativeWork,
+        :EducationEvent,
+        :EducationalOccupationalCredential,
+        :LearningResource ;
+    :rangeIncludes :DefinedTerm,
+        :Text,
+        :URL ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
+
 :educationalProgramMode a rdf:Property ;
     rdfs:label "educationalProgramMode" ;
     rdfs:comment "Similar to courseMode, the medium or means of delivery of the program as a whole. The value may either be a text label (e.g. \"online\", \"onsite\" or \"blended\"; \"synchronous\" or \"asynchronous\"; \"full-time\" or \"part-time\") or a URL reference to a term from a controlled vocabulary (e.g. https://ceds.ed.gov/element/001311#Asynchronous )." ;
@@ -7286,7 +7343,8 @@ This property should not be used where the nature of the alignment can be descri
 :educationalUse a rdf:Property ;
     rdfs:label "educationalUse" ;
     rdfs:comment "The purpose of a work in the context of education; for example, 'assignment', 'group work'." ;
-    :domainIncludes :CreativeWork ;
+    :domainIncludes :CreativeWork,
+        :LearningResource ;
     :rangeIncludes :DefinedTerm,
         :Text .
 
@@ -11810,8 +11868,10 @@ While such policies are most typically expressed in natural language, sometimes 
     rdfs:comment "Specific qualifications required for this role or Occupation." ;
     :domainIncludes :JobPosting,
         :Occupation ;
-    :rangeIncludes :Text ;
-    :source <https://github.com/schemaorg/schemaorg/issues/1698> .
+    :rangeIncludes :Credential,
+        :Text ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1698>,
+        <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :qualifiedExpense a rdf:Property ;
     rdfs:label "qualifiedExpense" ;
@@ -11944,6 +12004,13 @@ While such policies are most typically expressed in natural language, sometimes 
         :ContactPoint,
         :Organization,
         :Person .
+
+:recognizedBy a rdf:Property ;
+    rdfs:label "recognizedBy" ;
+    rdfs:comment "An organization that acknowledges the validity, value or utility of a credential. Note: recognition may include a process of quality assurance or accreditation." ;
+    :domainIncludes :Credential ;
+    :rangeIncludes :Organization ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :recordLabel a rdf:Property ;
     rdfs:label "recordLabel" ;
@@ -13328,7 +13395,8 @@ we define a supporting type, [[SpeakableSpecification]]  which is defined to be 
     rdfs:label "teaches" ;
     rdfs:comment "The item being described is intended to help a person learn the competency or learning outcome defined by the referenced term." ;
     :domainIncludes :CreativeWork,
-        :EducationEvent ;
+        :EducationEvent,
+        :LearningResource ;
     :rangeIncludes :DefinedTerm,
         :Text ;
     :source <https://github.com/schemaorg/schemaorg/issues/2427> .
@@ -13812,8 +13880,10 @@ This property can be used alongside the license property which indicates license
 :validFor a rdf:Property ;
     rdfs:label "validFor" ;
     rdfs:comment "The duration of validity of a permit or similar thing." ;
-    :domainIncludes :Permit ;
-    :rangeIncludes :Duration .
+    :domainIncludes :Credential,
+        :Permit ;
+    :rangeIncludes :Duration ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :validForMemberTier a rdf:Property ;
     rdfs:label "validForMemberTier" ;
@@ -13847,8 +13917,10 @@ This property can be used alongside the license property which indicates license
     rdfs:label "validIn" ;
     rdfs:comment "The geographic area where the item is valid. Applies for example to a [[Permit]], a [[Certification]], or an [[EducationalOccupationalCredential]]. " ;
     :domainIncludes :Certification,
+        :Credential,
         :Permit ;
-    :rangeIncludes :AdministrativeArea .
+    :rangeIncludes :AdministrativeArea ;
+    :source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 :validThrough a rdf:Property ;
     rdfs:label "validThrough" ;
