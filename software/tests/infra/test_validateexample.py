@@ -166,7 +166,7 @@ class ValidateExampleTests(unittest.TestCase):
         )
         return releases, version
 
-    def testTaskValidatesExamplesAndSourceOutputOnlyLogsFailures(self) -> None:
+    def testTaskValidatesExamplesAndReportsFailures(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             releases, version = self._write_temp_releases(Path(tmp))
             logger = logging.getLogger("test.validate_task")
@@ -179,7 +179,6 @@ class ValidateExampleTests(unittest.TestCase):
                         FakeExample("eg-good", self.GOOD),
                         FakeExample("eg-bad", self.BAD),
                     ),
-                    source_output=True,
                     progress=reporter,
                 ).run()
 
@@ -190,8 +189,7 @@ class ValidateExampleTests(unittest.TestCase):
         self.assertEqual(summary.failures[0].name, "eg-bad")
         self.assertIn("(2/2 examples)", joined)
         self.assertIn("eg-good", joined)
-        self.assertNotIn("Jane", joined)
-        self.assertIn("not a string", joined)
+        self.assertIn("Validation failed for example eg-bad", joined)
 
     def testTaskReportsMalformedJsonAsFailureNotConfigError(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -200,7 +198,6 @@ class ValidateExampleTests(unittest.TestCase):
                 releases=releases,
                 version=version.next(),
                 examples=(FakeExample("eg-broken", "{ not json"),),
-                source_output=False,
                 progress=NullProgressReporter(),
             ).run()
         self.assertEqual(summary.error_count, 1)
@@ -214,7 +211,6 @@ class ValidateExampleTests(unittest.TestCase):
                     releases=releases,
                     version=version.next(),
                     examples=(),
-                    source_output=False,
                     progress=NullProgressReporter(),
                 ).run()
 
@@ -235,11 +231,11 @@ class ValidateExampleTests(unittest.TestCase):
                     shapes.write_text(shapes_text, encoding="utf-8")
                 with self.assertRaises(ShaclConfigError):
                     ValidateExamplesTask(
-                        releases, version.next(), (example,), False, NullProgressReporter()
+                        releases, version.next(), (example,), NullProgressReporter()
                     ).run()
             with self.assertRaises(ShaclConfigError):
                 ValidateExamplesTask(
-                    releases, "99.9", (good,), False, NullProgressReporter()
+                    releases, "99.9", (good,), NullProgressReporter()
                 ).run()
 
     def testAnonymousPropertyShapesKeepShapeFilteringActive(self) -> None:
@@ -356,7 +352,6 @@ class ValidateExampleTests(unittest.TestCase):
                     releases=empty_releases,
                     version=version_registry.next(),
                     examples=(FakeExample("k", self.GOOD),),
-                    source_output=False,
                     progress=NullProgressReporter(),
                 ).run()
             self.assertFalse(fresh_out.exists())
@@ -394,7 +389,6 @@ class ValidateExampleTests(unittest.TestCase):
                     releases=releases,
                     version=version.next(),
                     examples=(cyclic,),
-                    source_output=False,
                     progress=reporter,
                 ).run()
 
@@ -436,7 +430,6 @@ class ValidateExampleTests(unittest.TestCase):
                     releases=releases,
                     version=version.next(),
                     examples=examples,
-                    source_output=False,
                     progress=NullProgressReporter(),
                 ).run()
 

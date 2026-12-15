@@ -121,7 +121,6 @@ class RenderDocsPagesTask:
 
     bundle: SiteBundle
     output_layout: OutputLayout
-    build_opts: Sequence[str]
     page_names: Sequence[str]
     progress: ProgressReporter
 
@@ -166,8 +165,6 @@ class RenderDocsPagesTask:
             }
             return renderer.render("docs/FullRelease.j2", extra_vars)
         if page == "TermFind":
-            if "notermfinder" in self.build_opts:
-                return ""
             return "".join(format_term_lines(cat, include_tags=True))
 
         title, filt = home_pages[page]
@@ -207,7 +204,6 @@ class RenderDocsPagesTask:
         renderer = TemplateRenderer(
             self.bundle.input_layout,
             self.bundle.target_version,
-            self.build_opts,
         )
 
         written = 0

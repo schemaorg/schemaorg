@@ -8,7 +8,6 @@ from collections.abc import Sequence
 import logging
 from pathlib import Path
 
-from colorama import Fore, Style  # type: ignore[import-untyped]
 from flask import Flask, Response, abort, after_this_request, send_from_directory
 
 from schemaorg import constants
@@ -159,9 +158,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     log.info("Serving files from %s", app.static_folder)
     if args_parsed.production:
-        log.info("%sRunning with Production settings%s", Fore.RED, Style.RESET_ALL)
+        log.info("Running with Production settings")
     else:
-        log.info("%sRunning with Development settings%s", Fore.GREEN, Style.RESET_ALL)
+        log.info("Running with Development settings")
 
     debug = not args_parsed.production and args_parsed.host in (
         "localhost",

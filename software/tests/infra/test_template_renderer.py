@@ -31,7 +31,6 @@ class TestTemplateRenderer(unittest.TestCase):
         renderer = TemplateRenderer(
             self.layout,
             VersionItem("30.1", "2026-09-16"),
-            (),
         )
         self.assertEqual(
             renderer.render("page.j2", {}),
@@ -40,23 +39,22 @@ class TestTemplateRenderer(unittest.TestCase):
 
     def test_next_version_renders_empty_versiondate(self) -> None:
         self._write_template("ver.j2", "V{{ version }}[{{ versiondate }}]")
-        renderer = TemplateRenderer(self.layout, VersionItem("next"), ())
+        renderer = TemplateRenderer(self.layout, VersionItem("next"))
         self.assertEqual(renderer.render("ver.j2", {}), "Vnext[]")
 
-    def test_autoescapes_and_merges_extra_vars_and_build_opts(self) -> None:
+    def test_autoescapes_and_merges_extra_vars(self) -> None:
         self._write_template(
             "opts.j2",
-            "{{ title }}|{% if 'goto' in BUILDOPTS %}GOTO{% endif %}",
+            "{{ title }}",
         )
         renderer = TemplateRenderer(
             self.layout,
             VersionItem("next"),
-            ("goto",),
         )
         compiled = renderer.get_template("opts.j2")
         self.assertEqual(
             renderer.render(compiled, {"title": "A & B"}),
-            "A &amp; B|GOTO",
+            "A &amp; B",
         )
 
     def test_local_vars_do_not_leak_between_renders(self) -> None:
@@ -65,7 +63,7 @@ class TestTemplateRenderer(unittest.TestCase):
             "{% if flag %}{{ set_local_var(local_vars, 'seen', True) }}{% endif %}"
             "{{ local_vars.get('seen', False) }}",
         )
-        renderer = TemplateRenderer(self.layout, VersionItem("next"), ())
+        renderer = TemplateRenderer(self.layout, VersionItem("next"))
         self.assertEqual(renderer.render("vars.j2", {"flag": True}), "True")
         self.assertEqual(renderer.render("vars.j2", {"flag": False}), "False")
 

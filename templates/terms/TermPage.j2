@@ -13,9 +13,6 @@
 <body>
     {% include 'PageHeader.j2' with context %}
     <div id="mainContent">
-        {% if "goto" in BUILDOPTS %}
-            {% include 'terms/JumpMenu.j2' with context %}
-        {% endif %}
       {% include 'terms/InfoBlock.j2' with context %}
 
     {% if term.termType == "Type" or term.termType == "Datatype" or term.termType == "Enumeration" %}
@@ -35,7 +32,7 @@
             <div class="jumptarget" id="values" title="Values">
                 <h3>Values expected to be one of these types</h3>
                 <code><ul>
-                {% for type in term.rangeIncludes.terms %}
+                {% for type in term.rangeIncludes %}
                     {% if not type.retired and not type.superseded %}
                         <li>{{ sdotermlink(type)|safe }}</li>
                     {% endif %}
@@ -45,7 +42,7 @@
             <div class="jumptarget" id="types" title="Used on">
                 <h3>Used on these types</h3>
                 <code><ul>
-                {% for type in term.domainIncludes.terms %}
+                {% for type in term.domainIncludes %}
                     {% if not type.retired and not type.superseded %}
                         <li>{{ sdotermlink(type)|safe }}</li>
                     {% endif %}
@@ -57,7 +54,7 @@
     {% if term.termType == "Enumeration" %}
             <!-- List enumeration members -->
           {% set SUBLABEL = "Enumeration members" %}
-          {% set SUBLIST = term.enumerationMembers.terms %}
+          {% set SUBLIST = term.enumerationMembers %}
             {% include 'terms/Subs.j2' with context %}
         {% endif %}
 
@@ -73,7 +70,7 @@
             {% elif term.termType == "Property" %}{% set SUBLABEL = "Sub-properties" %}
                                                     {% set SUBTITLE = "Sub-properties" %}
             {% endif %}
-          {% set SUBLIST = term.subs.terms %}
+          {% set SUBLIST = term.subs %}
             {% include 'terms/Subs.j2' with context %}
         {% endif %}
 

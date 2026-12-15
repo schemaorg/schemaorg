@@ -44,7 +44,6 @@ from schemaorg.layout import (
     NEXT_VERSION,
     OutputLayout,
     Releases,
-    checkDataDirectories,
 )
 from schemaorg.progress import ProgressReporter, make_progress_reporter
 from schemaorg.rich_ext import configure_rich_logging
@@ -355,7 +354,6 @@ def run_build(
                     releases=Releases(plan.releases_in, version_registry),
                     version=plan.target,
                     examples=jsonld_examples,
-                    source_output=False,
                     progress=progress,
                     executor=cpu_executor,
                 ).run()
@@ -398,7 +396,6 @@ def run_build(
             RenderTermPagesTask(
                 bundle=bundle,
                 output_layout=plan.site_out,
-                build_opts=(),
                 term_ids=term_ids,
                 progress=progress,
                 executor=cpu_executor,
@@ -407,7 +404,6 @@ def run_build(
             RenderDocsPagesTask(
                 bundle=bundle,
                 output_layout=plan.site_out,
-                build_opts=(),
                 page_names=page_names,
                 progress=progress,
             ).run()
@@ -443,12 +439,17 @@ def main(
         default_tests=default_tests,
         default_validate=default_validate,
     )
-    checkDataDirectories()
+    input_layout = InputLayout(constants.PROJECT_ROOT)
+    try:
+        input_layout.check_complete()
+    except FileNotFoundError as exc:
+        sys.stderr.write(f"{exc}\n")
+        sys.exit(os.EX_CONFIG)
 
     cpu_executor = TaskExecutor(options.jobs)
     exit_code = run_build(
         options=options,
-        input_layout=InputLayout(constants.PROJECT_ROOT),
+        input_layout=input_layout,
         default_site_dir=constants.PROJECT_ROOT / "software/site",
         tests_dir=constants.PROJECT_ROOT / "software/tests",
         progress=make_progress_reporter(console),

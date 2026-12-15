@@ -2,7 +2,7 @@
 set -e
 set -u
 
-#Deployment for the webschemas.org site
+#Deployment for the staging.schema.org site
 
 function usage {
     echo "usage: $(basename $0) -e -m"
@@ -23,7 +23,7 @@ while getopts 'm' OPTION; do
   esac
 done
 
-echo "Deploy to gcloud for webschemas.org"
+echo "Deploy to gcloud for staging.schema.org"
 
 software/gcloud/deploy2gcloud.sh $MIG -p schemaorg-staging -y stagingschemaorg.yaml
 

@@ -1,15 +1,12 @@
 from __future__ import annotations
 
-import io
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, checkDataDirectories
+from schemaorg.layout import Domain, InputLayout
 
 
 class TestInputLayout(unittest.TestCase):
@@ -85,10 +82,10 @@ class TestInputLayout(unittest.TestCase):
             self.layout.files(Domain.DATA, ["*.txt", "*.ttl"]), [f3, f1, f2]
         )
 
-    def test_is_complete(self) -> None:
+    def test_check_complete(self) -> None:
         versions_file = self.layout.file(Domain.ROOT, constants.VERSIONS_FILE)
         with self.assertRaises(FileNotFoundError) as ctx:
-            self.layout._is_complete()
+            self.layout.check_complete()
         for dom in (Domain.DOCS, Domain.GCLOUD, Domain.DATA, Domain.TEMPLATES):
             self.assertIn(str(self.layout.dir(dom)), str(ctx.exception))
         self.assertIn(str(versions_file), str(ctx.exception))
@@ -96,30 +93,11 @@ class TestInputLayout(unittest.TestCase):
         for dom in (Domain.DOCS, Domain.GCLOUD, Domain.DATA, Domain.TEMPLATES):
             self.layout.dir(dom).mkdir(parents=True, exist_ok=True)
         with self.assertRaises(FileNotFoundError) as ctx:
-            self.layout._is_complete()
+            self.layout.check_complete()
         self.assertIn(str(versions_file), str(ctx.exception))
 
         versions_file.touch()
-        self.assertTrue(self.layout._is_complete())
-
-    @patch("sys.stderr", new_callable=io.StringIO)
-    @patch("schemaorg.layout.input_layout.InputLayout._is_complete")
-    def test_check_data_directories_fails_on_exception(
-        self, mock_is_complete, mock_stderr
-    ) -> None:
-        expected_msg = f'Required directory "{self.root / "docs"}" not found - Exiting\n'
-        mock_is_complete.side_effect = FileNotFoundError(expected_msg)
-        with self.assertRaises(SystemExit) as ctx:
-            checkDataDirectories()
-        self.assertEqual(ctx.exception.code, os.EX_CONFIG)
-        self.assertIn(expected_msg, mock_stderr.getvalue())
-
-    @patch("schemaorg.layout.input_layout.InputLayout._is_complete")
-    def test_check_data_directories_succeeds_when_complete(
-        self, mock_is_complete
-    ) -> None:
-        mock_is_complete.return_value = True
-        checkDataDirectories()
+        self.layout.check_complete()
 
 
 if __name__ == "__main__":

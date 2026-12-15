@@ -98,17 +98,17 @@ that are useful for publishers and consumers of schema.org data.
             {% else %}
                 <br/>Properties used on this type:
                 <ul>
-                    {% for prop in term.properties.terms %}<li>{{ Link(prop) }}</li>{% endfor %}
+                    {% for prop in term.properties %}<li>{{ Link(prop) }}</li>{% endfor %}
                 </ul>
                 {% if term.termType == "Enumeration" %}
                     <br/>Enumeration members of this type:
                     <ul>
-                        {% for enum in term.enumerationMembers.terms %}<li>{{ Link(enum) }}</li>{% endfor %}
+                        {% for enum in term.enumerationMembers %}<li>{{ Link(enum) }}</li>{% endfor %}
                     </ul>
                 {% endif %}
                 <br/>Properties whose values are of this type:
                 <ul>
-                    {% for prop in term.expectedTypeFor.terms %}<li>{{ Link(prop) }}</li>{% endfor %}
+                    {% for prop in term.expectedTypeFor %}<li>{{ Link(prop) }}</li>{% endfor %}
                 </ul>
            {% endif %}
             <small>[<a href="#intro">^top</a>]</small>
@@ -130,12 +130,12 @@ that are useful for publishers and consumers of schema.org data.
     <div>
         <h4 id="term_{{prop.id}}" title="{{prop.label}}">{{prop.label}}</h4>
         <p>{{prop.comment|safe}}</p>
-        {% for term in prop.domainIncludes.terms %}
+        {% for term in prop.domainIncludes %}
             {% if loop.first %}<br/>Relevant types:<ul>{% endif %}
                 <li>{{ Link(term) }}</li>
             {% if loop.last %}</ul>{% endif %}
         {% endfor %}
-        {% for term in prop.rangeIncludes.terms %}
+        {% for term in prop.rangeIncludes %}
             {% if loop.first %}<br/>Values:<ul>{% endif %}
                 <li>{{ Link(term) }}</li>
             {% if loop.last %}</ul>{% endif %}

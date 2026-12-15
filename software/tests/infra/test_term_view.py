@@ -49,10 +49,10 @@ class TestTermViewAndJsonLdSlice(unittest.TestCase):
         assert v is not None
         return v
 
-    def test_term_seq_exposes_terms_and_ids(self) -> None:
+    def test_term_seq_exposes_ids(self) -> None:
         person = self._view("Person")
         seq = TermSeq([person])
-        self.assertEqual(seq.terms, (person,))
+        self.assertEqual(tuple(seq), (person,))
         self.assertEqual(seq.ids, ("Person",))
 
     def test_kinds_and_breadcrumbs(self) -> None:

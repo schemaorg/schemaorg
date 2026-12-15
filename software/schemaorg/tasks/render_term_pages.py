@@ -42,7 +42,6 @@ class RenderTermPagesTask:
 
     bundle: SiteBundle
     output_layout: OutputLayout
-    build_opts: Sequence[str]
     term_ids: Sequence[str]
     progress: ProgressReporter
     executor: TaskExecutor = SEQUENTIAL
@@ -79,7 +78,6 @@ class RenderTermPagesTask:
         renderer = TemplateRenderer(
             self.bundle.input_layout,
             self.bundle.target_version,
-            self.build_opts,
         )
         template = renderer.get_template("terms/TermPage.j2")
 
