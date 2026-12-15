@@ -331,7 +331,6 @@ def run_build(
                 )
             summary = RunUnitTestsTask(
                 tests_dir=tests_dir,
-                skip_basics=False,
                 progress=progress,
                 executor=cpu_executor,
             ).run()

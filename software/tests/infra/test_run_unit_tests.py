@@ -79,7 +79,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         with self.assertLogs(None, level=logging.INFO) as captured:
             summary = RunUnitTestsTask(
                 tests_dir=self.tests_dir,
-                skip_basics=False,
                 progress=reporter,
             ).run()
 
@@ -121,7 +120,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         with contextlib.redirect_stderr(stderr_buf):
             RunUnitTestsTask(
                 tests_dir=self.tests_dir,
-                skip_basics=False,
                 progress=NullProgressReporter(),
             ).run()
 
@@ -163,7 +161,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         with self.assertLogs(None, level=logging.WARNING) as captured:
             summary = RunUnitTestsTask(
                 tests_dir=iso_dir,
-                skip_basics=False,
                 progress=NullProgressReporter(),
             ).run()
             self.assertEqual(root.level, logging.WARNING)
@@ -177,15 +174,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         self.assertNotIn("pass-warn-stale", summary.errors[0][1])
         self.assertNotIn("fail-info-captured", summary.errors[0][1])
 
-    def test_skip_basics_runs_only_graphs_pattern(self) -> None:
-        summary = RunUnitTestsTask(
-            tests_dir=self.tests_dir,
-            skip_basics=True,
-            progress=NullProgressReporter(),
-        ).run()
-        self.assertEqual(summary.total_run, 1)
-        self.assertTrue(summary.ok)
-
     def test_empty_directory_fails_and_restores_sys_path(self) -> None:
         empty_dir = self.tests_dir / "empty"
         empty_dir.mkdir()
@@ -193,7 +181,8 @@ class TestRunUnitTestsTask(unittest.TestCase):
         logger = logging.getLogger("test.run_unit_tests.empty")
         with self.assertLogs(logger, level=logging.ERROR) as captured:
             summary = RunUnitTestsTask(
-                empty_dir, False, LogProgressReporter(logger, log_steps=False)
+                tests_dir=empty_dir,
+                progress=LogProgressReporter(logger=logger, log_steps=False),
             ).run()
         self.assertEqual((summary.total_run, summary.ok), (0, False))
         self.assertIn("No unit tests", "\n".join(captured.output))
@@ -332,7 +321,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         with self.assertLogs(None, level=logging.INFO) as captured:
             summary = RunUnitTestsTask(
                 tests_dir=split_root,
-                skip_basics=False,
                 progress=reporter,
                 executor=TaskExecutor(max_workers=2),
             ).run()
@@ -370,7 +358,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         with self.assertLogs(seq_log, level=logging.INFO) as seq_cap:
             seq_summary = RunUnitTestsTask(
                 tests_dir=split_root,
-                skip_basics=False,
                 progress=LogProgressReporter(logger=seq_log, log_steps=False),
                 executor=TaskExecutor(max_workers=1),
             ).run()
@@ -397,7 +384,6 @@ class TestRunUnitTestsTask(unittest.TestCase):
         ):
             RunUnitTestsTask(
                 tests_dir=split_root,
-                skip_basics=False,
                 progress=LogProgressReporter(logger=par_log, log_steps=False),
                 executor=ex,
             ).run()

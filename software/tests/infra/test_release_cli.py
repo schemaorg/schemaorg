@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import contextlib
 from datetime import date
+import functools
 import io
+import multiprocessing.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,12 +23,11 @@ from schemaorg.executor import SEQUENTIAL
 from schemaorg.progress import NullProgressReporter, RichProgressReporter
 from schemaorg.release.gcloud_deploy import TARGETS
 from schemaorg.release.git_repo import GitRepo
+from schemaorg.testing import (
+    MINI_TTL as _MINI_TTL,
+    create_mini_repo as _create_mini_repo,
+)
 import scripts.release as release_cli
-
-try:
-    from .test_build_cli import _MINI_TTL, _create_mini_repo
-except ImportError:
-    from test_build_cli import _MINI_TTL, _create_mini_repo  # type: ignore[import-not-found,no-redef]
 
 
 def _make_console(width: int = 120) -> tuple[Console, io.StringIO]:
@@ -33,7 +35,7 @@ def _make_console(width: int = 120) -> tuple[Console, io.StringIO]:
     return Console(file=buf, force_terminal=False, width=width), buf
 
 
-def _create_mini_git_repo(repo_dir: Path) -> GitRepo:
+def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
     _create_mini_repo(repo_dir)
     repo = GitRepo(repo_dir)
     repo.run(["init"])
@@ -88,6 +90,32 @@ def _create_mini_git_repo(repo_dir: Path) -> GitRepo:
     return repo
 
 
+@functools.cache
+def _template_repo() -> Path:
+    tmp = tempfile.TemporaryDirectory()
+    tpl = Path(tmp.name) / "template"
+    try:
+        _build_mini_git_repo(tpl)
+    except BaseException:
+        tmp.cleanup()
+        raise
+    # Finalize runs on both main-process and forked-worker exit (atexit does not).
+    multiprocessing.util.Finalize(None, tmp.cleanup, exitpriority=10)
+    return tpl
+
+
+def _create_mini_git_repo(repo_dir: Path) -> GitRepo:
+    shutil.copytree(_template_repo(), repo_dir)
+    return GitRepo(repo_dir)
+
+
+def _evict_repo_test_modules(repo_dir: Path) -> None:
+    tests_dir = repo_dir / "software/tests"
+    if tests_dir.is_dir():
+        for path in tests_dir.glob("test_*.py"):
+            sys.modules.pop(path.stem, None)
+
+
 def _identity(text: str) -> str:
     return text
 
@@ -106,24 +134,28 @@ def _run(
     rich_progress: bool = False,
 ) -> tuple[int, str]:
     console, buf = _make_console(width=width)
-    with mock.patch("sys.stdin", io.StringIO(inputs)):
-        rc = release_cli.run_release(
-            repo_root=repo_dir,
-            dry_run=dry_run,
-            release_date="2026-11-20",
-            progress=(
-                RichProgressReporter(console=console)
-                if rich_progress
-                else NullProgressReporter()
-            ),
-            cpu_executor=SEQUENTIAL,
-            console=console,
-            editor_fn=editor_fn,
-            clipboard_fn=clipboard_fn or (lambda _text: None),
-            run_cmd=run_cmd,
-            release_mode=release_mode,
-            staging_project=staging_project,
-        )
+    _evict_repo_test_modules(repo_dir)
+    try:
+        with mock.patch("sys.stdin", io.StringIO(inputs)):
+            rc = release_cli.run_release(
+                repo_root=repo_dir,
+                dry_run=dry_run,
+                release_date="2026-11-20",
+                progress=(
+                    RichProgressReporter(console=console)
+                    if rich_progress
+                    else NullProgressReporter()
+                ),
+                cpu_executor=SEQUENTIAL,
+                console=console,
+                editor_fn=editor_fn,
+                clipboard_fn=clipboard_fn or (lambda _text: None),
+                run_cmd=run_cmd,
+                release_mode=release_mode,
+                staging_project=staging_project,
+            )
+    finally:
+        _evict_repo_test_modules(repo_dir)
     return rc, buf.getvalue()
 
 

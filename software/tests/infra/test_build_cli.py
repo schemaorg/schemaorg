@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,93 +15,12 @@ from schemaorg import constants
 from schemaorg.executor import SEQUENTIAL
 from schemaorg.layout import InputLayout
 from schemaorg.progress import NullProgressReporter, RichProgressReporter
-import scripts.build as build_cli
-
-_MINI_TTL = """
-@prefix : <https://schema.org/> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-:Thing a rdfs:Class ; rdfs:label "Thing" ; rdfs:comment "Generic item." .
-:DataType a rdfs:Class ; rdfs:label "DataType" ; rdfs:subClassOf rdfs:Class .
-:Text a :DataType, rdfs:Class ; rdfs:label "Text" .
-:name a rdf:Property ; rdfs:label "name" ; :domainIncludes :Thing ; :rangeIncludes :Text .
-"""
-
-_MINI_EXAMPLE = """TYPES: #eg-1 Thing
-PRE-MARKUP:
-A thing.
-JSON:
-{
-  "@context": "https://schema.org/",
-  "@type": "Thing",
-  "name": "Widget"
-}
-"""
-
-_DOCS_TEMPLATES = (
-    "Home.j2",
-    "PendingHome.j2",
-    "AtticHome.j2",
-    "AutoHome.j2",
-    "BibHome.j2",
-    "Health-lifesciHome.j2",
-    "MetaHome.j2",
-    "Schemas.j2",
-    "Full.j2",
-    "FullRelease.j2",
-    "Collabs.j2",
-    "Collab.j2",
+from schemaorg.testing import (
+    MINI_EXAMPLE as _MINI_EXAMPLE,
+    MINI_TTL as _MINI_TTL,
+    create_mini_repo as _create_mini_repo,
 )
-
-
-def _create_mini_repo(root: Path, test_passes: bool = True) -> tuple[Path, Path]:
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "versions.json").write_text(
-        json.dumps({
-            "schemaversion": "30.1",
-            "releaseLog": {"30.1": "2026-09-16"},
-        }),
-        encoding="utf-8",
-    )
-    data_dir = root / "data"
-    data_dir.mkdir(parents=True)
-    (data_dir / "schema.ttl").write_text(_MINI_TTL, encoding="utf-8")
-    (data_dir / "examples.txt").write_text(_MINI_EXAMPLE, encoding="utf-8")
-
-    docs_dir = root / "docs"
-    docs_dir.mkdir(parents=True)
-    (docs_dir / "about.html").write_text("<html>about</html>", encoding="utf-8")
-
-    gcloud_dir = root / "software/gcloud"
-    gcloud_dir.mkdir(parents=True)
-    (gcloud_dir / "handlers-template.yaml").write_text(
-        "ver: {{ver}}\n", encoding="utf-8"
-    )
-
-    templates_dir = root / "templates"
-    inserts_dir = templates_dir / "static-doc-inserts"
-    inserts_dir.mkdir(parents=True)
-    (inserts_dir / "sdi-head.html").write_text("", encoding="utf-8")
-    (templates_dir / "terms").mkdir(parents=True)
-    (templates_dir / "terms/TermPage.j2").write_text(
-        "<h1>{{ term.id }}</h1>", encoding="utf-8"
-    )
-    docs_tpl = templates_dir / "docs"
-    docs_tpl.mkdir(parents=True)
-    for tpl_name in _DOCS_TEMPLATES:
-        (docs_tpl / tpl_name).write_text("<html>{{ title|default('') }}</html>", encoding="utf-8")
-
-    tests_dir = root / "software/tests"
-    tests_dir.mkdir(parents=True)
-    body = "self.assertTrue(True)" if test_passes else "self.fail('boom')"
-    mod_name = f"test_mini_{'pass' if test_passes else 'fail'}_{abs(hash(root))}"
-    (tests_dir / f"{mod_name}.py").write_text(
-        "import unittest\n"
-        "class MiniTest(unittest.TestCase):\n"
-        f"    def test_one(self):\n        {body}\n",
-        encoding="utf-8",
-    )
-    return root / "software/site", tests_dir
+import scripts.build as build_cli
 
 
 class TestBuildCliParsing(unittest.TestCase):
@@ -269,6 +188,10 @@ class TestBuildCliParsing(unittest.TestCase):
 
 
 class TestBuildCliExecution(unittest.TestCase):
+    def tearDown(self) -> None:
+        for name in [m for m in sys.modules if m.startswith("test_mini_")]:
+            sys.modules.pop(name, None)
+
     def test_custom_output_dir_redirects_schema_and_site_without_self_wipe(
         self,
     ) -> None:
