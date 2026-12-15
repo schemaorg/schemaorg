@@ -23,8 +23,9 @@ from schemaorg.executor import (
 )
 from schemaorg.progress import ProgressReporter, TaskProgress
 
-_SHARD_SIZE: int = 6
+_SHARD_SIZE: int = 4
 _BASE_GROUP: str = "base"
+_TEST_PATTERN: str = "test*.py"
 
 
 @dataclass(frozen=True)
@@ -270,7 +271,6 @@ class RunUnitTestsTask:
     """Discovers and executes unittest suites in a directory via TaskExecutor."""
 
     tests_dir: Path
-    skip_basics: bool
     progress: ProgressReporter
     executor: TaskExecutor = SEQUENTIAL
 
@@ -278,7 +278,6 @@ class RunUnitTestsTask:
         self,
         directory: Path,
         name: str,
-        pattern: str,
         *,
         recursive: bool = True,
     ) -> _TestGroup | None:
@@ -289,7 +288,7 @@ class RunUnitTestsTask:
                 p
                 for p in directory.iterdir()
                 if p.is_file()
-                and fnmatch.fnmatch(p.name, pattern)
+                and fnmatch.fnmatch(p.name, _TEST_PATTERN)
                 and p.stem.isidentifier()
             )
             if not files:
@@ -304,7 +303,9 @@ class RunUnitTestsTask:
                 # Pass top_level_dir=top_dir so distinct test roots do not collide
                 # unless module basenames overlap.
                 suite = loader.discover(
-                    start_dir=top_dir, pattern=pattern, top_level_dir=top_dir
+                    start_dir=top_dir,
+                    pattern=_TEST_PATTERN,
+                    top_level_dir=top_dir,
                 )
             else:
                 suite = unittest.TestSuite(
@@ -322,7 +323,7 @@ class RunUnitTestsTask:
             if not had_top_dir and top_dir in sys.path:
                 sys.path.remove(top_dir)
 
-    def _discover_groups(self, pattern: str) -> list[_TestGroup]:
+    def _discover_groups(self) -> list[_TestGroup]:
         """Discover 'base' root tests and each non-empty subdirectory group."""
         if not self.tests_dir.is_dir():
             return []
@@ -338,19 +339,21 @@ class RunUnitTestsTask:
         ]
         groups: list[_TestGroup] = []
         for directory, name, recursive in candidates:
-            group = self._test_group(
-                directory, name, pattern, recursive=recursive
-            )
+            group = self._test_group(directory, name, recursive=recursive)
             if group is not None:
                 groups.append(group)
         return groups
 
     def run(self) -> TestSuiteSummary:
-        pattern = "*graphs*.py" if self.skip_basics else "test*.py"
-        groups = self._discover_groups(pattern)
+        groups = self._discover_groups()
         if not groups:
-            with self.progress.task("Running unit tests", total=0, unit="tests") as p:
-                p.log(f"No unit tests in {self.tests_dir} ({pattern})", logging.ERROR)
+            with self.progress.task(
+                "Running unit tests", total=0, unit="tests"
+            ) as p:
+                p.log(
+                    f"No unit tests in {self.tests_dir} ({_TEST_PATTERN})",
+                    logging.ERROR,
+                )
             return TestSuiteSummary(
                 total_run=0,
                 failure_count=0,
