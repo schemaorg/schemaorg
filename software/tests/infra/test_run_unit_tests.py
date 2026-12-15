@@ -13,8 +13,6 @@ from unittest.mock import patch
 from schemaorg.executor import TaskExecutor
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.tasks.run_unit_tests import (
-    INFRA_TESTS_SUBDIR,
-    SCHEMA_TESTS_SUBDIR,
     RunUnitTestsTask,
     _build_shards,
 )
@@ -271,12 +269,30 @@ class TestRunUnitTestsTask(unittest.TestCase):
         sizes = sorted(s.countTestCases() for s in parallel)
         self.assertEqual(sizes, [3, 4, 7])
 
-    def test_runs_schema_and_infra_suites_without_double_discovery(self) -> None:
+    def test_discovers_dynamic_subdir_groups_and_base_without_double_discovery(
+        self,
+    ) -> None:
         split_root = self.tests_dir / "split"
-        schema_dir = split_root / SCHEMA_TESTS_SUBDIR
-        infra_dir = split_root / INFRA_TESTS_SUBDIR
+        schema_dir = split_root / "schema"
+        infra_dir = split_root / "infra"
+        docs_dir = split_root / "docs"
+        helpers_dir = split_root / "helpers"
         schema_dir.mkdir(parents=True)
         infra_dir.mkdir(parents=True)
+        docs_dir.mkdir(parents=True)
+        helpers_dir.mkdir(parents=True)
+        (split_root / "__pycache__").mkdir()
+        (split_root / "__pycache__/test_ignored.py").write_text("", encoding="utf-8")
+        (helpers_dir / "utils.py").write_text("X = 1\n", encoding="utf-8")
+        (split_root / "test_sample_base.py").write_text(
+            textwrap.dedent("""\
+                import unittest
+                class SampleBaseTests(unittest.TestCase):
+                    def test_base_ok(self) -> None:
+                        self.assertTrue(True)
+            """),
+            encoding="utf-8",
+        )
         (schema_dir / "test_sample_schema.py").write_text(
             textwrap.dedent("""\
                 import unittest
@@ -288,7 +304,7 @@ class TestRunUnitTestsTask(unittest.TestCase):
             """),
             encoding="utf-8",
         )
-        # Even with __init__.py inside infra/, schema discovery must never pick it up.
+        # Even with __init__.py inside infra/, base discovery must never descend into it.
         (infra_dir / "__init__.py").write_text("", encoding="utf-8")
         (infra_dir / "test_sample_infra.py").write_text(
             textwrap.dedent("""\
@@ -299,6 +315,17 @@ class TestRunUnitTestsTask(unittest.TestCase):
             """),
             encoding="utf-8",
         )
+        (docs_dir / "test_sample_docs.py").write_text(
+            textwrap.dedent("""\
+                import unittest
+                class SampleDocsTests(unittest.TestCase):
+                    def test_docs_ok(self) -> None:
+                        self.assertTrue(True)
+            """),
+            encoding="utf-8",
+        )
+        self.addCleanup(sys.modules.pop, "test_sample_base", None)
+        self.addCleanup(sys.modules.pop, "test_sample_docs", None)
 
         logger = logging.getLogger("test.run_split")
         reporter = LogProgressReporter(logger=logger, log_steps=False)
@@ -310,13 +337,75 @@ class TestRunUnitTestsTask(unittest.TestCase):
                 executor=TaskExecutor(max_workers=2),
             ).run()
 
-        self.assertEqual(summary.total_run, 3)
+        self.assertEqual(summary.total_run, 5)
         self.assertEqual(summary.failure_count, 1)
         self.assertEqual(summary.error_count, 0)
         self.assertFalse(summary.ok)
         joined = "\n".join(captured.output)
-        self.assertIn("Running schema tests", joined)
+        self.assertIn("Running base tests", joined)
+        self.assertIn("Running docs tests", joined)
         self.assertIn("Running infra tests", joined)
+        self.assertIn("Running schema tests", joined)
+        self.assertNotIn("Running helpers tests", joined)
+
+    def test_suite_progress_closes_independently_in_sequential_and_parallel_modes(
+        self,
+    ) -> None:
+        split_root = self.tests_dir / "progress_split"
+        (split_root / "infra").mkdir(parents=True)
+        (split_root / "schema").mkdir(parents=True)
+        (split_root / "infra/test_prog_infra.py").write_text(
+            "import unittest\nclass PI(unittest.TestCase):\n    def test_1(self): pass\n",
+            encoding="utf-8",
+        )
+        (split_root / "schema/test_prog_schema.py").write_text(
+            "import unittest\nclass PS(unittest.TestCase):\n    def test_1(self): pass\n",
+            encoding="utf-8",
+        )
+        self.addCleanup(sys.modules.pop, "test_prog_infra", None)
+        self.addCleanup(sys.modules.pop, "test_prog_schema", None)
+
+        # Sequential mode finishes infra before starting schema (sorted group order).
+        seq_log = logging.getLogger("test.progress_seq")
+        with self.assertLogs(seq_log, level=logging.INFO) as seq_cap:
+            seq_summary = RunUnitTestsTask(
+                tests_dir=split_root,
+                skip_basics=False,
+                progress=LogProgressReporter(logger=seq_log, log_steps=False),
+                executor=TaskExecutor(max_workers=1),
+            ).run()
+        self.assertTrue(seq_summary.ok)
+        seq_lines = seq_cap.output
+        idx_done_infra = next(i for i, l in enumerate(seq_lines) if "Done: Running infra tests" in l)
+        idx_start_schema = next(i for i, l in enumerate(seq_lines) if "Start: Running schema tests" in l)
+        self.assertLess(idx_done_infra, idx_start_schema)
+
+        # Parallel mode closes infra as soon as its last shard finishes; a later
+        # exception in schema marks only schema Failed, leaving infra Done.
+        par_log = logging.getLogger("test.progress_par")
+        ex = TaskExecutor(max_workers=2)
+
+        def _interrupt_after_first(fn, items):
+            yield fn(items[0])  # first group (infra) shard completes
+            raise KeyboardInterrupt()
+
+        with (
+            patch.object(TaskExecutor, "_can_fork", return_value=True),
+            patch.object(ex, "map", side_effect=_interrupt_after_first),
+            self.assertLogs(par_log, level=logging.INFO) as par_cap,
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            RunUnitTestsTask(
+                tests_dir=split_root,
+                skip_basics=False,
+                progress=LogProgressReporter(logger=par_log, log_steps=False),
+                executor=ex,
+            ).run()
+        par_joined = "\n".join(par_cap.output)
+        self.assertIn("Done: Running infra tests", par_joined)
+        self.assertNotIn("Failed: Running infra tests", par_joined)
+        self.assertIn("Failed: Running schema tests", par_joined)
+
 
 if __name__ == "__main__":
     unittest.main()
