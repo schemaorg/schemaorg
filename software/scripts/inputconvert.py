@@ -53,16 +53,17 @@ def _write_graph(
     _strip_categories(graph)
     graph.bind("", URIRef(default_ns), override=True)
     outfile.parent.mkdir(parents=True, exist_ok=True)
-    kwargs = {"auto_compact": True} if serializer_fmt == "json-ld" else {}
     print(f"Writing {len(graph)} triples to {outfile}")
-    outfile.write_text(
-        str(graph.serialize(format=serializer_fmt, **kwargs)),
-        encoding="utf-8",
+    serialized = (
+        graph.serialize(format=serializer_fmt, auto_compact=True)
+        if serializer_fmt == "json-ld"
+        else graph.serialize(format=serializer_fmt)
     )
+    outfile.write_text(str(serialized), encoding="utf-8")
 
 
 def _new_graph(use_dataset: bool) -> rdflib.Graph | rdflib.Dataset:
-    return rdflib.Dataset() if use_dataset else rdflib.Graph()
+    return rdflib.Dataset(default_union=True) if use_dataset else rdflib.Graph()
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -98,12 +99,34 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
+    resolved_inputs = {p.resolve() for p in args.input}
+    if args.combinefile:
+        combined_outfile = (
+            args.outputdir / args.combinefile
+            if args.outputdir
+            else Path(args.combinefile)
+        )
+        planned_outputs: list[Path] = [combined_outfile]
+    else:
+        combined_outfile = None
+        planned_outputs = [
+            (args.outputdir if args.outputdir else p.parent)
+            / f"{p.stem}.{args.format}"
+            for p in args.input
+        ]
+    for outfile in planned_outputs:
+        if outfile.resolve() in resolved_inputs:
+            parser.error(
+                f"Refusing to overwrite input file in place: {outfile} "
+                "(pass -o/--outputdir or a different -f/--format)"
+            )
+
     serializer_fmt = OUTTYPES[args.format]
     input_formats = [guess_format(str(p)) for p in args.input]
     use_dataset = serializer_fmt == "nquads" or "nquads" in input_formats
     combined_graph = _new_graph(use_dataset)
 
-    for input_path, input_fmt in zip(args.input, input_formats):
+    for idx, (input_path, input_fmt) in enumerate(zip(args.input, input_formats)):
         target_graph = combined_graph if args.combinefile else _new_graph(use_dataset)
         if isinstance(target_graph, rdflib.Dataset) and input_fmt != "nquads":
             target_graph.default_graph.parse(input_path, format=input_fmt)
@@ -112,17 +135,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"Loaded {len(target_graph)} triples from {input_path}")
 
         if not args.combinefile:
-            base_dir = args.outputdir if args.outputdir else input_path.parent
-            outfile = base_dir / f"{input_path.stem}.{args.format}"
-            _write_graph(target_graph, outfile, serializer_fmt, args.defaultns)
+            _write_graph(
+                target_graph, planned_outputs[idx], serializer_fmt, args.defaultns
+            )
 
-    if args.combinefile:
-        outfile = (
-            args.outputdir / args.combinefile
-            if args.outputdir
-            else Path(args.combinefile)
-        )
-        _write_graph(combined_graph, outfile, serializer_fmt, args.defaultns)
+    if combined_outfile is not None:
+        _write_graph(combined_graph, combined_outfile, serializer_fmt, args.defaultns)
 
 
 if __name__ == "__main__":

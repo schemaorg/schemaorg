@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from pathlib import Path
 import tempfile
 import textwrap
@@ -36,7 +35,6 @@ from schemaorg.tasks.validate_examples import (
     load_local_context,
 )
 from schemaorg.version import Version
-import scripts.validate_examples_shacl as validator
 
 
 class FakeExample:
@@ -251,14 +249,10 @@ class ValidateExampleTests(unittest.TestCase):
                     ValidateExamplesTask(
                         releases, version.next(), (example,), False, NullProgressReporter()
                     ).run()
-            with (
-                self.assertLogs(validator.log, level="ERROR"),
-                self.assertRaises(SystemExit) as cm,
-            ):
-                validator.validate_examples(
-                    [good], True, False, releases=releases, version="99.9"
-                )
-            self.assertEqual(cm.exception.code, os.EX_CONFIG)
+            with self.assertRaises(ShaclConfigError):
+                ValidateExamplesTask(
+                    releases, "99.9", (good,), False, NullProgressReporter()
+                ).run()
 
     def testAnonymousPropertyShapesKeepShapeFilteringActive(self) -> None:
         self.assertFalse(self.engine._has_targeted_bnode_shapes)
@@ -361,34 +355,22 @@ class ValidateExampleTests(unittest.TestCase):
             self.assertIsNone(res.error, key)
             self.assertTrue(res.report, key)
 
-    def testEmptyExamplesExitsConfigError(self) -> None:
-        with (
-            self.assertLogs(validator.log, level="ERROR") as logs,
-            self.assertRaises(SystemExit) as cm,
-        ):
-            validator.validate_examples([], invalid_only=True, source_output=False)
-        self.assertEqual(cm.exception.code, os.EX_CONFIG)
-        self.assertIn("No JSON-LD examples found", "\n".join(logs.output))
-
-    def testMissingShaclFilesExitsConfigErrorWithoutMkdir(self) -> None:
+    def testMissingShaclFilesRaisesConfigErrorWithoutMkdir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             input_layout = InputLayout(constants.PROJECT_ROOT)
+            version_registry = input_layout.version()
             fresh_out = Path(tmp) / "fresh"
-            empty_releases = Releases(
-                OutputLayout(fresh_out), input_layout.version()
-            )
-            with (
-                self.assertLogs(validator.log, level="ERROR") as logs,
-                self.assertRaises(SystemExit) as cm,
+            empty_releases = Releases(OutputLayout(fresh_out), version_registry)
+            with self.assertRaisesRegex(
+                ShaclConfigError, "SHACL files not found"
             ):
-                validator.validate_examples(
-                    [FakeExample("k", self.GOOD)],
-                    invalid_only=True,
-                    source_output=False,
+                ValidateExamplesTask(
                     releases=empty_releases,
-                )
-            self.assertEqual(cm.exception.code, os.EX_CONFIG)
-            self.assertIn("SHACL files not found", "\n".join(logs.output))
+                    version=version_registry.next(),
+                    examples=(FakeExample("k", self.GOOD),),
+                    source_output=False,
+                    progress=NullProgressReporter(),
+                ).run()
             self.assertFalse(fresh_out.exists())
 
     def testLogsShortWarningForShapeRecursionCycles(self) -> None:

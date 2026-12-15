@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from rich.console import Console
 
@@ -153,6 +154,118 @@ class TestBuildCliParsing(unittest.TestCase):
                 build_cli.parse_args(["-o", ""])
             with self.assertRaises(SystemExit):
                 build_cli.parse_args(["-o", "   "])
+
+    def test_prepopulated_alias_entry_points_forward_and_allow_overrides(
+        self,
+    ) -> None:
+        cases = (
+            (build_cli.main_schema, "build_schema", (True, False, False, False)),
+            (build_cli.main_site, "build_site", (False, True, False, False)),
+            (build_cli.main_tests, "run_tests", (False, False, True, False)),
+            (
+                build_cli.main_validate,
+                "validate_examples",
+                (False, False, False, True),
+            ),
+        )
+        for entry, expected_prog, expected_stages in cases:
+            with patch.object(build_cli, "main") as mock_main:
+                entry(["--version", "30.1"])
+            kwargs = mock_main.call_args.kwargs
+            self.assertEqual(kwargs["prog"], expected_prog)
+            opts = build_cli.parse_args(
+                mock_main.call_args.args[0],
+                prog=expected_prog,
+                default_schema=kwargs["default_schema"],
+                default_site=kwargs["default_site"],
+                default_tests=kwargs["default_tests"],
+                default_validate=kwargs["default_validate"],
+            )
+            self.assertEqual(
+                (opts.schema, opts.site, opts.tests, opts.validate),
+                expected_stages,
+            )
+            self.assertEqual(opts.version, "30.1")
+
+        # --help reflects each alias's actual stage defaults.
+        help_buf = io.StringIO()
+        with (
+            contextlib.redirect_stdout(help_buf),
+            self.assertRaises(SystemExit),
+        ):
+            build_cli.main_schema(["--help"])
+        self.assertIn("Build static site pages and metadata (default: False).", help_buf.getvalue())
+        self.assertIn("Run the unit test suite (default: False).", help_buf.getvalue())
+
+        # Explicit user flags override alias defaults.
+        with patch.object(build_cli, "main") as mock_main:
+            build_cli.main_schema(["--validate"])
+        kwargs = mock_main.call_args.kwargs
+        opts = build_cli.parse_args(
+            mock_main.call_args.args[0],
+            default_schema=kwargs["default_schema"],
+            default_site=kwargs["default_site"],
+            default_tests=kwargs["default_tests"],
+            default_validate=kwargs["default_validate"],
+        )
+        self.assertTrue(opts.schema)
+        self.assertTrue(opts.validate)
+        self.assertFalse(opts.site)
+        self.assertFalse(opts.tests)
+
+    def test_deprecated_script_shims_print_guidance_and_delegate(self) -> None:
+        from scripts import (
+            buildfiles,
+            buildsite,
+            runtests,
+            schemaversion,
+            validate_examples_shacl,
+        )
+
+        cases = (
+            (buildfiles, build_cli, "main_schema", "build --no-site --no-tests --no-validate", ["--help"]),
+            (buildsite, build_cli, "main_site", "build --no-schema --no-tests --no-validate", ["--no-clean", "--help"]),
+            (runtests, build_cli, "main_tests", "build --no-schema --no-site --no-validate", ["--help"]),
+            (validate_examples_shacl, build_cli, "main_validate", "build --no-schema --no-site --no-tests", ["--help"]),
+        )
+        for shim, target_mod, target_attr, expected_hint, expected_args in cases:
+            buf = io.StringIO()
+            with (
+                self.subTest(shim=shim.__name__),
+                contextlib.redirect_stderr(buf),
+                patch.object(target_mod, target_attr) as mock_target,
+            ):
+                shim.main(["--help"])
+            self.assertIn("deprecated", buf.getvalue())
+            self.assertIn(expected_hint, buf.getvalue())
+            mock_target.assert_called_once_with(expected_args)
+
+        # allow_abbrev=False prevents legacy --output from silently matching --output-dir.
+        with (
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as abbr_cm,
+        ):
+            build_cli.parse_args(["--output", "/tmp/work"])
+        self.assertEqual(abbr_cm.exception.code, 2)
+
+        # schemaversion.py prints the current version without launching release; flags fail cleanly.
+        out_buf, err_buf = io.StringIO(), io.StringIO()
+        with (
+            contextlib.redirect_stdout(out_buf),
+            contextlib.redirect_stderr(err_buf),
+        ):
+            schemaversion.main([])
+        self.assertIn("deprecated", err_buf.getvalue())
+        self.assertRegex(out_buf.getvalue().strip(), r"^\d+\.\d+$")
+
+        err_buf2 = io.StringIO()
+        with (
+            contextlib.redirect_stderr(err_buf2),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            schemaversion.main(["--add", "99.0"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("use `release`", err_buf2.getvalue())
 
 
 class TestBuildCliExecution(unittest.TestCase):
@@ -505,6 +618,22 @@ class TestBuildCliExecution(unittest.TestCase):
             self.assertEqual(rc_fb, 0)
             self.assertTrue((fresh_out / "docs/home.html").is_file())
             self.assertFalse((fresh_out / "releases").exists())
+
+            # Validation-only with -o pointing at an empty dir fails with EX_CONFIG (no silent fallback).
+            empty_out = Path(tmp) / "empty_validate_out"
+            with self.assertLogs("scripts.build", level="ERROR"):
+                rc_val = build_cli.run_build(
+                    options=build_cli.parse_args([
+                        "-o", str(empty_out),
+                        "--no-schema", "--no-site", "--no-tests", "-j", "1",
+                    ]),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertEqual(rc_val, os.EX_CONFIG)
 
     def test_rich_progress_renders_stacked_stages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

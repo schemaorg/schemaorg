@@ -64,10 +64,10 @@ def find_broken_links(
         while pending:
             url, source, cur_depth = pending.popleft()
             url = urldefrag(url).url
+            scheme = urlparse(url).scheme.lower()
             if (
                 url in searched_links
-                or url.startswith("mailto:")
-                or "javascript:" in url
+                or scheme not in ("http", "https")
                 or url.lower().endswith(_SKIPPED_EXTENSIONS)
             ):
                 continue
@@ -101,10 +101,17 @@ def find_broken_links(
 def run_check(
     target_url: str, targetonly: bool = False, timeout: float = 10.0
 ) -> int:
+    parsed = urlparse(target_url)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        print(
+            f"Error: target must be an http(s):// URL, got {target_url!r}",
+            file=sys.stderr,
+        )
+        return 2
     print(f"Looking for broken links in {target_url}")
     searched_links: set[str] = set()
     broken_links, error_links = find_broken_links(
-        domain_to_search=urlparse(target_url).netloc,
+        domain_to_search=parsed.netloc,
         target_url=target_url,
         targetonly=targetonly,
         timeout=timeout,
@@ -123,7 +130,7 @@ def run_check(
         f"\nLinks Checked: {len(searched_links)}  "
         f"Broken: {len(broken_links)}  Error: {len(error_links)}"
     )
-    return len(error_links) + len(broken_links)
+    return 1 if (error_links or broken_links) else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

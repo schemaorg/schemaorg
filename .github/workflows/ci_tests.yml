@@ -44,7 +44,7 @@ jobs:
       # Verify checked-in 'next' release artifacts match current sources
       - name: Verify data/releases/next is up to date
         run: |
-          software/scripts/buildfiles.py
+          build_schema
           untracked=$(git ls-files --others --exclude-standard data/releases/next/)
           if ! git diff --exit-code data/releases/next/ || [ -n "$untracked" ]; then
             [ -n "$untracked" ] && printf '\nUntracked files in data/releases/next/:\n%s\n' "$untracked" >&2
@@ -63,5 +63,4 @@ jobs:
       # Run unit tests and SHACL example validation
       - name: Run local tests and SHACL validation
         run: |
-          software/scripts/runtests.py
-          software/scripts/validate_examples_shacl.py
+          build --no-schema --no-site

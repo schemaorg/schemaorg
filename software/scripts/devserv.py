@@ -63,9 +63,12 @@ def serve_favicon() -> Response:
 
 @app.route("/robots.txt")
 def serve_robots() -> Response:
-    return _send_site_file(
-        _site_layout().file(Domain.DOCS, "robots-blockall.txt")
+    filename = (
+        "robots.txt"
+        if app.config.get("PRODUCTION", False)
+        else "robots-blockall.txt"
     )
+    return _send_site_file(_site_layout().file(Domain.DOCS, filename))
 
 
 @app.route(f"/{Domain.DOCS}/devnote.css")

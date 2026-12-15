@@ -97,10 +97,21 @@ class BuildPlan:
     is_partial_site: bool
 
 
-def parse_args(argv: Sequence[str] | None = None) -> BuildOptions:
+def parse_args(
+    argv: Sequence[str] | None = None,
+    *,
+    prog: str = "build",
+    description: str | None = None,
+    default_schema: bool = True,
+    default_site: bool = True,
+    default_tests: bool = True,
+    default_validate: bool = True,
+) -> BuildOptions:
     parser = argparse.ArgumentParser(
-        prog="build",
-        description=(
+        prog=prog,
+        allow_abbrev=False,
+        description=description
+        or (
             f"Build {constants.SITENAME} schema release files and static site, "
             "run unit tests, and validate JSON-LD examples. All four stages are "
             "enabled by default; pass --no-<stage> to skip any stage."
@@ -109,7 +120,7 @@ def parse_args(argv: Sequence[str] | None = None) -> BuildOptions:
     parser.add_argument(
         "--schema",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_schema,
         help=(
             "Generate schema release artifacts (default: %(default)s; with "
             "--no-schema, reads existing artifacts from <output-dir>/releases/<ver>/ "
@@ -119,19 +130,19 @@ def parse_args(argv: Sequence[str] | None = None) -> BuildOptions:
     parser.add_argument(
         "--site",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_site,
         help="Build static site pages and metadata (default: %(default)s).",
     )
     parser.add_argument(
         "--tests",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_tests,
         help="Run the unit test suite (default: %(default)s).",
     )
     parser.add_argument(
         "--validate",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=default_validate,
         help="Validate JSON-LD examples against SHACL shapes (default: %(default)s).",
     )
     parser.add_argument(
@@ -249,10 +260,13 @@ def _resolve_build_plan(
     has_staged_release = (
         options.output_dir / Domain.RELEASE.value / target.number()
     ).is_dir()
-    # Read from -o/releases/<ver>/ if Stage 1 writes it or a prior -o run did;
-    # otherwise fall back to checked-in data/releases/<ver>/ (default 'next').
+    validate_only = options.validate and not (options.schema or options.site)
+    # Read from -o/releases/<ver>/ if Stage 1 writes it, a prior -o run did, or
+    # validation-only explicitly targets -o; otherwise fall back to data/releases/.
     releases_in: InputLayout | OutputLayout = (
-        unified_out if (options.schema or has_staged_release) else input_layout
+        unified_out
+        if (options.schema or has_staged_release or validate_only)
+        else input_layout
     )
     return BuildPlan(
         target=target,
@@ -409,10 +423,27 @@ def run_build(
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    prog: str = "build",
+    description: str | None = None,
+    default_schema: bool = True,
+    default_site: bool = True,
+    default_tests: bool = True,
+    default_validate: bool = True,
+) -> None:
     console = Console()
     configure_rich_logging(console, level=logging.WARNING)
-    options = parse_args(argv)
+    options = parse_args(
+        argv,
+        prog=prog,
+        description=description,
+        default_schema=default_schema,
+        default_site=default_site,
+        default_tests=default_tests,
+        default_validate=default_validate,
+    )
     checkDataDirectories()
 
     cpu_executor = TaskExecutor(options.jobs)
@@ -426,6 +457,60 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     if exit_code:
         sys.exit(exit_code)
+
+
+def _main_stage_alias(
+    prog: str,
+    argv: Sequence[str] | None = None,
+    *,
+    schema: bool = False,
+    site: bool = False,
+    tests: bool = False,
+    validate: bool = False,
+) -> None:
+    disabled = [
+        f"--no-{name}"
+        for name, enabled in (
+            ("schema", schema),
+            ("site", site),
+            ("tests", tests),
+            ("validate", validate),
+        )
+        if not enabled
+    ]
+    desc = (
+        f"Alias for `build {' '.join(disabled)}`. "
+        "Pass any `--<stage>` flag to re-enable additional stages."
+    )
+    main(
+        argv,
+        prog=prog,
+        description=desc,
+        default_schema=schema,
+        default_site=site,
+        default_tests=tests,
+        default_validate=validate,
+    )
+
+
+def main_schema(argv: Sequence[str] | None = None) -> None:
+    """Console alias `build_schema`: regenerate release schema files only."""
+    _main_stage_alias("build_schema", argv, schema=True)
+
+
+def main_site(argv: Sequence[str] | None = None) -> None:
+    """Console alias `build_site`: build static site pages and metadata only."""
+    _main_stage_alias("build_site", argv, site=True)
+
+
+def main_tests(argv: Sequence[str] | None = None) -> None:
+    """Console alias `run_tests`: run the unit test suite only."""
+    _main_stage_alias("run_tests", argv, tests=True)
+
+
+def main_validate(argv: Sequence[str] | None = None) -> None:
+    """Console alias `validate_examples`: run SHACL example validation only."""
+    _main_stage_alias("validate_examples", argv, validate=True)
 
 
 if __name__ == "__main__":
