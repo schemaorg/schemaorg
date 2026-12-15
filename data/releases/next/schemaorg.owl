@@ -2708,7 +2708,7 @@ In general these codes are not declared here to be mutually exclusive, although 
 The &lt;a class="localLink" href="/practicesAt"&gt;practicesAt&lt;/a&gt; property can be used to indicate &lt;a class="localLink" href="/MedicalOrganization"&gt;MedicalOrganization&lt;/a&gt; hospitals, clinics, pharmacies etc. where this physician practices.</rdfs:comment>
 		<rdfs:label xml:lang="en">IndividualPhysician</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/Physician" />
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/IndividualPhysician" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/IndividualPhysician" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/IndividualProduct">
 		<rdfs:comment xml:lang="en">A single, identifiable product instance (e.g. a laptop with a particular serial number).</rdfs:comment>
@@ -4288,7 +4288,7 @@ See also &lt;a href="https://blog.schema.org/2014/09/02/schema-org-support-for-b
 		<rdfs:comment xml:lang="en">A doctor's office or clinic.</rdfs:comment>
 		<rdfs:label xml:lang="en">PhysiciansOffice</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/Physician" />
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/PhysiciansOffice" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/PhysiciansOffice" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/Place">
 		<rdfs:comment xml:lang="en">Entities that have a somewhat fixed, physical extension.</rdfs:comment>
@@ -17258,7 +17258,7 @@ Typical unit code(s): CMQ for cubic centimeter, LTR for liters, INQ for cubic in
 	<owl:ObjectProperty rdf:about="https://schema.org/errorCode">
 		<rdfs:comment xml:lang="en">Application or platform dependant error code.</rdfs:comment>
 		<rdfs:label xml:lang="en">errorCode</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/errorCode" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/errorCode" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19136,7 +19136,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoContains">
 		<rdfs:comment xml:lang="en">Represents a relationship between two geometries (or the places they represent), relating a containing geometry to a contained geometry. "a contains b iff no points of b lie in the exterior of a, and at least one point of the interior of b lies in the interior of a". As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoContains</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoContains" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoContains" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19160,7 +19160,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoCoveredBy">
 		<rdfs:comment xml:lang="en">Represents a relationship between two geometries (or the places they represent), relating a geometry to another that covers it. As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoCoveredBy</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoCoveredBy" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoCoveredBy" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19184,7 +19184,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoCovers">
 		<rdfs:comment xml:lang="en">Represents a relationship between two geometries (or the places they represent), relating a covering geometry to a covered geometry. "Every point of b is a point of (the interior or boundary of) a". As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoCovers</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoCovers" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoCovers" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19208,7 +19208,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoCrosses">
 		<rdfs:comment xml:lang="en">Represents a relationship between two geometries (or the places they represent), relating a geometry to another that crosses it: "a crosses b: they have some but not all interior points in common, and the dimension of the intersection is less than that of at least one of them". As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoCrosses</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoCrosses" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoCrosses" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19232,7 +19232,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoDisjoint">
 		<rdfs:comment xml:lang="en">Represents spatial relations in which two geometries (or the places they represent) are topologically disjoint: "they have no point in common. They form a set of disconnected geometries." (A symmetric relationship, as defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.)</rdfs:comment>
 		<rdfs:label xml:lang="en">geoDisjoint</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoDisjoint" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoDisjoint" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19256,7 +19256,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoEquals">
 		<rdfs:comment xml:lang="en">Represents spatial relations in which two geometries (or the places they represent) are topologically equal, as defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;. "Two geometries are topologically equal if their interiors intersect and no part of the interior or boundary of one geometry intersects the exterior of the other" (a symmetric relationship).</rdfs:comment>
 		<rdfs:label xml:lang="en">geoEquals</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoEquals" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoEquals" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19280,7 +19280,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoIntersects">
 		<rdfs:comment xml:lang="en">Represents spatial relations in which two geometries (or the places they represent) have at least one point in common. As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoIntersects</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoIntersects" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoIntersects" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19326,7 +19326,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoOverlaps">
 		<rdfs:comment xml:lang="en">Represents a relationship between two geometries (or the places they represent), relating a geometry to another that geospatially overlaps it, i.e. they have some but not all points in common. As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoOverlaps</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoOverlaps" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoOverlaps" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19373,7 +19373,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoTouches">
 		<rdfs:comment xml:lang="en">Represents spatial relations in which two geometries (or the places they represent) touch: "they have at least one boundary point in common, but no interior points." (A symmetric relationship, as defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.)</rdfs:comment>
 		<rdfs:label xml:lang="en">geoTouches</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoTouches" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoTouches" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -19397,7 +19397,7 @@ Typical unit code(s): LTR for liters, GLL of US gallons, GLI for UK / imperial g
 	<owl:ObjectProperty rdf:about="https://schema.org/geoWithin">
 		<rdfs:comment xml:lang="en">Represents a relationship between two geometries (or the places they represent), relating a geometry to one that contains it, i.e. it is inside (i.e. within) its interior. As defined in &lt;a href="https://en.wikipedia.org/wiki/DE-9IM"&gt;DE-9IM&lt;/a&gt;.</rdfs:comment>
 		<rdfs:label xml:lang="en">geoWithin</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://schema.org/geoWithin" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/geoWithin" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
@@ -28236,7 +28236,7 @@ Typical unit code(s): C62 for person.</rdfs:comment>
 
 Note: for historical reasons, any textual label and formal code provided as a literal may be assumed to be from O*NET-SOC.</rdfs:comment>
 		<rdfs:label xml:lang="en">occupationalCategory</rdfs:label>
-		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/occupationalCategory" />
+		<rdfs:isDefinedBy rdf:resource="https://schema.org/occupationalCategory" />
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">

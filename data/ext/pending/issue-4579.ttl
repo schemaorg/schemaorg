@@ -19,6 +19,8 @@
 
 :errorCode a rdf:Property ;
     rdfs:label "errorCode" ;
+    :isPartOf <https://pending.schema.org> ;
+    :source <https://github.com/schemaorg/schemaorg/issues/4579> ;
     rdfs:comment "Application or platform dependant error code." ;
     :domainIncludes :Error ;
     :rangeIncludes :Text, :Integer, :DefinedTerm , :StatusEnumeration ;
