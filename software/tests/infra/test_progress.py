@@ -164,6 +164,27 @@ class TestProgressReporter(unittest.TestCase):
         self.assertIn("2/2", output)
         self.assertIn("1/1", output)
 
+    def test_rich_progress_handles_non_lifo_overlapping_tasks(self) -> None:
+        console, buf = _make_console()
+        reporter = RichProgressReporter(console=console)
+
+        cm1 = reporter.task("Suite A", total=1, unit="tests")
+        cm2 = reporter.task("Suite B", total=1, unit="tests")
+        p1 = cm1.__enter__()
+        p2 = cm2.__enter__()
+        p1.advance(1)
+        # Closing the first-entered task must keep the live session active for Suite B.
+        cm1.__exit__(None, None, None)
+        self.assertIsNotNone(reporter._progress)
+        p2.advance(1)
+        cm2.__exit__(None, None, None)
+        self.assertIsNone(reporter._progress)
+
+        output = buf.getvalue()
+        self.assertIn("Suite A", output)
+        self.assertIn("Suite B", output)
+        self.assertEqual(output.count("✓"), 2)
+
     def test_configure_rich_logging_shows_warnings_and_hides_info(self) -> None:
         root = logging.getLogger()
         saved_handlers = list(root.handlers)

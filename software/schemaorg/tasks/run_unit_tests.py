@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import ExitStack
 import copy
 from dataclasses import dataclass
+import fnmatch
 import io
+import itertools
 import logging
 import math
 from pathlib import Path
@@ -18,9 +21,10 @@ from schemaorg.executor import (
     TaskExecutor,
     shard_sequence,
 )
-from schemaorg.progress import ProgressReporter
+from schemaorg.progress import ProgressReporter, TaskProgress
 
 _SHARD_SIZE: int = 6
+_BASE_GROUP: str = "base"
 
 
 @dataclass(frozen=True)
@@ -243,60 +247,207 @@ def _run_shard(shard: unittest.TestSuite) -> _ShardOutcome:
     )
 
 
+def _run_tagged_shard(
+    item: tuple[int, unittest.TestSuite],
+) -> tuple[int, _ShardOutcome]:
+    suite_idx, shard = item
+    return suite_idx, _run_shard(shard)
+
+
+@dataclass(frozen=True)
+class _TestGroup:
+    name: str
+    total: int
+    shards: list[unittest.TestSuite]
+
+    @property
+    def label(self) -> str:
+        return f"Running {self.name} tests"
+
+
 @dataclass(frozen=True)
 class RunUnitTestsTask:
-    """Discovers and executes unittest cases in a given directory via TaskExecutor."""
+    """Discovers and executes unittest suites in a directory via TaskExecutor."""
 
     tests_dir: Path
     skip_basics: bool
     progress: ProgressReporter
     executor: TaskExecutor = SEQUENTIAL
 
+    def _test_group(
+        self,
+        directory: Path,
+        name: str,
+        pattern: str,
+        *,
+        recursive: bool = True,
+    ) -> _TestGroup | None:
+        """Discover tests in directory and return a _TestGroup, or None if empty."""
+        files: list[Path] = []
+        if not recursive:
+            files = sorted(
+                p
+                for p in directory.iterdir()
+                if p.is_file()
+                and fnmatch.fnmatch(p.name, pattern)
+                and p.stem.isidentifier()
+            )
+            if not files:
+                return None
+        top_dir = str(directory.resolve())
+        had_top_dir = top_dir in sys.path
+        if not recursive and not had_top_dir:
+            sys.path.insert(0, top_dir)
+        try:
+            loader = unittest.loader.TestLoader()
+            if recursive:
+                # Pass top_level_dir=top_dir so distinct test roots do not collide
+                # unless module basenames overlap.
+                suite = loader.discover(
+                    start_dir=top_dir, pattern=pattern, top_level_dir=top_dir
+                )
+            else:
+                suite = unittest.TestSuite(
+                    loader.loadTestsFromName(path.stem) for path in files
+                )
+            total = suite.countTestCases()
+            if total == 0:
+                return None
+            return _TestGroup(
+                name=name,
+                total=total,
+                shards=_build_shards(suite, self.executor),
+            )
+        finally:
+            if not had_top_dir and top_dir in sys.path:
+                sys.path.remove(top_dir)
+
+    def _discover_groups(self, pattern: str) -> list[_TestGroup]:
+        """Discover 'base' root tests and each non-empty subdirectory group."""
+        if not self.tests_dir.is_dir():
+            return []
+        candidates: list[tuple[Path, str, bool]] = [
+            (self.tests_dir, _BASE_GROUP, False),
+            *(
+                (subdir, subdir.name, True)
+                for subdir in sorted(self.tests_dir.iterdir())
+                if subdir.is_dir()
+                and not subdir.name.startswith(".")
+                and subdir.name != "__pycache__"
+            ),
+        ]
+        groups: list[_TestGroup] = []
+        for directory, name, recursive in candidates:
+            group = self._test_group(
+                directory, name, pattern, recursive=recursive
+            )
+            if group is not None:
+                groups.append(group)
+        return groups
+
     def run(self) -> TestSuiteSummary:
         pattern = "*graphs*.py" if self.skip_basics else "test*.py"
-        top_dir = str(self.tests_dir.resolve())
-        had_top_dir = top_dir in sys.path
+        groups = self._discover_groups(pattern)
+        if not groups:
+            with self.progress.task("Running unit tests", total=0, unit="tests") as p:
+                p.log(f"No unit tests in {self.tests_dir} ({pattern})", logging.ERROR)
+            return TestSuiteSummary(
+                total_run=0,
+                failure_count=0,
+                error_count=0,
+                skipped_count=0,
+                expected_failure_count=0,
+                unexpected_success_count=0,
+                failures=(),
+                errors=(),
+            )
+
         total_run = 0
         skipped_count = 0
         expected_failure_count = 0
         unexpected_success_count = 0
         failures: list[tuple[str, str]] = []
         errors: list[tuple[str, str]] = []
-        try:
-            # Pass top_level_dir=top_dir so two distinct tests_dir paths in one
-            # process do not collide unless module basenames overlap.
-            suite = unittest.loader.TestLoader().discover(
-                start_dir=top_dir, pattern=pattern, top_level_dir=top_dir
-            )
-        finally:
-            if not had_top_dir and top_dir in sys.path:
-                sys.path.remove(top_dir)
-        total = suite.countTestCases()
-        shards = _build_shards(suite, self.executor)
 
-        with self.progress.task(
-            "Running unit tests",
-            total=total,
-            unit="tests",
-        ) as p:
-            if total == 0:
-                p.log(f"No unit tests in {self.tests_dir} ({pattern})", logging.ERROR)
-            for outcome in self.executor.map(_run_shard, shards):
-                total_run += outcome.total_run
-                skipped_count += outcome.skipped_count
-                expected_failure_count += outcome.expected_failure_count
-                unexpected_success_count += len(outcome.unexpected_success_ids)
-                for test_id, tb in outcome.errors:
-                    errors.append((test_id, tb))
-                    p.log(f"ERROR in {test_id}:\n{tb}", logging.ERROR)
-                for test_id, tb in outcome.failures:
-                    failures.append((test_id, tb))
-                    p.log(f"FAIL in {test_id}:\n{tb}", logging.ERROR)
-                for test_id in outcome.unexpected_success_ids:
-                    p.log(f"UNEXPECTED SUCCESS in {test_id}", logging.ERROR)
-                if outcome.test_ids:
-                    p.step(outcome.test_ids[-1])
-                p.advance(outcome.total_run)
+        def _apply_outcome(outcome: _ShardOutcome, p: TaskProgress) -> None:
+            nonlocal total_run, skipped_count, expected_failure_count, unexpected_success_count
+            total_run += outcome.total_run
+            skipped_count += outcome.skipped_count
+            expected_failure_count += outcome.expected_failure_count
+            unexpected_success_count += len(outcome.unexpected_success_ids)
+            for test_id, tb in outcome.errors:
+                errors.append((test_id, tb))
+                p.log(f"ERROR in {test_id}:\n{tb}", logging.ERROR)
+            for test_id, tb in outcome.failures:
+                failures.append((test_id, tb))
+                p.log(f"FAIL in {test_id}:\n{tb}", logging.ERROR)
+            for test_id in outcome.unexpected_success_ids:
+                p.log(f"UNEXPECTED SUCCESS in {test_id}", logging.ERROR)
+            if outcome.test_ids:
+                p.step(outcome.test_ids[-1])
+            p.advance(outcome.total_run)
+
+        if self.executor.effective_workers <= 1:
+            for idx, group in enumerate(groups):
+                with self.progress.task(
+                    group.label, total=group.total, unit="tests"
+                ) as p:
+                    for _, outcome in self.executor.map(
+                        _run_tagged_shard,
+                        [(idx, shard) for shard in group.shards],
+                    ):
+                        _apply_outcome(outcome, p)
+        else:
+            per_suite_shards = [
+                [(idx, shard) for shard in group.shards]
+                for idx, group in enumerate(groups)
+            ]
+            # Round-robin interleave so every suite's progress bar advances together.
+            all_shards: list[tuple[int, unittest.TestSuite]] = [
+                entry
+                for batch in itertools.zip_longest(*per_suite_shards)
+                for entry in batch
+                if entry is not None
+            ]
+            remaining = [len(group.shards) for group in groups]
+            suite_stacks: list[ExitStack | None] = []
+            handles: list[TaskProgress] = []
+
+            def _close_suite(idx: int) -> None:
+                open_stack = suite_stacks[idx]
+                if open_stack is not None:
+                    suite_stacks[idx] = None
+                    open_stack.close()
+
+            try:
+                for group in groups:
+                    child = ExitStack()
+                    try:
+                        handle = child.enter_context(
+                            self.progress.task(
+                                group.label,
+                                total=group.total,
+                                unit="tests",
+                            )
+                        )
+                    except BaseException:
+                        child.close()
+                        raise
+                    suite_stacks.append(child)
+                    handles.append(handle)
+                for idx, outcome in self.executor.map(_run_tagged_shard, all_shards):
+                    _apply_outcome(outcome, handles[idx])
+                    remaining[idx] -= 1
+                    if remaining[idx] == 0:
+                        _close_suite(idx)
+            except BaseException:
+                exc_info = sys.exc_info()
+                for i in range(len(suite_stacks) - 1, -1, -1):
+                    open_stack = suite_stacks[i]
+                    if open_stack is not None:
+                        suite_stacks[i] = None
+                        open_stack.__exit__(*exc_info)
+                raise
 
         failures.sort(key=lambda pair: pair[0])
         errors.sort(key=lambda pair: pair[0])

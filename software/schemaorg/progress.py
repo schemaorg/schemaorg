@@ -164,24 +164,28 @@ class RichProgressReporter:
             logger if logger is not None else logging.getLogger("schemaorg")
         )
         self._progress: ForkSafeProgress | None = None
+        self._active_tasks: int = 0
 
     def _make_progress(self) -> ForkSafeProgress:
         return ForkSafeProgress(self.console)
 
     @contextmanager
-    def _session(self) -> Iterator[tuple[ForkSafeProgress, bool]]:
-        if self._progress is not None:
-            yield self._progress, False
-            return
-        # Fresh Progress per top-level phase prevents Rich's LiveRender from
-        # remembering prior height and erasing lines printed between phases.
-        progress = self._make_progress()
-        self._progress = progress
+    def _session(self) -> Iterator[ForkSafeProgress]:
+        if self._progress is None:
+            # Fresh Progress per top-level phase prevents Rich's LiveRender from
+            # remembering prior height and erasing lines printed between phases.
+            progress = self._make_progress()
+            progress.start()
+            self._progress = progress
+        progress = self._progress
+        self._active_tasks += 1
         try:
-            with progress:
-                yield progress, True
+            yield progress
         finally:
-            self._progress = None
+            self._active_tasks -= 1
+            if self._active_tasks == 0:
+                self._progress = None
+                progress.stop()
 
     @contextmanager
     def task(
@@ -190,7 +194,7 @@ class RichProgressReporter:
         total: int | None,
         unit: str,
     ) -> Iterator[TaskProgress]:
-        with self._session() as (progress, is_outer):
+        with self._session() as progress:
             task_id = progress.add_task(
                 escape(description),
                 total=total,
@@ -222,7 +226,7 @@ class RichProgressReporter:
                 else:
                     progress.update(task_id, status="failed")
                 progress.stop_task(task_id)
-                if not is_outer:
+                if self._active_tasks > 1:
                     progress.throttled_refresh(force=True)
 
 
