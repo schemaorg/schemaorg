@@ -341,10 +341,10 @@ class SchemaVocabularyTests(unittest.TestCase):
 class MarkDownTest(unittest.TestCase):
     def test_emph(self) -> None:
         markstring = "This is _em_, __strong__, ___strong em___"
-        html = markdown.Markdown.parse(markstring, True)
+        html = markdown.Markdown.parse(markstring)
         self.assertMultiLineEqual(
             html,
-            "<p>This is <em>em</em>, <strong>strong</strong>, <em><strong>strong em</strong></em></p>\n",
+            "This is <em>em</em>, <strong>strong</strong>, <em><strong>strong em</strong></em>",
             "Markdown string not formatted correctly",
         )
 

@@ -292,13 +292,6 @@ def _summarize_cycles(example_name: str, cycles: Sequence[str]) -> str:
     )
 
 
-def format_numbered_source(raw_jsonld: str) -> str:
-    return "\n".join(
-        f"{i:4d}: {line.rstrip()}"
-        for i, line in enumerate(raw_jsonld.splitlines(), start=1)
-    )
-
-
 @dataclass(frozen=True)
 class ValidateExamplesTask:
     """Validates JSON-LD examples against release SHACL shapes via TaskExecutor."""
@@ -306,7 +299,6 @@ class ValidateExamplesTask:
     releases: Releases
     version: VersionRef
     examples: Sequence[ValidatableExample]
-    source_output: bool
     progress: ProgressReporter
     executor: TaskExecutor = SEQUENTIAL
 
@@ -429,7 +421,6 @@ class ValidateExamplesTask:
                             logging.WARNING,
                         )
 
-                    failed = result.error is not None or not result.conforms
                     if result.error is not None:
                         indexed_failures.append((idx, result))
                         p.log(
@@ -441,11 +432,6 @@ class ValidateExamplesTask:
                         p.log(
                             f"Validation failed for example {result.name}:\n{result.report}",
                             logging.ERROR,
-                        )
-                    if self.source_output and failed:
-                        p.log(
-                            f"Source:\n{format_numbered_source(result.example.getJsonldRaw())}",
-                            logging.INFO,
                         )
                     p.advance(1)
 

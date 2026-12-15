@@ -354,7 +354,6 @@ def run_build(
                     releases=Releases(plan.releases_in, version_registry),
                     version=plan.target,
                     examples=jsonld_examples,
-                    source_output=False,
                     progress=progress,
                     executor=cpu_executor,
                 ).run()

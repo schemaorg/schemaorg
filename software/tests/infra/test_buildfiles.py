@@ -25,8 +25,8 @@ from schemaorg.renderers import (
     render_jsonld_context,
     render_jsonld_tree,
     render_sitemap,
-    uriwrap,
 )
+from schemaorg.renderers.csv_renderer import uriwrap
 from schemaorg.site_bundle import SiteBundle
 from schemaorg.tasks.export_release_files import (
     Artifact,
@@ -350,11 +350,6 @@ class TestRenderers(unittest.TestCase):
         self.assertIn(
             '<a class=""localLink"" href=""https://schema.org/Thing"">Thing</a>',
             rows,
-        )
-        relative = CsvRenderer(self.vocab, wikilink_prefix="/")
-        self.assertIn(
-            'href=""/Thing""',
-            relative.types(include_retired=True),
         )
 
     def testCountsRenderer(self) -> None:

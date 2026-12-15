@@ -12,9 +12,7 @@ class MarkdownTool:
     def __init__(self) -> None:
         self._md: markdown2.Markdown = markdown2.Markdown()
 
-    def parse(
-        self, source: str, preservePara: bool = False, wpre: str = "/"
-    ) -> str:
+    def parse(self, source: str, wpre: str = "/") -> str:
         source = source.strip()
         if not source:
             return ""
@@ -22,12 +20,11 @@ class MarkdownTool:
         source = source.replace("\\n", "\n")
         ret: str = str(self._md.convert(source))
 
-        if not preservePara:
-            if len(ret) > 7 and ret.startswith("<p>") and ret.endswith("</p>\n"):
-                ret = ret.removeprefix("<p>").removesuffix("</p>\n")
+        if len(ret) > 7 and ret.startswith("<p>") and ret.endswith("</p>\n"):
+            ret = ret.removeprefix("<p>").removesuffix("</p>\n")
 
-            ret = ret.replace("<p>", "").replace("</p>", "<br/><br/>")
-            ret = ret.removesuffix("<br/><br/>")
+        ret = ret.replace("<p>", "").replace("</p>", "<br/><br/>")
+        ret = ret.removesuffix("<br/><br/>")
 
         return self.parseWiklinks(ret, wpre=wpre)
 

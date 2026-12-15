@@ -84,17 +84,14 @@ class CsvRenderer:
     exports resolve outside schema.org.
     """
 
-    def __init__(
-        self, vocab: Vocabulary, wikilink_prefix: str = constants.SCHEMA_URI
-    ) -> None:
+    def __init__(self, vocab: Vocabulary) -> None:
         self.vocab = vocab
-        self.wikilink_prefix = wikilink_prefix
 
     def _base_row(self, term: SchemaTerm) -> Row:
         layer = SdoUri(term.isPartOf[0]).layer() if term.isPartOf else "core"
         comment = (
             markdown.Markdown.parse(
-                term.comment, wpre=self.wikilink_prefix
+                term.comment, wpre=constants.SCHEMA_URI
             ).strip()
             if term.comment
             else ""
