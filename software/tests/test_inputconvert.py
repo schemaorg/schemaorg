@@ -50,12 +50,26 @@ class TestInputConvert(unittest.TestCase):
             flat_graph = rdflib.Graph().parse(flat_dir / "named.ttl", format="turtle")
             self.assertEqual(len(flat_graph), 1)
 
-            # Refuses silent in-place overwrite when -o and -f point back at input.
+            # Refuses silent in-place and cross-input overwrites before writing any file.
             with (
                 contextlib.redirect_stderr(io.StringIO()),
                 self.assertRaises(SystemExit),
             ):
                 inputconvert.main(["-i", str(src), "-f", "ttl"])
+
+            same_stem_nq = root / "sample.nq"
+            same_stem_nq.write_text(
+                nq_file.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            before = src.read_text(encoding="utf-8")
+            with (
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                inputconvert.main(
+                    ["-i", str(same_stem_nq), str(src), "-f", "ttl"]
+                )
+            self.assertEqual(src.read_text(encoding="utf-8"), before)
 
 
 if __name__ == "__main__":

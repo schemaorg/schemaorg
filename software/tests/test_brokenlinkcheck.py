@@ -79,6 +79,15 @@ class TestBrokenLinkCheck(unittest.TestCase):
         ):
             self.assertEqual(brokenlinkcheck.run_check("https://example.org/"), 1)
 
+        for bad_target in ("example.org", "software/site", "ftp://example.org"):
+            err_buf = io.StringIO()
+            with (
+                self.subTest(bad_target=bad_target),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                self.assertEqual(brokenlinkcheck.run_check(bad_target), 2)
+            self.assertIn("http(s)://", err_buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

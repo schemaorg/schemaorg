@@ -109,6 +109,7 @@ def parse_args(
 ) -> BuildOptions:
     parser = argparse.ArgumentParser(
         prog=prog,
+        allow_abbrev=False,
         description=description
         or (
             f"Build {constants.SITENAME} schema release files and static site, "
@@ -259,10 +260,13 @@ def _resolve_build_plan(
     has_staged_release = (
         options.output_dir / Domain.RELEASE.value / target.number()
     ).is_dir()
-    # Read from -o/releases/<ver>/ if Stage 1 writes it or a prior -o run did;
-    # otherwise fall back to checked-in data/releases/<ver>/ (default 'next').
+    validate_only = options.validate and not (options.schema or options.site)
+    # Read from -o/releases/<ver>/ if Stage 1 writes it, a prior -o run did, or
+    # validation-only explicitly targets -o; otherwise fall back to data/releases/.
     releases_in: InputLayout | OutputLayout = (
-        unified_out if (options.schema or has_staged_release) else input_layout
+        unified_out
+        if (options.schema or has_staged_release or validate_only)
+        else input_layout
     )
     return BuildPlan(
         target=target,

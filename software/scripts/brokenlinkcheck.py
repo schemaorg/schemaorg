@@ -101,10 +101,17 @@ def find_broken_links(
 def run_check(
     target_url: str, targetonly: bool = False, timeout: float = 10.0
 ) -> int:
+    parsed = urlparse(target_url)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        print(
+            f"Error: target must be an http(s):// URL, got {target_url!r}",
+            file=sys.stderr,
+        )
+        return 2
     print(f"Looking for broken links in {target_url}")
     searched_links: set[str] = set()
     broken_links, error_links = find_broken_links(
-        domain_to_search=urlparse(target_url).netloc,
+        domain_to_search=parsed.netloc,
         target_url=target_url,
         targetonly=targetonly,
         timeout=timeout,

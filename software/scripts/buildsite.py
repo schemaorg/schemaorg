@@ -16,7 +16,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "for site-only builds, or `build` for a full schema + tests + SHACL + site build.",
         file=sys.stderr,
     )
-    build.main_site(argv)
+    args = list(sys.argv[1:] if argv is None else argv)
+    build.main_site(["--no-clean", *args])
 
 
 if __name__ == "__main__":
