@@ -2398,6 +2398,16 @@
             sh:path schema:characterName ] ;
     sh:targetClass schema:PerformanceRole .
 
+:ValidSchemaPerformanceWork a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaDuration ] [ sh:node :ValidSchemaQuantitativeValue ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:duration ],
+        [ sh:or ( [ sh:node :ValidSchemaLanguage ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:subtitleLanguage ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaVideoObject ] ) ;
+            sh:path schema:trailer ] ;
+    sh:targetClass schema:PerformanceWork .
+
 :ValidSchemaPerformingArtsEvent a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:PerformingArtsEvent .
@@ -3737,6 +3747,10 @@
 :ValidSchemaZoo a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:Zoo .
+
+<http://schema.org/validation#ValidSchemahttp://iflastandards.info/ns/lrm/lrmoo/F1_Work> a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass lrmoo:F1_Work .
 
 <http://schema.org/validation#ValidSchemahttp://iflastandards.info/ns/lrm/lrmoo/F31_Performance> a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -7014,30 +7028,6 @@
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:PhysicalActivityCategory .
 
-:ValidSchemaVideoObject a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:or ( [ sh:node :ValidSchemaPerformingGroup ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:actor ],
-        [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:actors ],
-        [ sh:or ( [ sh:node :ValidSchemaMediaObject ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:caption ],
-        [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:director ],
-        [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:directors ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:embeddedTextCaption ],
-        [ sh:or ( [ sh:node :ValidSchemaMusicGroup ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:musicBy ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:transcript ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:videoFrameSize ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:videoQuality ] ;
-    sh:targetClass schema:VideoObject .
-
 :ValidSchemaDeliveryMethod a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:DeliveryMethod .
@@ -7227,6 +7217,30 @@
         [ sh:or ( [ sh:node :ValidSchemaClass ] [ sh:node :ValidSchemaEnumeration ] [ sh:node :ValidSchemaProperty ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:supersededBy ] ;
     sh:targetClass schema:Property .
+
+:ValidSchemaVideoObject a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaPerformingGroup ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:actor ],
+        [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:actors ],
+        [ sh:or ( [ sh:node :ValidSchemaMediaObject ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:caption ],
+        [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:director ],
+        [ sh:or ( [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:directors ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:embeddedTextCaption ],
+        [ sh:or ( [ sh:node :ValidSchemaMusicGroup ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:musicBy ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:transcript ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:videoFrameSize ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:videoQuality ] ;
+    sh:targetClass schema:VideoObject .
 
 :ValidSchemaCreativeWorkSeason a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -7660,10 +7674,6 @@
     sh:nodeKind sh:IRIOrLiteral ;
     sh:targetClass schema:Distance .
 
-:ValidSchemaLanguage a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass schema:Language .
-
 :ValidSchemaGeoShape a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:property [ sh:or ( [ sh:node :ValidSchemaCountry ] [ sh:node :ValidSchemaText ] ) ;
@@ -7707,6 +7717,34 @@
         [ sh:or ( [ sh:node :ValidSchemaGeospatialGeometry ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:geoWithin ] ;
     sh:targetClass schema:GeospatialGeometry .
+
+:ValidSchemaLanguage a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass schema:Language .
+
+:ValidSchemaContactPoint a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaAdministrativeArea ] [ sh:node :ValidSchemaGeoShape ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:areaServed ],
+        [ sh:or ( [ sh:node :ValidSchemaLanguage ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:availableLanguage ],
+        [ sh:or ( [ sh:node :ValidSchemaContactPointOption ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:contactOption ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:contactType ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:email ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:faxNumber ],
+        [ sh:or ( [ sh:node :ValidSchemaOpeningHoursSpecification ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:hoursAvailable ],
+        [ sh:or ( [ sh:node :ValidSchemaProduct ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:productSupported ],
+        [ sh:or ( [ sh:node :ValidSchemaAdministrativeArea ] [ sh:node :ValidSchemaGeoShape ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:serviceArea ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:telephone ] ;
+    sh:targetClass schema:ContactPoint .
 
 :ValidSchemaEvent a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -7797,30 +7835,6 @@
         [ sh:or ( [ sh:node :ValidSchemaCreativeWork ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:workPerformed ] ;
     sh:targetClass schema:Event .
-
-:ValidSchemaContactPoint a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:or ( [ sh:node :ValidSchemaAdministrativeArea ] [ sh:node :ValidSchemaGeoShape ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:areaServed ],
-        [ sh:or ( [ sh:node :ValidSchemaLanguage ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:availableLanguage ],
-        [ sh:or ( [ sh:node :ValidSchemaContactPointOption ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:contactOption ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:contactType ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:email ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:faxNumber ],
-        [ sh:or ( [ sh:node :ValidSchemaOpeningHoursSpecification ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:hoursAvailable ],
-        [ sh:or ( [ sh:node :ValidSchemaProduct ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:productSupported ],
-        [ sh:or ( [ sh:node :ValidSchemaAdministrativeArea ] [ sh:node :ValidSchemaGeoShape ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:serviceArea ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:telephone ] ;
-    sh:targetClass schema:ContactPoint .
 
 :ValidSchemaPropertyValue a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -8192,6 +8206,8 @@
             sh:path schema:expires ],
         [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
             sh:path schema:fileFormat ],
+        [ sh:or ( [ sh:node :ValidSchemaEvent ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:firstPerformance ],
         [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:funder ],
         [ sh:or ( [ sh:node :ValidSchemaGrant ] [ sh:node :ValidSchemaText ] ) ;
@@ -8242,6 +8258,8 @@
             sh:path schema:offers ],
         [ sh:or ( [ sh:node :ValidSchemaDefinedTerm ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:pattern ],
+        [ sh:or ( [ sh:node :ValidSchemaEvent ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:performedIn ],
         [ sh:or ( [ sh:node :ValidSchemaInteger ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:position ],
         [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
