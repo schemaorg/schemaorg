@@ -1273,8 +1273,7 @@ schema:CreativeWorkSeries a rdfs:Class ;
 schema:Credential a rdfs:Class ;
     rdfs:label "Credential" ;
     rdfs:comment "A credential is a certificate that is used to verify the identity of a person or entity." ;
-    rdfs:subClassOf schema:CreativeWork ;
-    schema:isPartOf <https://pending.schema.org> .
+    rdfs:subClassOf schema:CreativeWork .
 
 schema:CreditCard a rdfs:Class ;
     rdfs:label "CreditCard" ;
@@ -1725,7 +1724,6 @@ schema:EducationalOccupationalCredential a rdfs:Class ;
     rdfs:label "EducationalOccupationalCredential" ;
     rdfs:comment "An educational or occupational credential. A diploma, academic degree, certification, qualification, badge, etc., that may be awarded to a person or other entity that meets the requirements defined by the credentialer." ;
     rdfs:subClassOf schema:Credential ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
 schema:EducationalOccupationalProgram a rdfs:Class ;
@@ -2688,7 +2686,6 @@ schema:LearningResource a rdfs:Class ;
 
 [[EducationEvent]] serves a similar purpose for event-like things (e.g. a [[Trip]]). A [[LearningResource]] may be created as a result of an [[EducationEvent]], for example by recording one.""" ;
     rdfs:subClassOf schema:CreativeWork ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1401> .
 
 schema:LeaveAction a rdfs:Class ;
@@ -10438,7 +10435,6 @@ schema:competencyRequired a rdf:Property ;
     rdfs:comment "Knowledge, skill, ability or personal attribute that must be demonstrated by a person or other entity in order to do something such as earn an Educational Occupational Credential or understand a LearningResource." ;
     schema:domainIncludes schema:EducationalOccupationalCredential,
         schema:LearningResource ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
         schema:URL ;
@@ -10784,7 +10780,6 @@ schema:credentialCategory a rdf:Property ;
     rdfs:label "credentialCategory" ;
     rdfs:comment "The category or type of credential being described, for example \"degree”, “certificate”, “badge”, or more specific term." ;
     schema:domainIncludes schema:Credential ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
         schema:URL ;
@@ -11638,7 +11633,6 @@ schema:educationRequirements a rdf:Property ;
     rdfs:comment "Educational background needed for the position or Occupation." ;
     schema:domainIncludes schema:JobPosting,
         schema:Occupation ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:EducationalOccupationalCredential,
         schema:Text ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1698>,
@@ -11676,7 +11670,6 @@ schema:educationalLevel a rdf:Property ;
         schema:EducationEvent,
         schema:EducationalOccupationalCredential,
         schema:LearningResource ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:DefinedTerm,
         schema:Text,
         schema:URL ;
@@ -16707,7 +16700,6 @@ schema:qualifications a rdf:Property ;
     rdfs:comment "Specific qualifications required for this role or Occupation." ;
     schema:domainIncludes schema:JobPosting,
         schema:Occupation ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Credential,
         schema:Text ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1698>,
@@ -16837,7 +16829,6 @@ schema:recognizedBy a rdf:Property ;
     rdfs:label "recognizedBy" ;
     rdfs:comment "An organization that acknowledges the validity, value or utility of a credential. Note: recognition may include a process of quality assurance or accreditation." ;
     schema:domainIncludes schema:Credential ;
-    schema:isPartOf <https://pending.schema.org> ;
     schema:rangeIncludes schema:Organization ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1779> .
 
