@@ -2400,6 +2400,8 @@
 
 :ValidSchemaPerformingArtsEvent a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaLanguage ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:subtitleLanguage ] ;
     sh:targetClass schema:PerformingArtsEvent .
 
 :ValidSchemaPerformingArtsTheater a sh:NodeShape ;
@@ -7660,10 +7662,6 @@
     sh:nodeKind sh:IRIOrLiteral ;
     sh:targetClass schema:Distance .
 
-:ValidSchemaLanguage a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass schema:Language .
-
 :ValidSchemaGeoShape a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:property [ sh:or ( [ sh:node :ValidSchemaCountry ] [ sh:node :ValidSchemaText ] ) ;
@@ -7707,6 +7705,10 @@
         [ sh:or ( [ sh:node :ValidSchemaGeospatialGeometry ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:geoWithin ] ;
     sh:targetClass schema:GeospatialGeometry .
+
+:ValidSchemaLanguage a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass schema:Language .
 
 :ValidSchemaEvent a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
