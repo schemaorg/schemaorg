@@ -18,7 +18,8 @@ Common usage:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+import contextlib
 from datetime import date, datetime
 import logging
 import os
@@ -41,7 +42,7 @@ from rich.text import Text
 from gcloud import deploy as gcloud_deploy
 from schemaorg import constants
 from schemaorg.executor import TaskExecutor
-from schemaorg.layout import Domain, InputLayout
+from schemaorg.layout import Domain, InputLayout, NEXT_VERSION
 from schemaorg.progress import ProgressReporter, make_progress_reporter
 from schemaorg.release.changelog import (
     ChangelogData,
@@ -313,13 +314,13 @@ def _commit_and_push_branch(
         console.print(
             "[yellow]Skipped git commit; stopping before push, deploy, and tagging.[/yellow]"
         )
-        _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(console, process.METADATA_FILES, release_dir_rel)
         return 0, False
     try:
         process.commit_release(new_version)
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git step failed:[/bold red] {escape(str(exc))}")
-        _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(console, process.METADATA_FILES, release_dir_rel)
         return 1, False
     mutated_dir.clear()
     if Confirm.ask(Text("Push main to origin?"), console=console):
@@ -387,17 +388,184 @@ def _tag_and_push_release(
     return 0
 
 
-def _print_revert_hint(
-    console: Console, metadata_files: Sequence[str], release_dir_rel: str
+class _DropWarningsFilter(logging.Filter):
+    """Filter out WARNING log records while leaving INFO and ERROR+ untouched."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.levelno != logging.WARNING
+
+
+@contextlib.contextmanager
+def _suppress_warnings() -> Iterator[None]:
+    """Hide WARNING logs during Phase 2 release builds while preserving ERROR+."""
+    root = logging.getLogger()
+    previous_level = root.level
+    drop = _DropWarningsFilter()
+    handlers = list(root.handlers)
+    if previous_level < logging.ERROR:
+        # run_unit_tests.py reads max(WARNING, root.level) as its passthrough threshold;
+        # the handler filter below covers loggers pinned to INFO (e.g. schemaorg.progress).
+        root.setLevel(logging.ERROR)
+    for handler in handlers:
+        handler.addFilter(drop)
+    try:
+        yield
+    finally:
+        for handler in handlers:
+            handler.removeFilter(drop)
+        root.setLevel(previous_level)
+
+
+def _print_recovery_hint(
+    console: Console,
+    metadata_files: Sequence[str],
+    release_dir_rel: str,
+    *,
+    title: str = "Recovery Options",
+    include_revert: bool = True,
+    retry_deploy_cmd: str | None = None,
+    qa_url: str | None = None,
 ) -> None:
-    meta = " ".join(metadata_files)
-    rel = escape(release_dir_rel)
-    console.print(
-        "[yellow]Working tree has uncommitted release edits; revert with:[/yellow]\n"
-        f"  git reset --quiet HEAD -- {meta} {rel} && "
-        f"git checkout -- {meta} && rm -rf {rel}",
-        soft_wrap=True,
+    if not (include_revert or retry_deploy_cmd or qa_url):
+        return
+    console.print()
+    console.rule(f"[bold yellow]{escape(title)}[/bold yellow]", style="yellow")
+    if qa_url:
+        console.print(
+            f"[bold]QA staging site:[/bold]\n  {escape(qa_url)}",
+            soft_wrap=True,
+        )
+    if retry_deploy_cmd:
+        console.print(
+            "[bold]Upload/re-upload without rebuilding:[/bold]\n"
+            f"  {escape(retry_deploy_cmd)}",
+            soft_wrap=True,
+        )
+    if include_revert:
+        meta = " ".join(metadata_files)
+        rel = escape(release_dir_rel)
+        console.print(
+            "[yellow]Working tree has uncommitted release edits; revert with:[/yellow]\n"
+            f"  git reset --quiet HEAD -- {meta} {rel} && "
+            f"git checkout -- {meta} && rm -rf {rel}",
+            soft_wrap=True,
+        )
+
+
+def _full_build_options(version: str) -> BuildOptions:
+    return BuildOptions(
+        schema=True,
+        site=True,
+        tests=True,
+        validate=True,
+        output_dir=None,
+        version=version,
+        clean=True,
+        terms=(),
+        pages=(),
+        jobs=None,
     )
+
+
+def _run_preflight(
+    process: ReleaseProcess,
+    *,
+    repo_root: Path,
+    dry_run: bool,
+    release_mode: bool,
+    staging_target: gcloud_deploy.AppEngineTarget,
+    progress: ProgressReporter,
+    cpu_executor: TaskExecutor,
+    console: Console,
+    run_cmd: CmdRunner,
+) -> int:
+    """Verify clean tree, GCloud readiness, and a clean full build on next."""
+    dirty = process.repo.dirty_tracked_files()
+    untracked_releases = process.untracked_release_dirs()
+    if dirty or untracked_releases:
+        console.print("[bold red]Aborting: working tree is not clean.[/bold red]")
+        if dirty:
+            console.print("Modified tracked files:")
+            for line in dirty:
+                console.print(f"  {line}", markup=False)
+        if untracked_releases:
+            console.print("Untracked release paths:")
+            for rel in untracked_releases:
+                suffix = "/" if (repo_root / rel).is_dir() else ""
+                console.print(f"  {rel}{suffix}", markup=False)
+        hints: list[str] = []
+        if dirty:
+            hints.append("git status  # inspect, commit, or discard tracked edits")
+        if untracked_releases:
+            quoted = " ".join(shlex.quote(rel) for rel in untracked_releases)
+            hints.append(f"rm -rf {quoted}")
+        console.print("[yellow]Clean up before retrying:[/yellow]")
+        for hint in hints:
+            console.print(f"  {hint}", markup=False, soft_wrap=True)
+        return 1
+
+    if release_mode:
+        branch = process.repo.current_branch()
+        if branch != "main":
+            where = f"branch {branch!r}" if branch else "a detached HEAD"
+            console.print(
+                f"[bold red]Aborting: --release must run on 'main' "
+                f"(currently on {escape(where)}).[/bold red]"
+            )
+            return 1
+
+    if dry_run:
+        return 0
+
+    preflight_target = (
+        gcloud_deploy.TARGETS["prod"] if release_mode else staging_target
+    )
+    if not gcloud_deploy.preflight_interactive(
+        preflight_target,
+        gcloud_dir=process.input_layout.dir(Domain.GCLOUD),
+        console=console,
+        run_cmd=run_cmd,
+    ):
+        console.print("[yellow]Aborted during preflight.[/yellow]")
+        return 1
+
+    try:
+        build_rc = run_build(
+            options=_full_build_options(NEXT_VERSION),
+            input_layout=process.input_layout,
+            default_site_dir=repo_root / "software/site",
+            tests_dir=repo_root / "software/tests",
+            progress=progress,
+            cpu_executor=cpu_executor,
+            label=f"Preflight build & checks ({NEXT_VERSION})",
+        )
+    except Exception as exc:
+        console.print(f"[bold red]Preflight build failed:[/bold red] {escape(str(exc))}")
+        return 1
+    if build_rc:
+        console.print(
+            "[bold red]Preflight build/verification failed; fix issues before releasing.[/bold red]"
+        )
+        return build_rc
+
+    next_rel = process.release_dir_rel(NEXT_VERSION)
+    post_dirty = process.repo.dirty_tracked_files()
+    post_untracked_next = process.repo.untracked_paths(next_rel)
+    if post_dirty or post_untracked_next:
+        console.print(
+            "[bold red]Aborting: preflight build modified or added files "
+            "(data/releases/next/ is out of date with schema sources):[/bold red]"
+        )
+        for line in post_dirty:
+            console.print(f"  {line}", markup=False)
+        for rel in post_untracked_next:
+            console.print(f"  ?? {rel}", markup=False)
+        console.print(
+            "[yellow]Inspect with 'git status' / 'git diff' and commit or update next before releasing.[/yellow]"
+        )
+        return 1
+
+    return 0
 
 
 def run_release(
@@ -432,12 +600,12 @@ def run_release(
     except EOFError:
         out.print("\n[yellow]Aborted (end of input).[/yellow]")
         if state:
-            _print_revert_hint(out, ReleaseProcess.METADATA_FILES, state[0])
+            _print_recovery_hint(out, ReleaseProcess.METADATA_FILES, state[0])
         return 1
     except KeyboardInterrupt:
         out.print("\n[yellow]Aborted (interrupted).[/yellow]")
         if state:
-            _print_revert_hint(out, ReleaseProcess.METADATA_FILES, state[0])
+            _print_recovery_hint(out, ReleaseProcess.METADATA_FILES, state[0])
         return 130
 
 
@@ -457,21 +625,19 @@ def _run_release_body(
 ) -> int:
     process = ReleaseProcess(repo_root, run_cmd=run_cmd)
 
-    dirty = process.repo.dirty_tracked_files()
-    if dirty:
-        out.print("[bold red]Aborting: tracked working tree is not clean:[/bold red]")
-        for line in dirty:
-            out.print(f"  {line}", markup=False)
-        return 1
-    if release_mode:
-        branch = process.repo.current_branch()
-        if branch != "main":
-            where = f"branch {branch!r}" if branch else "a detached HEAD"
-            out.print(
-                f"[bold red]Aborting: --release must run on 'main' "
-                f"(currently on {escape(where)}).[/bold red]"
-            )
-            return 1
+    preflight_rc = _run_preflight(
+        process,
+        repo_root=repo_root,
+        dry_run=dry_run,
+        release_mode=release_mode,
+        staging_target=staging_target,
+        progress=progress,
+        cpu_executor=cpu_executor,
+        console=out,
+        run_cmd=run_cmd,
+    )
+    if preflight_rc:
+        return preflight_rc
 
     current = process.releases.current()
     new_version, bump_kind = _prompt_version_choice(current, out)
@@ -587,35 +753,25 @@ def _run_release_body(
     mutated_dir.append(release_dir_rel)
     try:
         process.apply_metadata(new_version, release_date, curated_row)
-        build_rc = run_build(
-            options=BuildOptions(
-                schema=True,
-                site=True,
-                tests=True,
-                validate=True,
-                output_dir=None,
-                version=new_version,
-                clean=True,
-                terms=(),
-                pages=(),
-                jobs=None,
-            ),
-            input_layout=process.input_layout,
-            default_site_dir=repo_root / "software/site",
-            tests_dir=repo_root / "software/tests",
-            progress=progress,
-            cpu_executor=cpu_executor,
-            label=f"Releasing {constants.SITENAME} ({new_version})",
-        )
+        with _suppress_warnings():
+            build_rc = run_build(
+                options=_full_build_options(new_version),
+                input_layout=process.input_layout,
+                default_site_dir=repo_root / "software/site",
+                tests_dir=repo_root / "software/tests",
+                progress=progress,
+                cpu_executor=cpu_executor,
+                label=f"Releasing {constants.SITENAME} ({new_version})",
+            )
     except Exception as exc:
         out.print(f"[bold red]Release build failed:[/bold red] {escape(str(exc))}")
-        _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(out, process.METADATA_FILES, release_dir_rel)
         return 1
     if build_rc:
         out.print(
             "[bold red]Build/verification failed; stopping before commit/deploy.[/bold red]"
         )
-        _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(out, process.METADATA_FILES, release_dir_rel)
         return build_rc
 
     selected_target = gcloud_deploy.prompt_target(
@@ -641,12 +797,36 @@ def _run_release_body(
             release_mode=release_mode,
         )
         if outcome.returncode:
-            if mutated_dir:
-                _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
+            _print_recovery_hint(
+                out,
+                process.METADATA_FILES,
+                release_dir_rel,
+                include_revert=bool(mutated_dir),
+                retry_deploy_cmd=(
+                    None
+                    if outcome.deployed
+                    else gcloud_deploy.retry_command(selected_target, new_version)
+                ),
+            )
             return outcome.returncode
 
     if not release_mode:
-        _print_revert_hint(out, process.METADATA_FILES, release_dir_rel)
+        qa_url = (
+            f"{outcome.url}/docs/qa.html"
+            if outcome.deployed and outcome.url
+            else None
+        )
+        _print_recovery_hint(
+            out,
+            process.METADATA_FILES,
+            release_dir_rel,
+            title="Staging Next Steps",
+            include_revert=True,
+            retry_deploy_cmd=gcloud_deploy.retry_command(
+                selected_target or staging_target, new_version
+            ),
+            qa_url=qa_url,
+        )
         return 0
 
     if not (outcome.is_production and outcome.deployed and outcome.live):
