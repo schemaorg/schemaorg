@@ -151,7 +151,7 @@ def plan_release_unscoped(
     shapes: ShapesRenderer | None = None,
 ) -> list[Artifact]:
     """Plan vocabulary-wide schema release artifacts."""
-    owl = OwlRenderer(graph, version)
+    owl = OwlRenderer(vocab, version)
     shapes = shapes or ShapesRenderer(graph)
     rel_file = partial(releases.file, version=version, protocol="")
     examples_path = rel_file(filename="schemaorg-all-examples.txt")

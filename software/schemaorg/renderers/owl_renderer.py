@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 from xml.etree import ElementTree
 
-import rdflib
-from rdflib.namespace import RDF, RDFS
 from rdflib.term import URIRef
 
 from schemaorg import constants
 from schemaorg.markdown import Markdown
+from schemaorg.model import SchemaProperty, SchemaTerm, SchemaType, Vocabulary
 from schemaorg.sdo_uri import SDO, SdoUri
 from schemaorg.version import VersionItem
 
@@ -53,11 +51,24 @@ def _pretty_comment(text: str) -> ElementTree.Element[Any]:
     return ElementTree.Comment(f"\n\t{bar}\n\t{inner_text}\n\t{bar}\n\n\t")
 
 
-def _defined_by(uri: str, ext: str | None = None) -> ElementTree.Element:
-    root = SdoUri.for_layer(SdoUri(ext).layer() if ext else None)
+def _defined_by(uri: URIRef, layer: str) -> ElementTree.Element:
+    root = SdoUri.for_layer(layer)
     return ElementTree.Element(
         "rdfs:isDefinedBy", {"rdf:resource": f"{root}/{SdoUri(uri).term_name()}"}
     )
+
+
+def _append_label_comment(parent: ElementTree.Element, term: SchemaTerm) -> None:
+    if term.comment is not None:
+        parent.append(
+            _text_element(
+                "rdfs:comment",
+                Markdown.parse(term.comment, wpre="/"),
+                {"xml:lang": "en"},
+            )
+        )
+    if term.label is not None:
+        parent.append(_text_element("rdfs:label", term.label, {"xml:lang": "en"}))
 
 
 def _text_element(
@@ -80,10 +91,10 @@ def _union_element(tag: str, uris: Iterable[str]) -> ElementTree.Element:
 
 
 class OwlRenderer:
-    """OWL/XML ontology of the graph."""
+    """OWL/XML ontology of the vocabulary."""
 
-    def __init__(self, graph: rdflib.Graph, version: VersionItem) -> None:
-        self.graph = graph
+    def __init__(self, vocab: Vocabulary, version: VersionItem) -> None:
+        self.vocab = vocab
         self.version = version
 
     def render(self) -> str:
@@ -91,14 +102,6 @@ class OwlRenderer:
         self._populate(dom)
         ElementTree.indent(dom, space="\t")
         return f"{ElementTree.tostring(dom, encoding='unicode', xml_declaration=True)}\n"
-
-    def _sorted_predicate_objects(
-        self, uri: str
-    ) -> list[tuple[rdflib.term.Node, rdflib.term.Node]]:
-        return sorted(
-            self.graph.predicate_objects(URIRef(uri)),
-            key=lambda pair: (str(pair[0]), str(pair[1])),
-        )
 
     def _create_dom(self) -> ElementTree.Element:
         dom = ElementTree.Element("rdf:RDF", dict(sorted(NAMESPACES.items())))
@@ -134,173 +137,71 @@ class OwlRenderer:
         return dom
 
     def _populate(self, dom: ElementTree.Element) -> None:
-        graph = self.graph
+        vocab = self.vocab
 
         dom.append(_pretty_comment("Class Definitions"))
-        types = sorted(
-            {
-                str(s)
-                for s, _, _ in graph.triples((None, RDF.type, RDFS.Class))
-                if SdoUri(s).is_sdo()
-            }
-        )
-        for uri in types:
-            self._add_type(dom, uri)
+        for uri in sorted(vocab.types, key=str):
+            self._add_type(dom, vocab.types[uri])
 
         dom.append(_pretty_comment("Property Definitions"))
-        props = sorted(
-            {
-                str(s)
-                for s, _, _ in graph.triples((None, RDF.type, RDF.Property))
-                if SdoUri(s).is_sdo()
-            }
-        )
-        for uri in props:
-            self._add_prop(dom, uri)
+        for uri in sorted(vocab.properties, key=str):
+            self._add_prop(dom, vocab.properties[uri])
 
         dom.append(_pretty_comment("Named Individuals Definitions"))
-        self._add_enums(dom)
-        datatype_individuals = sorted({
-            str(s)
-            for dt_root in graph.subjects(RDF.type, SDO.DataType)
-            for dt in graph.transitive_subjects(RDFS.subClassOf, dt_root)
-            for s in graph.subjects(RDF.type, dt)
-            if SdoUri(s).is_sdo()
-        })
-        for uri in datatype_individuals:
-            self._add_named_individual(dom, uri)
+        for uri in sorted(vocab.enum_values, key=str):
+            ev = vocab.enum_values[uri]
+            self._add_named_individual(dom, ev, vocab.enumeration_parents(ev))
+        for uri in sorted(vocab.datatypes.keys() - vocab.types.keys(), key=str):
+            self._add_named_individual(dom, vocab.datatypes[uri])
 
-    def _add_type(self, dom: ElementTree.Element, uri: str) -> None:
-        typ = ElementTree.SubElement(dom, "owl:Class", {"rdf:about": uri})
-        ext: str | None = None
-        for p, o in self._sorted_predicate_objects(uri):
-            if p == RDFS.label:
-                typ.append(_text_element("rdfs:label", str(o), {"xml:lang": "en"}))
-            elif p == RDFS.comment:
-                typ.append(
-                    _text_element(
-                        "rdfs:comment",
-                        Markdown.parse(str(o), wpre="/"),
-                        {"xml:lang": "en"},
-                    )
-                )
-            elif p == RDFS.subClassOf:
-                ElementTree.SubElement(
-                    typ, "rdfs:subClassOf", {"rdf:resource": str(o)}
-                )
-            elif p == SDO.isPartOf:
-                ext = str(o)
-            elif p == RDF.type and o == SDO.DataType:
-                ElementTree.SubElement(
-                    typ, "rdfs:subClassOf", {"rdf:resource": str(SDO.DataType)}
-                )
-
-        typ.append(_defined_by(uri, ext))
-
-    def _add_prop(self, dom: ElementTree.Element, uri: str) -> None:
-        children: list[ElementTree.Element] = []
-        domains: set[str] = set()
-        ranges: list[str] = []
-        ext: str | None = None
-
-        for p, o in self._sorted_predicate_objects(uri):
-            if p == RDFS.label:
-                children.append(
-                    _text_element("rdfs:label", str(o), {"xml:lang": "en"})
-                )
-            elif p == RDFS.comment:
-                children.append(
-                    _text_element(
-                        "rdfs:comment",
-                        Markdown.parse(str(o), wpre="/"),
-                        {"xml:lang": "en"},
-                    )
-                )
-            elif p == RDFS.subPropertyOf:
-                # Fixes a special case with schema:additionalType.
-                subval = (
-                    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
-                    if str(o) == "rdf:type"
-                    else str(o)
-                )
-                children.append(
-                    ElementTree.Element(
-                        "rdfs:subPropertyOf", {"rdf:resource": subval}
-                    )
-                )
-            elif p == SDO.inverseOf:
-                children.append(
-                    ElementTree.Element("owl:inverseOf", {"rdf:resource": str(o)})
-                )
-            elif p == SDO.supersededBy:
-                children.append(
-                    ElementTree.Element(
-                        "schema:supersededBy", {"rdf:resource": str(o)}
-                    )
-                )
-            elif p == SDO.domainIncludes:
-                domains.add(str(o))
-            elif p == SDO.rangeIncludes:
-                ranges.append(str(o))
-            elif p == SDO.isPartOf:
-                ext = str(o)
-
-        children.append(_defined_by(uri, ext))
-
-        datatype_only = bool(ranges) and all(r in DATATYPES for r in ranges)
-        if not datatype_only:
-            ranges.extend(r for r in sorted(DEFAULTRANGES) if r not in ranges)
-        if domains:
-            children.append(_union_element("rdfs:domain", domains))
-        if ranges:
-            children.append(_union_element("rdfs:range", ranges))
-
-        tag = "owl:DatatypeProperty" if datatype_only else "owl:ObjectProperty"
-        prop = ElementTree.SubElement(dom, tag, {"rdf:about": uri})
-        prop.extend(children)
-
-    def _add_enums(self, dom: ElementTree.Element) -> None:
-        enum_classes = {
-            SDO.Enumeration,
-            *self.graph.transitive_subjects(RDFS.subClassOf, SDO.Enumeration),
-        }
-        parents_by_ind: dict[str, set[str]] = defaultdict(set)
-        for enum_cls in enum_classes:
-            for ind in self.graph.subjects(RDF.type, enum_cls):
-                if not SdoUri(ind).is_sdo() or (ind, RDF.type, RDFS.Class) in self.graph:
-                    continue
-                parents_by_ind[str(ind)].add(str(enum_cls))
-        for ind_uri in sorted(parents_by_ind):
-            self._add_named_individual(
-                dom, ind_uri, rdf_types=sorted(parents_by_ind[ind_uri])
+    def _add_type(self, dom: ElementTree.Element, term: SchemaType) -> None:
+        typ = ElementTree.SubElement(dom, "owl:Class", {"rdf:about": str(term.uri)})
+        if SDO.DataType in term.rdf_types:
+            ElementTree.SubElement(
+                typ, "rdfs:subClassOf", {"rdf:resource": str(SDO.DataType)}
             )
+        _append_label_comment(typ, term)
+        for sup in term.supers:
+            ElementTree.SubElement(typ, "rdfs:subClassOf", {"rdf:resource": str(sup)})
+        typ.append(_defined_by(term.uri, self.vocab.layer(term.uri)))
+
+    def _add_prop(self, dom: ElementTree.Element, term: SchemaProperty) -> None:
+        ranges = [str(r) for r in term.rangeIncludes]
+        datatype_only = bool(ranges) and all(r in DATATYPES for r in ranges)
+        tag = "owl:DatatypeProperty" if datatype_only else "owl:ObjectProperty"
+        prop = ElementTree.SubElement(dom, tag, {"rdf:about": str(term.uri)})
+        _append_label_comment(prop, term)
+        for sup in term.supers:
+            ElementTree.SubElement(
+                prop, "rdfs:subPropertyOf", {"rdf:resource": str(sup)}
+            )
+        for inv in term.inverseOf:
+            ElementTree.SubElement(prop, "owl:inverseOf", {"rdf:resource": str(inv)})
+        for rep in term.supersededBy:
+            ElementTree.SubElement(
+                prop, "schema:supersededBy", {"rdf:resource": str(rep)}
+            )
+        prop.append(_defined_by(term.uri, self.vocab.layer(term.uri)))
+
+        if not datatype_only:
+            ranges.extend(r for r in DEFAULTRANGES if r not in ranges)
+        if term.domainIncludes:
+            prop.append(
+                _union_element("rdfs:domain", {str(d) for d in term.domainIncludes})
+            )
+        if ranges:
+            prop.append(_union_element("rdfs:range", ranges))
 
     def _add_named_individual(
         self,
         dom: ElementTree.Element,
-        individual: str,
-        rdf_types: Iterable[str] = (),
+        term: SchemaTerm,
+        rdf_types: Iterable[URIRef] = (),
     ) -> None:
-        typ = ElementTree.SubElement(
-            dom, "owl:NamedIndividual", {"rdf:about": individual}
+        ind = ElementTree.SubElement(
+            dom, "owl:NamedIndividual", {"rdf:about": str(term.uri)}
         )
-        ext: str | None = None
-        for p, o in self._sorted_predicate_objects(individual):
-            if p == RDFS.label:
-                typ.append(_text_element("rdfs:label", str(o), {"xml:lang": "en"}))
-            elif p == RDFS.comment:
-                typ.append(
-                    _text_element(
-                        "rdfs:comment",
-                        Markdown.parse(str(o), wpre="/"),
-                        {"xml:lang": "en"},
-                    )
-                )
-            elif p == SDO.isPartOf:
-                ext = str(o)
-
-        typ.append(_defined_by(individual, ext))
+        _append_label_comment(ind, term)
+        ind.append(_defined_by(term.uri, self.vocab.layer(term.uri)))
         for parent in rdf_types:
-            ElementTree.SubElement(
-                typ, "rdf:type", {"rdf:resource": parent}
-            )
+            ElementTree.SubElement(ind, "rdf:type", {"rdf:resource": str(parent)})

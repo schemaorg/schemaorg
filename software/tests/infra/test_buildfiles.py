@@ -363,13 +363,13 @@ class TestRenderers(unittest.TestCase):
 
     def testOwlRendererHandlesNextWithoutDate(self) -> None:
         dated = OwlRenderer(
-            self.all_graph, VersionItem("30.1", "2026-09-16")
+            self.vocab, VersionItem("30.1", "2026-09-16")
         ).render()
         self.assertIn("released: 2026-09-16", dated)
         self.assertIn("dcterms:modified", dated)
         self.assertIn('href="/Thing"', dated)
 
-        unreleased = OwlRenderer(self.all_graph, VersionItem("next")).render()
+        unreleased = OwlRenderer(self.vocab, VersionItem("next")).render()
         self.assertIn("Generated from Schema.org version: next", unreleased)
         self.assertNotIn("released:", unreleased)
         self.assertNotIn("None", unreleased)
@@ -389,12 +389,36 @@ class TestRenderers(unittest.TestCase):
             ),
             format="turtle",
         )
-        owl = OwlRenderer(g, VersionItem("next")).render()
+        owl = OwlRenderer(VocabularyLoader(g).load(), VersionItem("next")).render()
         self.assertIn(
             '<owl:NamedIndividual rdf:about="https://schema.org/False">', owl
         )
         self.assertIn(
             '<owl:NamedIndividual rdf:about="https://schema.org/True">', owl
+        )
+
+    def testOwlRendererUsesVocabularyLayerAndExcludesEnumProperties(self) -> None:
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ":Enumeration a rdfs:Class .\n"
+                ":EnumA a rdfs:Class ; rdfs:subClassOf :Enumeration .\n"
+                ":RetiredPending a rdfs:Class ; "
+                ":isPartOf <https://attic.schema.org>, <https://pending.schema.org> .\n"
+                ":propEnum a rdf:Property, :EnumA .\n"
+            ),
+            format="turtle",
+        )
+        owl = OwlRenderer(VocabularyLoader(g).load(), VersionItem("next")).render()
+        self.assertIn(
+            '<rdfs:isDefinedBy rdf:resource="https://attic.schema.org/RetiredPending" />',
+            owl,
+        )
+        self.assertNotIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/propEnum">', owl
         )
 
     def testOwlEnumsAndRangelessProperty(self) -> None:
@@ -414,7 +438,7 @@ class TestRenderers(unittest.TestCase):
             ),
             format="turtle",
         )
-        owl = OwlRenderer(g, VersionItem("next")).render()
+        owl = OwlRenderer(VocabularyLoader(g).load(), VersionItem("next")).render()
         self.assertIn('<owl:NamedIndividual rdf:about="https://schema.org/DualVal">', owl)
         self.assertIn('<rdf:type rdf:resource="https://schema.org/EnumA" />', owl)
         self.assertIn('<rdf:type rdf:resource="https://schema.org/EnumB" />', owl)
