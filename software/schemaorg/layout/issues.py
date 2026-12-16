@@ -5,8 +5,9 @@ import re
 from schemaorg.layout.domain import Domain
 from schemaorg.layout.input_layout import InputLayout
 
-ALL_ISSUES: tuple[str, ...] = ("*",)
-_ISSUE_RE: re.Pattern[str] = re.compile(r"^issue-([^-.]+)")
+BASE_SCHEMA: str = "BASE"
+ALL_ISSUES: tuple[str, ...] = (BASE_SCHEMA, "*")
+_ISSUE_RE: re.Pattern[str] = re.compile(r"^issue-(.+?)(?:-examples\.txt|\.ttl)$")
 
 
 class Issues:
@@ -39,19 +40,16 @@ class Issues:
         return self._get_files("*examples.txt", issues)
 
     def _get_files(self, ext_glob: str, issues: Sequence[str]) -> list[Path]:
-        # Always include core data files from the root of the data domain
-        root_files = self.input_layout.files(Domain.DATA, [ext_glob])
+        include_base = BASE_SCHEMA in issues
+        root_files = []
+        if include_base:
+            root_files = self.input_layout.files(Domain.DATA, [ext_glob])
 
-        # Scan all extension files in a single filesystem pass
         ext_files = self.input_layout.files(Domain.DATA, [f"ext/*/{ext_glob}"])
 
-        if "*" not in issues:
-            wanted = set(issues)
-            ext_files = [
-                f
-                for f in ext_files
-                if not (match := _ISSUE_RE.match(f.name))
-                or match.group(1) in wanted
-            ]
+        def _selected(path: Path) -> bool:
+            if match := _ISSUE_RE.match(path.name):
+                return "*" in issues or match.group(1) in issues
+            return include_base
 
-        return root_files + ext_files
+        return root_files + [path for path in ext_files if _selected(path)]
