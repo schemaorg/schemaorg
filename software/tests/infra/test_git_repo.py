@@ -65,9 +65,7 @@ class TestGitRepo(unittest.TestCase):
             repo.run(["checkout", "main"])
 
             self.assertEqual(repo.dirty_tracked_files(), [])
-            base = repo.last_commit_for("versions.json")
-            self.assertIsNotNone(base)
-            assert base is not None
+            base = repo.run(["rev-parse", "HEAD"]).stdout.strip()
             self.assertIsNone(repo.resolve_tag("v1.0"))
             # Annotated tags must peel to the underlying commit SHA, not tag object.
             repo.run(["tag", "-a", "v1.0", "-m", "Release 1.0", base])

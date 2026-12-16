@@ -73,12 +73,6 @@ class GitRepo:
             ["rev-parse", "--verify", "--quiet", f"refs/tags/{tag_name}^{{commit}}"]
         )
 
-    def last_commit_for(self, rel_path: str) -> str | None:
-        """Return full SHA of the latest commit touching rel_path, or None."""
-        return self._stdout_or_none(
-            ["log", "-n", "1", "--format=%H", "--", rel_path]
-        )
-
     def short_rev(self, rev: str = "HEAD") -> str:
         """Return abbreviated commit SHA for rev."""
         return self.run(

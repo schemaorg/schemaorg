@@ -6,6 +6,7 @@ import unittest
 
 from schemaorg import markdown
 from schemaorg.model import Vocabulary
+from schemaorg.sdo_uri import SdoUri
 from schemaorg.term_view import TermKind, TermView, TermViewCatalog
 from schemaorg.testing import load_catalog, load_vocab
 
@@ -34,16 +35,17 @@ class SchemaVocabularyTests(unittest.TestCase):
         self.assertIn(len(self.vocab.types), type_range)
 
     def test_simplePath(self) -> None:
-        path = self.catalog.parent_paths_to("CreativeWork", "Thing")
-        self.assertEqual(len(path), 1, path)
+        paths = [p for p in self._term("CreativeWork").superPaths if "Thing" in p]
+        self.assertEqual(len(paths), 1, paths)
 
     def test_dualPath(self) -> None:
-        path = self.catalog.parent_paths_to("Restaurant", "Thing")
-        self.assertEqual(len(path), 2, path)
+        paths = [p for p in self._term("Restaurant").superPaths if "Thing" in p]
+        self.assertEqual(len(paths), 2, paths)
 
     def test_inverseDualPath(self) -> None:
+        paths = [p for p in self._term("Thing").superPaths if "Restaurant" in p]
         self.assertEqual(
-            len(self.catalog.parent_paths_to("Thing", "Restaurant")),
+            len(paths),
             0,
             "0 supertype paths from Thing to Restaurant.",
         )
@@ -125,20 +127,23 @@ class SchemaVocabularyTests(unittest.TestCase):
         )
 
     def test_StoreSupertypeLocalBusiness(self) -> None:
-        self.assertTrue(
-            self.catalog.is_subclass_of("Store", "LocalBusiness"),
+        self.assertIn(
+            SdoUri("LocalBusiness").uri,
+            self.vocab.ancestors.get(SdoUri("Store").uri, ()),
             "Store subClassOf LocalBusiness.",
         )
 
     def test_StoresArePlaces(self) -> None:
-        self.assertTrue(
-            self.catalog.is_subclass_of("Store", "Place"),
+        self.assertIn(
+            SdoUri("Place").uri,
+            self.vocab.ancestors.get(SdoUri("Store").uri, ()),
             "Store subClassOf Place.",
         )
 
     def test_StoresAreOrganizations(self) -> None:
-        self.assertTrue(
-            self.catalog.is_subclass_of("Store", "Organization"),
+        self.assertIn(
+            SdoUri("Organization").uri,
+            self.vocab.ancestors.get(SdoUri("Store").uri, ()),
             "Store subClassOf Organization.",
         )
 
