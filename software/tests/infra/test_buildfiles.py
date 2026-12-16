@@ -4,13 +4,14 @@ import json
 import logging
 from pathlib import Path
 import tempfile
+from types import MappingProxyType
 import unittest
 from unittest.mock import patch
 
 import rdflib
 from schemaorg.graph_loader import split_release_graphs
 from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases, Scope
-from schemaorg.model import SDO, VocabularyLoader
+from schemaorg.model import SDO, Vocabulary, VocabularyLoader
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.renderers import (
     CountsRenderer,
@@ -357,9 +358,29 @@ class TestRenderers(unittest.TestCase):
 
     def testCountsRenderer(self) -> None:
         renderer = CountsRenderer(self.vocab, VersionItem("30.1", "2026-09-16"))
+        self.assertIsInstance(renderer.counts, MappingProxyType)
         self.assertEqual(renderer.counts["Property"], 1)
         self.assertEqual(renderer.counts["schemaorgversion"], "30.1")
         self.assertIn(renderer.json(), renderer.jsonp())
+
+    def testTermCountsWithoutDataType(self) -> None:
+        empty = Vocabulary().term_counts()
+        self.assertIsInstance(empty, MappingProxyType)
+        self.assertEqual(empty["Type"], 0)
+        self.assertEqual(empty["All"], 0)
+
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ":Thing a rdfs:Class .\n"
+            ),
+            format="turtle",
+        )
+        single = VocabularyLoader(g).load().term_counts()
+        self.assertEqual(single["Type"], 1)
+        self.assertEqual(single["All"], 1)
 
     def testOwlRendererHandlesNextWithoutDate(self) -> None:
         dated = OwlRenderer(
