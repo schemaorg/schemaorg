@@ -14,6 +14,7 @@ from schemaorg.executor import TaskExecutor
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.tasks.run_unit_tests import (
     RunUnitTestsTask,
+    _CollectingTestResult,
     _build_shards,
 )
 
@@ -391,6 +392,48 @@ class TestRunUnitTestsTask(unittest.TestCase):
         self.assertIn("Done: Running infra tests", par_joined)
         self.assertNotIn("Failed: Running infra tests", par_joined)
         self.assertIn("Failed: Running schema tests", par_joined)
+
+    def test_skipped_subtest_clears_logs_and_idle_stop_test_is_noop(self) -> None:
+        class _SkipSubTest(unittest.TestCase):
+            def test_subtests(self) -> None:
+                with self.subTest(case="skipped"):
+                    logging.getLogger("sub.skip").info("skipped-subtest-log")
+                    self.skipTest("not applicable")
+                with self.subTest(case="failed"):
+                    logging.getLogger("sub.fail").info("failed-subtest-log")
+                    self.fail("boom")
+
+        root = logging.getLogger()
+        saved_handlers = list(root.handlers)
+        saved_level = root.level
+        self.addCleanup(setattr, root, "handlers", saved_handlers)
+        self.addCleanup(root.setLevel, saved_level)
+
+        result = _CollectingTestResult()
+        case = _SkipSubTest("test_subtests")
+        sentinel_handler = logging.NullHandler()
+        root.handlers = [sentinel_handler]
+        root.setLevel(logging.ERROR)
+
+        # Idle stopTest before any startTest must not overwrite root logger state.
+        result.stopTest(case)
+        self.assertEqual(root.handlers, [sentinel_handler])
+        self.assertEqual(root.level, logging.ERROR)
+
+        case.run(result)
+        self.assertEqual(len(result.skipped), 1)
+        self.assertEqual(len(result.failures), 1)
+        tb = result.failures[0][1]
+        self.assertNotIn("skipped-subtest-log", tb)
+        self.assertIn("failed-subtest-log", tb)
+
+        # Extra stopTest after teardown must not clobber subsequent root config.
+        other_handler = logging.NullHandler()
+        root.handlers = [other_handler]
+        root.setLevel(logging.CRITICAL)
+        result.stopTest(case)
+        self.assertEqual(root.handlers, [other_handler])
+        self.assertEqual(root.level, logging.CRITICAL)
 
 
 if __name__ == "__main__":
