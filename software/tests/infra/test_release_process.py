@@ -72,6 +72,24 @@ class TestReleaseProcess(unittest.TestCase):
                 'version = "30.2"\n', pyproject.read_text(encoding="utf-8")
             )
 
+            # Preserves single quotes, inline comments, and ignores array-of-tables headers.
+            pyproject.write_text(
+                "[project]  # metadata\n"
+                "name = 'schemaorg'\n"
+                "version = '30.1'  # bumped by release\n"
+                "[[tool.extra]]\n"
+                "version = '0.0'\n",
+                encoding="utf-8",
+            )
+            update_pyproject_version(pyproject, "30.2")
+            updated = pyproject.read_text(encoding="utf-8")
+            self.assertIn("version = '30.2'  # bumped by release\n", updated)
+            self.assertIn("version = '0.0'\n", updated)
+
+            pyproject.write_text("[tool.other]\nversion = '1.0'\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                update_pyproject_version(pyproject, "30.2")
+
     def test_preconditions_changelog_metadata_commit_push_and_tag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -141,6 +159,39 @@ class TestReleaseProcess(unittest.TestCase):
             self.assertEqual(
                 pushed[-1], ["git", "push", "--", "origin", "refs/tags/v30.2"]
             )
+
+    def test_apply_metadata_validates_before_writing_and_missing_prev_release(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_repo(root)
+            proc = ReleaseProcess(root)
+            orig_versions = (root / "versions.json").read_text(encoding="utf-8")
+            orig_pyproject = (root / "software/pyproject.toml").read_text(
+                encoding="utf-8"
+            )
+
+            # Broken releases.html must fail before mutating versions.json or pyproject.toml.
+            (root / "docs/releases.html").write_text("<table></table>\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                proc.apply_metadata("30.2", "2026-11-20", "<tr><td>30.2</td></tr>")
+            self.assertEqual(
+                (root / "versions.json").read_text(encoding="utf-8"), orig_versions
+            )
+            self.assertEqual(
+                (root / "software/pyproject.toml").read_text(encoding="utf-8"),
+                orig_pyproject,
+            )
+            self.assertEqual(proc.releases.current().number(), "30.1")
+
+            # Missing previous release TTL yields vocab_diff=None with a skipped note.
+            (root / "data/releases/30.1/schemaorg-all-https.ttl").unlink()
+            data, note = proc.prepare_changelog(
+                "30.2", "2026-11-20", NullProgressReporter()
+            )
+            self.assertIsNone(data.vocab_diff)
+            self.assertIsNotNone(note)
 
 
 if __name__ == "__main__":

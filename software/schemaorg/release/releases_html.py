@@ -24,16 +24,23 @@ def validate_release_row(row_html: str) -> str:
     return trimmed
 
 
-def insert_release_row(releases_html_path: Path, row_html: str) -> None:
-    """Prepend a curated <tr> release block to the table in docs/releases.html."""
+def insert_release_row_text(
+    content: str, row_html: str, source: Path | str = "docs/releases.html"
+) -> str:
+    """Return releases.html content with a curated <tr> block prepended."""
     trimmed = validate_release_row(row_html)
-    content = releases_html_path.read_text(encoding="utf-8")
     match = _TBODY_INSERT_RE.search(content)
     if match is None:
         raise ValueError(
             'Could not find <tbody class="release-list"> '
-            f"insertion marker in {releases_html_path}"
+            f"insertion marker in {source}"
         )
     idx = match.end()
-    updated = f"{content[:idx]}\n{trimmed}\n\n{content[idx:].lstrip()}"
+    return f"{content[:idx]}\n{trimmed}\n\n{content[idx:].lstrip()}"
+
+
+def insert_release_row(releases_html_path: Path, row_html: str) -> None:
+    """Prepend a curated <tr> release block to the table in docs/releases.html."""
+    content = releases_html_path.read_text(encoding="utf-8")
+    updated = insert_release_row_text(content, row_html, source=releases_html_path)
     releases_html_path.write_text(updated, encoding="utf-8")
