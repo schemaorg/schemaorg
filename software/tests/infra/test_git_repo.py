@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,6 +18,22 @@ class TestGitRepo(unittest.TestCase):
                 GitRepo(Path("."))
         self.assertIn("not found on PATH", str(ctx.exception))
 
+        # Does not invoke git --version when INFO logging is disabled.
+        calls: list[list[str]] = []
+
+        def spy_git(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        git_log = logging.getLogger("schemaorg.release.git_repo")
+        prev_level = git_log.level
+        git_log.setLevel(logging.WARNING)
+        try:
+            GitRepo(Path("."), run_cmd=spy_git)
+        finally:
+            git_log.setLevel(prev_level)
+        self.assertEqual(calls, [])
+
         with self.assertLogs("schemaorg.release.git_repo", level="INFO") as logs:
             GitRepo(Path("."))
         self.assertTrue(any("Using git version" in line for line in logs.output))
@@ -27,20 +44,25 @@ class TestGitRepo(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="broken")
 
         with self.assertRaises(RuntimeError) as ctx2:
-            GitRepo(Path("."), run_cmd=broken_git)
+            GitRepo(Path("."), run_cmd=broken_git).run(["--version"])
         self.assertIn("broken", str(ctx2.exception))
 
     def test_repo_inspection_annotated_tags_and_history(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = GitRepo(root)
-            repo.run(["init"])
+            repo.run(["init", "-b", "main"])
             repo.run(["config", "user.email", "test@example.com"])
             repo.run(["config", "user.name", "Tester"])
 
             (root / "versions.json").write_text('{"v": 1}\n', encoding="utf-8")
             repo.run(["add", "versions.json"])
             repo.run(["commit", "-m", "Release 1.0"])
+
+            self.assertEqual(repo.current_branch(), "main")
+            repo.run(["checkout", "--detach", "HEAD"])
+            self.assertIsNone(repo.current_branch())
+            repo.run(["checkout", "main"])
 
             self.assertEqual(repo.dirty_tracked_files(), [])
             base = repo.last_commit_for("versions.json")

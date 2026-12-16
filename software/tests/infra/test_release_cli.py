@@ -18,10 +18,10 @@ from unittest import mock
 import pyperclip  # type: ignore[import-untyped]
 from rich.console import Console
 
+from gcloud.deploy import TARGETS, staging_target
 from schemaorg import constants
 from schemaorg.executor import SEQUENTIAL
 from schemaorg.progress import NullProgressReporter, RichProgressReporter
-from schemaorg.release.gcloud_deploy import TARGETS
 from schemaorg.release.git_repo import GitRepo
 from schemaorg.testing import (
     MINI_TTL as _MINI_TTL,
@@ -38,9 +38,12 @@ def _make_console(width: int = 120) -> tuple[Console, io.StringIO]:
 def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
     _create_mini_repo(repo_dir)
     repo = GitRepo(repo_dir)
-    repo.run(["init"])
+    repo.run(["init", "-b", "main"])
     repo.run(["config", "user.email", "test@example.com"])
     repo.run(["config", "user.name", "Tester"])
+    # Prevent detached git maintenance/gc from racing shutil.copytree on .git/objects/.
+    repo.run(["config", "maintenance.auto", "false"])
+    repo.run(["config", "gc.auto", "0"])
 
     (repo_dir / "software/pyproject.toml").write_text(
         '[project]\nname = "schemaorg"\nversion = "30.1"\n',
@@ -61,6 +64,9 @@ def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
         "service: default\n", encoding="utf-8"
     )
     (repo_dir / "software/gcloud/stagingschemaorg.yaml").write_text(
+        "service: default\n", encoding="utf-8"
+    )
+    (repo_dir / "software/gcloud/other.yaml").write_text(
         "service: default\n", encoding="utf-8"
     )
 
@@ -152,7 +158,7 @@ def _run(
                 clipboard_fn=clipboard_fn or (lambda _text: None),
                 run_cmd=run_cmd,
                 release_mode=release_mode,
-                staging_project=staging_project,
+                staging_target=staging_target(staging_project),
             )
     finally:
         _evict_repo_test_modules(repo_dir)
@@ -174,7 +180,8 @@ class TestReleaseCli(unittest.TestCase):
     def test_parse_args_defaults_normalizes_date_and_rejects_output_dir(self) -> None:
         defaults = release_cli.parse_args([])
         self.assertFalse(defaults.release)
-        self.assertEqual(defaults.staging_project, "schemaorg-staging")
+        self.assertEqual(defaults.staging_target.project, "schemaorg-staging")
+        self.assertFalse(defaults.staging_target.is_production)
         self.assertFalse(defaults.dry_run)
         self.assertEqual(defaults.date, date.today().isoformat())
         self.assertIsNone(defaults.jobs)
@@ -183,7 +190,8 @@ class TestReleaseCli(unittest.TestCase):
             ["--release", "--staging-project", "my-staging", "--dry-run", "--date", "2026-1-5", "-j", "2"]
         )
         self.assertTrue(args.release)
-        self.assertEqual(args.staging_project, "my-staging")
+        self.assertEqual(args.staging_target.project, "my-staging")
+        self.assertFalse(args.staging_target.is_production)
         self.assertTrue(args.dry_run)
         self.assertEqual(args.date, "2026-01-05")
         self.assertEqual(args.jobs, 2)
@@ -230,7 +238,7 @@ class TestReleaseCli(unittest.TestCase):
             rc_rel, rel_out = _run(repo_dir, "1\ns\n", dry_run=True, release_mode=True)
             self.assertEqual(rc_rel, 0)
             self.assertIn('Would run: git commit -m "Release 30.2"', rel_out)
-            self.assertIn("Would run: git push origin HEAD", rel_out)
+            self.assertIn("Would run: git push origin main", rel_out)
             self.assertIn("Would run: git push origin refs/tags/v30.2", rel_out)
 
     def test_brief_clipboard_and_editor_options_with_fallbacks(self) -> None:
@@ -311,6 +319,28 @@ class TestReleaseCli(unittest.TestCase):
             rc, transcript = _run(repo_dir, "1\n", dry_run=True)
             self.assertEqual(rc, 1)
             self.assertIn("not clean", transcript)
+
+    def test_release_mode_requires_main_branch_and_allows_staging_elsewhere(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            repo.run(["checkout", "-b", "feature"])
+
+            rc_feat, out_feat = _run(repo_dir, "", release_mode=True)
+            self.assertEqual(rc_feat, 1)
+            self.assertIn("must run on 'main'", out_feat)
+            self.assertIn("feature", out_feat)
+
+            # Staging dry-run still works on a feature branch.
+            rc_stage, out_stage = _run(repo_dir, "1\ns\n", dry_run=True)
+            self.assertEqual(rc_stage, 0, out_stage)
+
+            repo.run(["checkout", "--detach", "HEAD"])
+            rc_det, out_det = _run(repo_dir, "", release_mode=True)
+            self.assertEqual(rc_det, 1)
+            self.assertIn("detached HEAD", out_det)
 
     def test_aborts_early_on_existing_tag_or_release_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -558,7 +588,7 @@ class TestReleaseCli(unittest.TestCase):
             self.assertIn("v30.2", tags)
 
             # Ordering: push branch -> prod deploy -> prod migrate -> post-release tag push.
-            self.assertEqual(external_cmds[0], ["git", "push", "--", "origin", "HEAD"])
+            self.assertEqual(external_cmds[0], ["git", "push", "--", "origin", "main"])
             idx_deploy = next(
                 i for i, c in enumerate(external_cmds) if "deploy" in c and "--version=30-2" in c
             )
@@ -663,130 +693,12 @@ class TestReleaseCli(unittest.TestCase):
             )
             self.assertEqual(rc2, 0, transcript2)
             self.assertEqual(external_cmds, [])
-            self.assertIn("git push origin HEAD", transcript2)
+            self.assertIn("git push origin main", transcript2)
             self.assertEqual(
                 repo.run(["log", "-1", "--format=%s"]).stdout.strip(),
                 "Release 30.2",
             )
             self.assertNotIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
-
-    def test_deploy_gates_handle_prod_guard_overwrite_decline_and_missing_gcloud(
-        self,
-    ) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            repo_dir = Path(tmp) / "repo"
-            _create_mini_git_repo(repo_dir)
-            (repo_dir / "software/site/gcloud").mkdir(parents=True)
-            (repo_dir / "software/site/gcloud/stagingschemaorg.yaml").write_text(
-                "service: default\n", encoding="utf-8"
-            )
-            (repo_dir / "software/site/gcloud/schemaorg.yaml").write_text(
-                "service: default\n", encoding="utf-8"
-            )
-            layout = release_cli.InputLayout(repo_dir)
-
-            # Prod target is hard-blocked without release_mode=True.
-            console0, _ = _make_console()
-            with mock.patch("sys.stdin", io.StringIO("y\n")):
-                with self.assertRaises(RuntimeError):
-                    release_cli._deploy_to_gcloud(
-                        TARGETS["prod"], layout, "30.2", "30-2",
-                        console0, _hybrid_runner([]),
-                        release_mode=False,
-                    )
-
-            # Unmigrated deploy prints NOT LIVE + preview QA URL + intact migrate command even at 55 cols.
-            cmds: list[list[str]] = []
-            console, buf = _make_console(width=55)
-            with mock.patch("sys.stdin", io.StringIO("n\n")):
-                rc, deployed, migrated = release_cli._deploy_to_gcloud(
-                    TARGETS["staging"], layout, "30.2", "30-2",
-                    console, _hybrid_runner(cmds),
-                    release_mode=False,
-                )
-            self.assertEqual((rc, deployed, migrated), (0, True, False))
-            lines = [line.strip() for line in buf.getvalue().splitlines()]
-            self.assertIn(
-                "QA: https://30-2-dot-schemaorg-staging.uc.r.appspot.com/docs/qa.html",
-                lines,
-            )
-            self.assertIn(
-                "gcloud --project schemaorg-staging app services set-traffic default --splits=30-2=1",
-                lines,
-            )
-            self.assertFalse(any("set-traffic" in c for c in cmds))
-
-            # Declined live overwrite stops cleanly without reporting "Deployed".
-            def conflict_runner(
-                cmd: list[str], **kwargs: Any
-            ) -> subprocess.CompletedProcess[str]:
-                return subprocess.CompletedProcess(
-                    cmd, 0, stdout="30-2\n", stderr=""
-                )
-
-            console2, buf2 = _make_console()
-            with mock.patch("sys.stdin", io.StringIO("y\nn\n")):
-                rc2, deployed2, _ = release_cli._deploy_to_gcloud(
-                    TARGETS["prod"], layout, "30.2", "30-2",
-                    console2, conflict_runner,
-                    release_mode=True,
-                )
-            self.assertEqual((rc2, deployed2), (0, False))
-            self.assertIn("Skipped deploy to schemaorgae.", buf2.getvalue())
-            self.assertNotIn("Deployed 30-2", buf2.getvalue())
-
-            # Missing gcloud binary returns 1 cleanly via FileNotFoundError.
-            def missing_gcloud(
-                cmd: list[str], **kwargs: Any
-            ) -> subprocess.CompletedProcess[str]:
-                raise FileNotFoundError(2, "No such file", "gcloud")
-
-            console3, buf3 = _make_console()
-            with mock.patch("sys.stdin", io.StringIO("y\n")):
-                rc3, _, _ = release_cli._deploy_to_gcloud(
-                    TARGETS["prod"], layout, "30.2", "30-2",
-                    console3, missing_gcloud,
-                    release_mode=True,
-                )
-            self.assertEqual(rc3, 1)
-            self.assertIn("'gcloud' CLI not found on PATH", buf3.getvalue())
-
-            # gcloud permission error preserves bracketed tokens cleanly under Rich.
-            def perm_error(
-                cmd: list[str], **kwargs: Any
-            ) -> subprocess.CompletedProcess[str]:
-                return subprocess.CompletedProcess(
-                    cmd,
-                    1,
-                    stdout="",
-                    stderr="ERROR: [user@example.com] denied on [schemaorg-staging] [/red]",
-                )
-
-            console4, buf4 = _make_console()
-            with mock.patch("sys.stdin", io.StringIO("n\n")):
-                rc4, _, _ = release_cli._deploy_to_gcloud(
-                    TARGETS["staging"], layout, "30.2", "30-2",
-                    console4, perm_error,
-                    release_mode=False,
-                )
-            self.assertEqual(rc4, 1)
-            self.assertIn("[schemaorg-staging]", buf4.getvalue())
-            self.assertIn("[/red]", buf4.getvalue())
-
-            # Pre-existing software/site/releases returns 1 via FileExistsError.
-            existing = repo_dir / "software/site/releases/keep.txt"
-            existing.parent.mkdir(parents=True)
-            existing.write_text("keep", encoding="utf-8")
-            console5, buf5 = _make_console()
-            with mock.patch("sys.stdin", io.StringIO("n\n")):
-                rc5, _, _ = release_cli._deploy_to_gcloud(
-                    TARGETS["staging"], layout, "30.2", "30-2",
-                    console5, _hybrid_runner([]),
-                    release_mode=False,
-                )
-            self.assertEqual(rc5, 1)
-            self.assertIn("Deploy failed:", buf5.getvalue())
-            self.assertTrue(existing.is_file())
 
     def test_eof_and_keyboard_interrupt_after_mutation_print_revert_hint(
         self,
@@ -812,6 +724,7 @@ class TestReleaseCli(unittest.TestCase):
                 )
                 self.assertEqual(rc3, 0, out3)
                 self.assertIn("Holding post-release tag v30.2", out3)
+                self.assertIn('git tag -a v30.2 -m "Release 30.2"', out3)
                 self.assertNotIn("v30.2", repo3.run(["tag", "-l"]).stdout.splitlines())
 
             # Post-commit EOF at push prompt must not print a destructive rm -rf revert hint.
@@ -841,15 +754,70 @@ class TestReleaseCli(unittest.TestCase):
                 out,
             )
 
-    def test_rich_prompts_and_outputs_preserve_brackets_and_colons(self) -> None:
-        # Staging prompt preserves bracketed defaults verbatim via Rich Prompt/Text.
-        console, buf = _make_console()
-        with mock.patch("sys.stdin", io.StringIO("\n")):
-            target = release_cli._prompt_staging_target("foo[/red]", console)
-        self.assertEqual(target.project, "foo[/red]")
-        self.assertIn("Staging GCP project (foo[/red]): ", buf.getvalue())
+    def test_post_deploy_tag_hold_decline_and_push_failure(self) -> None:
+        # Unmigrated prod preview deploy holds v30.2 and prints the tag command.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            cmds: list[list[str]] = []
+            # [1] Minor, brief [s]kip, build? y, target [1] Prod, commit? y, push? y, migrate? n
+            rc, out = _run(
+                repo_dir, "1\ns\ny\n1\ny\ny\nn\n",
+                release_mode=True,
+                run_cmd=_hybrid_runner(cmds),
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertIn("Holding post-release tag v30.2", out)
+            self.assertIn(
+                'git tag -a v30.2 -m "Release 30.2" && git push origin refs/tags/v30.2',
+                out,
+            )
+            self.assertNotIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
 
-        # Bracketed staging project and colon-delimited tokens in brief stay intact.
+        # Declining the post-release tag prompt prints the hint and leaves no tag.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            cmds = []
+            rc, out = _run(
+                repo_dir, "1\ns\ny\n1\ny\ny\ny\nn\n",
+                release_mode=True,
+                run_cmd=_hybrid_runner(cmds),
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertIn('git tag -a v30.2 -m "Release 30.2"', out)
+            self.assertNotIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+
+        # Failed tag push preserves the local tag and exits 1 with stderr.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+
+            def failing_tag_push(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd == ["git", "push", "--", "origin", "refs/tags/v30.2"]:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, stdout="", stderr="! [rejected] tag exists\n"
+                    )
+                if cmd[0] == "gcloud" or cmd[:2] == ["git", "push"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                kwargs.setdefault("capture_output", True)
+                kwargs.setdefault("text", True)
+                return subprocess.run(cmd, **kwargs)
+
+            rc, out = _run(
+                repo_dir, "1\ns\ny\n1\ny\ny\ny\ny\n",
+                release_mode=True,
+                run_cmd=failing_tag_push,
+            )
+            self.assertEqual(rc, 1)
+            self.assertIn("pushing tag v30.2 failed", out)
+            self.assertIn("tag exists", out)
+            self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+
+    def test_rich_prompts_and_outputs_preserve_colons(self) -> None:
+        # Colon-delimited tokens in brief stay intact (not turned into Rich emoji).
         with tempfile.TemporaryDirectory() as tmp:
             repo_dir = Path(tmp) / "repo"
             repo = _create_mini_git_repo(repo_dir)
@@ -861,10 +829,10 @@ class TestReleaseCli(unittest.TestCase):
                 repo_dir,
                 "1\np\n",
                 dry_run=True,
-                staging_project="foo[/red]",
+                staging_project="my-staging",
             )
             self.assertEqual(rc, 0, transcript)
-            self.assertIn("Would deploy software/site/ to foo[/red] as version 30-2", transcript)
+            self.assertIn("Would deploy software/site/ to my-staging as version 30-2", transcript)
             self.assertIn("Fix :bug: in schema:id:foo", transcript)
 
 

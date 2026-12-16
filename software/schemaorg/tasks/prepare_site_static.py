@@ -197,7 +197,8 @@ class PrepareSiteStaticTask:
             p.step("copying GCloud configs")
             gcloud_dest = self.output_layout.dir(Domain.GCLOUD)
             for path in self.input_layout.files(Domain.GCLOUD, "*.yaml"):
-                shutil.copy(path, gcloud_dest)
+                if path.name != _HANDLER_TEMPLATE:
+                    shutil.copy(path, gcloud_dest)
             p.advance(1)
 
             p.step(f"rendering {_HANDLER_FILE}")

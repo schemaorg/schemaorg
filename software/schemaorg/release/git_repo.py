@@ -39,7 +39,8 @@ class GitRepo:
             )
         self.root: Path = root
         self._run_cmd: CmdRunner = run_cmd
-        log.info("Using %s", self.run(["--version"]).stdout.strip())
+        if log.isEnabledFor(logging.INFO):
+            log.info("Using %s", self.run(["--version"]).stdout.strip())
 
     def run(
         self, args: Sequence[str], check: bool = True
@@ -83,6 +84,10 @@ class GitRepo:
         return self.run(
             ["rev-parse", "--short", "--verify", "--end-of-options", rev]
         ).stdout.strip()
+
+    def current_branch(self) -> str | None:
+        """Return the current local branch name, or None when HEAD is detached."""
+        return self._stdout_or_none(["symbolic-ref", "--short", "HEAD"])
 
     def dirty_tracked_files(self) -> list[str]:
         """Return git status porcelain lines for modified tracked files."""
