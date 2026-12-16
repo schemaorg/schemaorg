@@ -87,9 +87,11 @@ def plan_scoped(
     csv: CsvRenderer,
     version: VersionItem,
     releases: Releases,
+    *,
+    rdf: RdfRenderer | None = None,
 ) -> list[Artifact]:
     """Plan RDF and CSV release artifacts for one scope."""
-    rdf = RdfRenderer(graph)
+    rdf = rdf or RdfRenderer(graph)
     if version.is_next():
         return [
             Artifact(
@@ -149,10 +151,12 @@ def plan_release_unscoped(
     version: VersionItem,
     releases: Releases,
     example_files: Sequence[Path],
+    *,
+    shapes: ShapesRenderer | None = None,
 ) -> list[Artifact]:
     """Plan vocabulary-wide schema release artifacts."""
     owl = OwlRenderer(graph, version)
-    shapes = ShapesRenderer(graph)
+    shapes = shapes or ShapesRenderer(graph)
     rel_file = partial(releases.file, version=version, protocol="")
     examples_path = rel_file(filename="schemaorg-all-examples.txt")
 
@@ -221,16 +225,36 @@ class ExportReleaseFilesTask:
             vocab = VocabularyLoader(all_graph, version=version).load()
             p.advance(1)
 
+        all_rdf = RdfRenderer(all_graph)
+        current_rdf = RdfRenderer(current_graph)
         csv = CsvRenderer(vocab)
+        shapes = ShapesRenderer(all_graph)
+        if self.executor.effective_workers > 1:
+            # Pre-warm caches in the parent so forked workers share them copy-on-write.
+            _ = shapes.http_graph, shapes._index
+            if not version.is_next():
+                _ = all_rdf.canonical, current_rdf.canonical
+                _ = csv._rows
+
         artifacts = [
-            *plan_scoped(Scope.ALL, all_graph, csv, version, releases),
-            *plan_scoped(Scope.CURRENT, current_graph, csv, version, releases),
+            *plan_scoped(
+                Scope.ALL, all_graph, csv, version, releases, rdf=all_rdf
+            ),
+            *plan_scoped(
+                Scope.CURRENT,
+                current_graph,
+                csv,
+                version,
+                releases,
+                rdf=current_rdf,
+            ),
             *plan_release_unscoped(
                 all_graph,
                 vocab,
                 version,
                 releases,
                 issues.get_example_files(),
+                shapes=shapes,
             ),
         ]
 
