@@ -174,9 +174,9 @@ class ExampleValidator:
         )
 
     def validate(self, example: ValidatableExample) -> ExampleResult:
-        """Validate one example's JSON-LD against the shapes without raising."""
+        """Validate one example's JSON-LD, reporting parse errors on ExampleResult.error."""
+        raw_jsonld = example.getJsonldRaw()
         try:
-            raw_jsonld = example.getJsonldRaw()
             if self.local_context is not None:
                 parsed_json = json.loads(raw_jsonld)
                 raw_jsonld = json.dumps(
@@ -185,65 +185,7 @@ class ExampleValidator:
 
             ds = rdflib.Dataset(default_union=True)
             ds.parse(data=raw_jsonld, format="json-ld")
-
-            # Materialize superclasses only for types present in this example.
-            for graph in ds.graphs():
-                for subj, typ in list(graph.subject_objects(RDF.type)):
-                    for sup in self._superclasses.get(typ, ()):
-                        graph.add((subj, RDF.type, sup))
-
-            present_types = set(ds.objects(None, RDF.type))
-            targeted = any(
-                str(t) in self.target_classes for t in present_types
-            )
-
-            options: dict[str, Any] = {
-                "inference": "none",
-                "inplace": True,
-                "abort_on_first": False,
-                "max_validation_depth": 200,
-            }
-            if not self._has_targeted_bnode_shapes:
-                used_shapes = list(
-                    dict.fromkeys([
-                        *self._unconditional_shapes,
-                        *(
-                            sh
-                            for typ in present_types
-                            for sh in self._shapes_by_class.get(typ, ())
-                        ),
-                    ])
-                )
-                if not used_shapes:
-                    return ExampleResult(
-                        example=example,
-                        targeted=targeted,
-                        conforms=True,
-                        report=None,
-                        error=None,
-                    )
-                options["use_shapes"] = used_shapes
-
-            validator = Validator(
-                DataGraph.from_rdflib(ds),
-                shacl_graph=rdflib.Graph(),
-                options=options,
-            )
-            validator.shacl_graph = self._compiled_shapes
-            try:
-                conforms, _, report = validator.run()
-            except ValidationFailure as failure:
-                conforms = False
-                report = failure.message
-
-            return ExampleResult(
-                example=example,
-                targeted=targeted,
-                conforms=bool(conforms),
-                report=None if conforms else str(report),
-                error=None,
-            )
-        except Exception as exception:  # noqa: BLE001 - reported, not swallowed
+        except Exception as exception:  # noqa: BLE001 - rdflib json-ld raises non-ParserError on bad input
             return ExampleResult(
                 example=example,
                 targeted=False,
@@ -251,6 +193,62 @@ class ExampleValidator:
                 report=None,
                 error=str(exception),
             )
+
+        # Materialize superclasses only for types present in this example.
+        for graph in ds.graphs():
+            for subj, typ in list(graph.subject_objects(RDF.type)):
+                for sup in self._superclasses.get(typ, ()):
+                    graph.add((subj, RDF.type, sup))
+
+        present_types = set(ds.objects(None, RDF.type))
+        targeted = any(str(t) in self.target_classes for t in present_types)
+
+        options: dict[str, Any] = {
+            "inference": "none",
+            "inplace": True,
+            "abort_on_first": False,
+            "max_validation_depth": 200,
+        }
+        if not self._has_targeted_bnode_shapes:
+            used_shapes = list(
+                dict.fromkeys([
+                    *self._unconditional_shapes,
+                    *(
+                        sh
+                        for typ in present_types
+                        for sh in self._shapes_by_class.get(typ, ())
+                    ),
+                ])
+            )
+            if not used_shapes:
+                return ExampleResult(
+                    example=example,
+                    targeted=targeted,
+                    conforms=True,
+                    report=None,
+                    error=None,
+                )
+            options["use_shapes"] = used_shapes
+
+        validator = Validator(
+            DataGraph.from_rdflib(ds),
+            shacl_graph=rdflib.Graph(),
+            options=options,
+        )
+        validator.shacl_graph = self._compiled_shapes
+        try:
+            conforms, _, report = validator.run()
+        except ValidationFailure as failure:
+            conforms = False
+            report = failure.message
+
+        return ExampleResult(
+            example=example,
+            targeted=targeted,
+            conforms=bool(conforms),
+            report=None if conforms else str(report),
+            error=None,
+        )
 
 
 _NODE_SHAPE_RE: re.Pattern[str] = re.compile(
