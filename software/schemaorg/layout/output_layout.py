@@ -13,6 +13,7 @@ class OutputLayout:
     """
 
     def __init__(self, output_dir: Path, *, create: bool = True) -> None:
+        self.raw_output_dir: Path = output_dir
         self.output_dir: Path = output_dir.resolve()
         self._create: bool = create
 

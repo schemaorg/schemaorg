@@ -384,18 +384,31 @@ class TestBuildCliExecution(unittest.TestCase):
             schema_all = rel_30_1 / "schema-all.html"
             schema_all.write_text("<html>historical</html>", encoding="utf-8")
 
-            with self.assertRaisesRegex(ValueError, "published release"):
-                build_cli.run_build(
-                    options=build_cli.parse_args(
-                        ["--version", "30.1", "--no-tests", "--no-validate", "-j", "1"]
-                    ),
-                    input_layout=InputLayout(root),
-                    default_site_dir=default_site,
-                    tests_dir=tests_dir,
-                    progress=NullProgressReporter(),
-                    cpu_executor=SEQUENTIAL,
-                )
-            self.assertTrue(schema_all.is_file())
+            for argv in (
+                ["--version", "30.1", "--no-tests", "--no-validate", "-j", "1"],
+                [
+                    "-o",
+                    str(root / "data"),
+                    "--version",
+                    "30.1",
+                    "--no-site",
+                    "--no-tests",
+                    "--no-validate",
+                    "-j",
+                    "1",
+                ],
+            ):
+                with self.subTest(argv=argv):
+                    with self.assertRaisesRegex(ValueError, "published release"):
+                        build_cli.run_build(
+                            options=build_cli.parse_args(argv),
+                            input_layout=InputLayout(root),
+                            default_site_dir=default_site,
+                            tests_dir=tests_dir,
+                            progress=NullProgressReporter(),
+                            cpu_executor=SEQUENTIAL,
+                        )
+                    self.assertTrue(schema_all.is_file())
 
             # --no-schema renders the published release cleanly without touching it.
             rc = build_cli.run_build(

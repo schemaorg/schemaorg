@@ -104,8 +104,15 @@ def validate_clear_target(out_dir: Path, input_root: Path) -> Path:
     """
     if out_dir.is_symlink():
         raise ValueError(f"Refusing to clear symlink: {out_dir}")
-    resolved_out = out_dir.resolve()
     resolved_in = input_root.resolve()
+    for parent in out_dir.parents:
+        if parent.is_symlink() and parent.parent.resolve().is_relative_to(
+            resolved_in
+        ):
+            raise ValueError(
+                f"Refusing to clear through symlink {parent}: {out_dir}"
+            )
+    resolved_out = out_dir.resolve()
     if resolved_in.is_relative_to(resolved_out):
         raise ValueError(
             f"Refusing to clear {resolved_out}: contains input root "
@@ -164,7 +171,7 @@ class PrepareSiteStaticTask:
             if self.clear_first:
                 p.step("clearing output directory")
                 clear_output_dir(
-                    self.output_layout.output_dir,
+                    self.output_layout.raw_output_dir,
                     self.input_layout.root_dir,
                     preserve=self.preserve_on_clear,
                 )

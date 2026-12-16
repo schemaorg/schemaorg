@@ -223,10 +223,11 @@ def _resolve_build_plan(
     is_partial_site = bool(options.terms or options.pages)
     clear_site = options.clean and not is_partial_site
 
-    if options.output_dir is None:
+    def _check_not_overwriting_published(releases_out: OutputLayout) -> None:
         if (
             options.schema
             and not target.is_next()
+            and releases_out.output_dir == input_layout.dir(Domain.DATA)
             and Releases(input_layout, version_registry).dir(target).is_dir()
         ):
             raise ValueError(
@@ -234,11 +235,15 @@ def _resolve_build_plan(
                 f"data/releases/{target.number()}/ (pass --no-schema to render "
                 "it, or -o <dir> to export elsewhere)"
             )
+
+    if options.output_dir is None:
+        releases_out = OutputLayout(input_layout.dir(Domain.DATA))
+        _check_not_overwriting_published(releases_out)
         if options.site and clear_site:
             validate_clear_target(default_site_dir, input_layout.root_dir)
         return BuildPlan(
             target=target,
-            releases_out=OutputLayout(input_layout.dir(Domain.DATA)),
+            releases_out=releases_out,
             releases_in=input_layout,
             site_out=OutputLayout(default_site_dir),
             clear_site=clear_site,
@@ -256,6 +261,7 @@ def _resolve_build_plan(
     unified_out = OutputLayout(
         options.output_dir, create=options.schema or options.site
     )
+    _check_not_overwriting_published(unified_out)
     has_staged_release = (
         options.output_dir / Domain.RELEASE.value / target.number()
     ).is_dir()

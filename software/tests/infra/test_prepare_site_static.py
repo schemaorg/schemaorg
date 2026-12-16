@@ -156,7 +156,8 @@ class TestPrepareSiteStaticTask(unittest.TestCase):
             clear_output_dir(data_sub, self.in_dir)
         self.assertTrue((data_sub / "keep.ttl").is_file())
 
-        # Top-level symlinks (existing and broken) are refused before resolving.
+        # Top-level symlinks (existing and broken) are refused before resolving,
+        # including when passed via OutputLayout to PrepareSiteStaticTask.
         real_target = self.root / "real_target"
         real_target.mkdir()
         (real_target / "precious.txt").write_text("stay", encoding="utf-8")
@@ -164,6 +165,15 @@ class TestPrepareSiteStaticTask(unittest.TestCase):
         link_out.symlink_to(real_target)
         with self.assertRaisesRegex(ValueError, "symlink"):
             clear_output_dir(link_out, self.in_dir)
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            PrepareSiteStaticTask(
+                input_layout=InputLayout(self.in_dir),
+                output_layout=OutputLayout(link_out),
+                target_version=VersionItem("next"),
+                current_version=VersionItem("30.1", "2026-09-16"),
+                clear_first=True,
+                progress=NullProgressReporter(),
+            ).run()
         self.assertTrue((real_target / "precious.txt").is_file())
 
         broken_link = self.root / "broken_link"
