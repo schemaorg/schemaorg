@@ -41,6 +41,9 @@ def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
     repo.run(["init", "-b", "main"])
     repo.run(["config", "user.email", "test@example.com"])
     repo.run(["config", "user.name", "Tester"])
+    # Prevent detached git maintenance/gc from racing shutil.copytree on .git/objects/.
+    repo.run(["config", "maintenance.auto", "false"])
+    repo.run(["config", "gc.auto", "0"])
 
     (repo_dir / "software/pyproject.toml").write_text(
         '[project]\nname = "schemaorg"\nversion = "30.1"\n',
