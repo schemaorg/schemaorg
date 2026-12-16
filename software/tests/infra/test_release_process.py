@@ -122,8 +122,32 @@ class TestReleaseProcess(unittest.TestCase):
 
             rel_dir = proc.release_dir("30.2")
             rel_dir.mkdir(parents=True)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ValueError) as dir_ctx:
                 proc.check_target_available("30.2")
+            self.assertIn("rm -rf data/releases/30.2", str(dir_ctx.exception))
+            # Empty dir, populated dir, and space/Unicode names are surfaced;
+            # tracked next/ and stray files inside next/ are excluded.
+            self.assertEqual(proc.untracked_release_dirs(), ["data/releases/30.2"])
+            (rel_dir / "leftover.ttl").write_text(_MINI_TTL, encoding="utf-8")
+            space_dir = rel_dir.parent / "30.2 old café"
+            space_dir.mkdir()
+            (space_dir / "a.ttl").write_text(_MINI_TTL, encoding="utf-8")
+            next_dir = proc.release_dir("next")
+            next_dir.mkdir(parents=True)
+            (next_dir / "schemaorg-all-https.ttl").write_text(_MINI_TTL, encoding="utf-8")
+            repo.run(["add", "data/releases/next/schemaorg-all-https.ttl"])
+            (next_dir / "stray.txt").write_text("x", encoding="utf-8")
+            self.assertEqual(
+                proc.untracked_release_dirs(),
+                ["data/releases/30.2", "data/releases/30.2 old café"],
+            )
+            repo.run(["reset", "--quiet", "HEAD", "--", "data/releases/next"])
+            (next_dir / "stray.txt").unlink()
+            (next_dir / "schemaorg-all-https.ttl").unlink()
+            next_dir.rmdir()
+            (space_dir / "a.ttl").unlink()
+            space_dir.rmdir()
+            (rel_dir / "leftover.ttl").unlink()
             rel_dir.rmdir()
 
             data, note = proc.prepare_changelog(

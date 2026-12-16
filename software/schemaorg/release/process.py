@@ -8,7 +8,7 @@ import re
 import subprocess
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, Releases
+from schemaorg.layout import Domain, InputLayout, NEXT_VERSION, Releases
 from schemaorg.progress import ProgressReporter
 from schemaorg.release.changelog import (
     ChangelogData,
@@ -100,12 +100,37 @@ class ReleaseProcess:
     def release_files(self, new_version: str) -> tuple[str, ...]:
         return (*self.METADATA_FILES, self.release_dir_rel(new_version))
 
+    def untracked_release_dirs(self) -> list[str]:
+        """Return untracked release paths and empty dirs under data/releases/ (excluding next)."""
+        rel_dir = self.input_layout.dir(Domain.RELEASE)
+        rel_root = self.input_layout.relative_file(rel_dir).as_posix()
+        next_rel = f"{rel_root}/{NEXT_VERSION}"
+        found = {
+            path
+            for path in self.repo.untracked_paths(rel_root)
+            if path != next_rel and not path.startswith(f"{next_rel}/")
+        }
+        if rel_dir.is_dir():
+            for child in rel_dir.iterdir():
+                if (
+                    child.is_dir()
+                    and not child.is_symlink()
+                    and child.name != NEXT_VERSION
+                    and not any(child.iterdir())
+                ):
+                    found.add(f"{rel_root}/{child.name}")
+        return sorted(found)
+
     def check_target_available(self, new_version: str) -> None:
         """Raise ValueError if the target git tag or release directory exists."""
         self.repo.validate_new_tag(self.tag_name(new_version))
         release_dir = self.release_dir(new_version)
         if release_dir.exists():
-            raise ValueError(f"release directory {release_dir} already exists")
+            rel = self.release_dir_rel(new_version)
+            raise ValueError(
+                f"release directory {rel} already exists on disk "
+                f"(leftover from an earlier run? Clear with: rm -rf {rel})"
+            )
 
     def prepare_changelog(
         self,
