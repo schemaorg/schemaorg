@@ -170,9 +170,9 @@ class ReleaseProcess:
             self.release_files(new_version), f"Release {new_version}"
         )
 
-    def push_branch(self) -> subprocess.CompletedProcess[str]:
-        """Push HEAD to origin (without pushing any tag)."""
-        return self.repo.push_branch()
+    def push_branch(self, branch: str = "main") -> subprocess.CompletedProcess[str]:
+        """Push branch (default main) to origin (without pushing any tag)."""
+        return self.repo.push_branch(branch=branch)
 
     def tag_release(self, new_version: str) -> None:
         """Create an annotated v<ver> tag at HEAD locally (does not push)."""

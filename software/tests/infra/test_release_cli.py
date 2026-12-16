@@ -38,7 +38,7 @@ def _make_console(width: int = 120) -> tuple[Console, io.StringIO]:
 def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
     _create_mini_repo(repo_dir)
     repo = GitRepo(repo_dir)
-    repo.run(["init"])
+    repo.run(["init", "-b", "main"])
     repo.run(["config", "user.email", "test@example.com"])
     repo.run(["config", "user.name", "Tester"])
 
@@ -235,7 +235,7 @@ class TestReleaseCli(unittest.TestCase):
             rc_rel, rel_out = _run(repo_dir, "1\ns\n", dry_run=True, release_mode=True)
             self.assertEqual(rc_rel, 0)
             self.assertIn('Would run: git commit -m "Release 30.2"', rel_out)
-            self.assertIn("Would run: git push origin HEAD", rel_out)
+            self.assertIn("Would run: git push origin main", rel_out)
             self.assertIn("Would run: git push origin refs/tags/v30.2", rel_out)
 
     def test_brief_clipboard_and_editor_options_with_fallbacks(self) -> None:
@@ -316,6 +316,28 @@ class TestReleaseCli(unittest.TestCase):
             rc, transcript = _run(repo_dir, "1\n", dry_run=True)
             self.assertEqual(rc, 1)
             self.assertIn("not clean", transcript)
+
+    def test_release_mode_requires_main_branch_and_allows_staging_elsewhere(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            repo.run(["checkout", "-b", "feature"])
+
+            rc_feat, out_feat = _run(repo_dir, "", release_mode=True)
+            self.assertEqual(rc_feat, 1)
+            self.assertIn("must run on 'main'", out_feat)
+            self.assertIn("feature", out_feat)
+
+            # Staging dry-run still works on a feature branch.
+            rc_stage, out_stage = _run(repo_dir, "1\ns\n", dry_run=True)
+            self.assertEqual(rc_stage, 0, out_stage)
+
+            repo.run(["checkout", "--detach", "HEAD"])
+            rc_det, out_det = _run(repo_dir, "", release_mode=True)
+            self.assertEqual(rc_det, 1)
+            self.assertIn("detached HEAD", out_det)
 
     def test_aborts_early_on_existing_tag_or_release_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -563,7 +585,7 @@ class TestReleaseCli(unittest.TestCase):
             self.assertIn("v30.2", tags)
 
             # Ordering: push branch -> prod deploy -> prod migrate -> post-release tag push.
-            self.assertEqual(external_cmds[0], ["git", "push", "--", "origin", "HEAD"])
+            self.assertEqual(external_cmds[0], ["git", "push", "--", "origin", "main"])
             idx_deploy = next(
                 i for i, c in enumerate(external_cmds) if "deploy" in c and "--version=30-2" in c
             )
@@ -668,7 +690,7 @@ class TestReleaseCli(unittest.TestCase):
             )
             self.assertEqual(rc2, 0, transcript2)
             self.assertEqual(external_cmds, [])
-            self.assertIn("git push origin HEAD", transcript2)
+            self.assertIn("git push origin main", transcript2)
             self.assertEqual(
                 repo.run(["log", "-1", "--format=%s"]).stdout.strip(),
                 "Release 30.2",
@@ -699,6 +721,7 @@ class TestReleaseCli(unittest.TestCase):
                 )
                 self.assertEqual(rc3, 0, out3)
                 self.assertIn("Holding post-release tag v30.2", out3)
+                self.assertIn('git tag -a v30.2 -m "Release 30.2"', out3)
                 self.assertNotIn("v30.2", repo3.run(["tag", "-l"]).stdout.splitlines())
 
             # Post-commit EOF at push prompt must not print a destructive rm -rf revert hint.
@@ -727,6 +750,68 @@ class TestReleaseCli(unittest.TestCase):
                 ),
                 out,
             )
+
+    def test_post_deploy_tag_hold_decline_and_push_failure(self) -> None:
+        # Unmigrated prod preview deploy holds v30.2 and prints the tag command.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            cmds: list[list[str]] = []
+            # [1] Minor, brief [s]kip, build? y, target [1] Prod, commit? y, push? y, migrate? n
+            rc, out = _run(
+                repo_dir, "1\ns\ny\n1\ny\ny\nn\n",
+                release_mode=True,
+                run_cmd=_hybrid_runner(cmds),
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertIn("Holding post-release tag v30.2", out)
+            self.assertIn(
+                'git tag -a v30.2 -m "Release 30.2" && git push origin refs/tags/v30.2',
+                out,
+            )
+            self.assertNotIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+
+        # Declining the post-release tag prompt prints the hint and leaves no tag.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+            cmds = []
+            rc, out = _run(
+                repo_dir, "1\ns\ny\n1\ny\ny\ny\nn\n",
+                release_mode=True,
+                run_cmd=_hybrid_runner(cmds),
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertIn('git tag -a v30.2 -m "Release 30.2"', out)
+            self.assertNotIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
+
+        # Failed tag push preserves the local tag and exits 1 with stderr.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            repo = _create_mini_git_repo(repo_dir)
+
+            def failing_tag_push(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd == ["git", "push", "--", "origin", "refs/tags/v30.2"]:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, stdout="", stderr="! [rejected] tag exists\n"
+                    )
+                if cmd[0] == "gcloud" or cmd[:2] == ["git", "push"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                kwargs.setdefault("capture_output", True)
+                kwargs.setdefault("text", True)
+                return subprocess.run(cmd, **kwargs)
+
+            rc, out = _run(
+                repo_dir, "1\ns\ny\n1\ny\ny\ny\ny\n",
+                release_mode=True,
+                run_cmd=failing_tag_push,
+            )
+            self.assertEqual(rc, 1)
+            self.assertIn("pushing tag v30.2 failed", out)
+            self.assertIn("tag exists", out)
+            self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
 
     def test_rich_prompts_and_outputs_preserve_colons(self) -> None:
         # Colon-delimited tokens in brief stay intact (not turned into Rich emoji).

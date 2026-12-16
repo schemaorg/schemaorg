@@ -21,7 +21,7 @@ _MINI_TTL = """
 
 def _init_repo(root: Path) -> GitRepo:
     repo = GitRepo(root)
-    repo.run(["init"])
+    repo.run(["init", "-b", "main"])
     repo.run(["config", "user.email", "test@example.com"])
     repo.run(["config", "user.name", "Tester"])
 
@@ -150,7 +150,7 @@ class TestReleaseProcess(unittest.TestCase):
 
             push_branch_proc = proc.push_branch()
             self.assertEqual(push_branch_proc.returncode, 0)
-            self.assertEqual(pushed, [["git", "push", "--", "origin", "HEAD"]])
+            self.assertEqual(pushed, [["git", "push", "--", "origin", "main"]])
 
             proc.tag_release("30.2")
             self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())

@@ -322,8 +322,8 @@ def _commit_and_push_branch(
         _print_revert_hint(console, process.METADATA_FILES, release_dir_rel)
         return 1, False
     mutated_dir.clear()
-    if Confirm.ask(Text("Push HEAD to origin?"), console=console):
-        push_proc = process.push_branch()
+    if Confirm.ask(Text("Push main to origin?"), console=console):
+        push_proc = process.push_branch("main")
         if push_proc.returncode != 0:
             console.print(
                 "[bold yellow]Warning: git push failed "
@@ -334,10 +334,19 @@ def _commit_and_push_branch(
             return 1, False
         return 0, True
     console.print(
-        "[yellow]Local commit created; push later with:[/yellow] git push origin HEAD\n"
+        "[yellow]Local commit created; push later with:[/yellow] git push origin main\n"
         "[yellow]Stopping before production deploy and tagging.[/yellow]"
     )
     return 0, False
+
+
+def _print_tag_hint(console: Console, new_version: str, tag_name: str) -> None:
+    console.print(
+        "[yellow]Publish the post-release tag later with:[/yellow]\n"
+        f'  git tag -a {tag_name} -m "Release {new_version}" && '
+        f"git push origin refs/tags/{tag_name}",
+        soft_wrap=True,
+    )
 
 
 def _tag_and_push_release(
@@ -358,12 +367,7 @@ def _tag_and_push_release(
         Text(f"Create and push tag {tag_name} (triggers GitHub Release)?"),
         console=console,
     ):
-        console.print(
-            "[yellow]Publish the post-release tag later with:[/yellow]\n"
-            f'  git tag -a {tag_name} -m "Release {new_version}" && '
-            f"git push origin refs/tags/{tag_name}",
-            soft_wrap=True,
-        )
+        _print_tag_hint(console, new_version, tag_name)
         return 0
     try:
         process.tag_release(new_version)
@@ -459,6 +463,15 @@ def _run_release_body(
         for line in dirty:
             out.print(f"  {line}", markup=False)
         return 1
+    if release_mode:
+        branch = process.repo.current_branch()
+        if branch != "main":
+            where = f"branch {branch!r}" if branch else "a detached HEAD"
+            out.print(
+                f"[bold red]Aborting: --release must run on 'main' "
+                f"(currently on {escape(where)}).[/bold red]"
+            )
+            return 1
 
     current = process.releases.current()
     new_version, bump_kind = _prompt_version_choice(current, out)
@@ -546,7 +559,7 @@ def _run_release_body(
                 lines.extend([
                     f"Would run: git add {' '.join(git_files)}",
                     f'Would run: git commit -m "Release {new_version}"',
-                    "Would run: git push origin HEAD",
+                    "Would run: git push origin main",
                 ])
             lines.append(
                 gcloud_deploy.describe_deploy(
@@ -640,6 +653,7 @@ def _run_release_body(
         out.print(
             f"[yellow]Holding post-release tag {tag_name} until production is live.[/yellow]"
         )
+        _print_tag_hint(out, new_version, tag_name)
         return 0
 
     return _tag_and_push_release(process, new_version, tag_name, out)
