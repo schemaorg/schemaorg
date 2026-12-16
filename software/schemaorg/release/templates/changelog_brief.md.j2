@@ -18,9 +18,11 @@
 - **Release:** {{ data.next_version }} (previous: {{ data.previous_version }})
 - **Release date:** {{ data.release_date }}
 - **Commit range:** `{{ data.changes.baseline_sha }}..{{ data.changes.head_sha }}`
-- **Audience:** {{ sitename }} vocabulary users and implementers. Prioritize
-  semantic vocabulary changes (new/updated types, properties, enum values,
-  examples). Summarize infrastructure/tooling changes concisely.
+- **Audience:** {{ sitename }} vocabulary users and implementers. Cover
+  every semantic schema change (new, updated, or dropped types, properties,
+  enum values, and extension placement). Summarize examples, stats, and
+  other metadata. Keep infrastructure/tooling to at most one very brief
+  bullet.
 
 ## Target HTML Row Format (`docs/releases.html`)
 ```html
@@ -73,7 +75,17 @@
 2. Group related PRs into a single `<li>` item where appropriate; use
    `<a href="{{ repo_url }}/pull/NNNN">PR #NNNN</a>` for PR links and
    `<a href="/TermName">TermName</a>` for {{ sitename }} terms.
-3. Highlight Group 1 (schema/vocabulary semantics) using exact term names
-   from the Vocabulary Term Diff. Roll Group 2 (infrastructure/tooling) into
-   one or two concise bullets listing their PR links, and mention notable
-   Group 3 items (docs/stats/other; skip routine automated stats dumps).
+3. **Schema changes (include all):** Mention every semantic schema change
+   from Group 1 (`.ttl` files) and the Vocabulary Term Diff, using exact
+   term names (types, properties, enum values, and extension/layer changes).
+   Do not omit schema changes.
+4. **Examples, stats, and other metadata (summarize):** Summarize
+   example-only changes from Group 1 (`.txt` files) along with Group 3
+   (documentation, stats, and other metadata) concisely rather than listing
+   every commit individually.
+5. **Infrastructure & tooling (at most one bullet):** Mention Group 2 very
+   briefly in **at most one `<li>` bullet** (a single short phrase or
+   sentence), even if there are many changes in that space. Cite only the
+   most important PR link(s)—those adding new functionality or fixing a
+   severe bug—rather than listing all infrastructure PRs or internal
+   refactors (keep listing PR links as usual for Groups 1 and 3).
