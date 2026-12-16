@@ -101,6 +101,9 @@ class TestPrepareSiteStaticTask(unittest.TestCase):
         self.assertIn(r"const re = /\d+/;", page_html)
 
         self.assertTrue(out_layout.file(Domain.GCLOUD, "app.yaml").is_file())
+        self.assertFalse(
+            out_layout.file(Domain.GCLOUD, "handlers-template.yaml").exists()
+        )
         handlers = out_layout.file(Domain.GCLOUD, "handlers.yaml").read_text(
             encoding="utf-8"
         )

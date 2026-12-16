@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -22,13 +24,25 @@ from rich.text import Text
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases
 from schemaorg.sdo_uri import SdoUri
+from schemaorg.version import NEXT_VERSION
 
 CmdRunner = Callable[..., subprocess.CompletedProcess[str]]
 
 _AE_VERSION_RE: re.Pattern[str] = re.compile(
     r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII
 )
-_SKIPPED_YAMLS: frozenset[str] = frozenset({"handlers-template.yaml"})
+# GCP project IDs: 6-30 lowercase letters/digits/hyphens (optional legacy domain: prefix).
+_GCP_PROJECT_RE: re.Pattern[str] = re.compile(
+    r"(?:[a-z0-9](?:[a-z0-9.-]{0,61}[a-z0-9])?:)?[a-z][a-z0-9-]{4,28}[a-z0-9]",
+    re.ASCII,
+)
+_YAML_NAME_RE: re.Pattern[str] = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]*\.yaml", re.ASCII
+)
+
+
+class TrafficMigrationError(RuntimeError):
+    """Raised when version upload succeeded but traffic migration failed."""
 
 
 @dataclass(frozen=True)
@@ -69,15 +83,85 @@ TARGETS: dict[str, AppEngineTarget] = {
 }
 
 
+_KNOWN_PROJECTS: frozenset[str] = frozenset(t.project for t in TARGETS.values())
+
+
+def _run_gcloud(
+    args: Sequence[str],
+    *,
+    project: str,
+    run_cmd: CmdRunner = subprocess.run,
+    **kwargs: Any,
+) -> subprocess.CompletedProcess[str]:
+    return run_cmd(
+        ["gcloud", *args, "--quiet", "--project", project],
+        stdin=subprocess.DEVNULL,
+        encoding="utf-8",
+        errors="replace",
+        **kwargs,
+    )
+
+
+def _migrate_command(target: AppEngineTarget, ae_version: str) -> str:
+    return (
+        f"gcloud --project {shlex.quote(target.project)} app services "
+        f"set-traffic {shlex.quote(target.service)} "
+        f"--splits={shlex.quote(ae_version)}=1"
+    )
+
+
+def _read_built_site_version(site_dir: Path) -> str | None:
+    """Return schemaorgversion from site_dir/docs/jsoncounts.json, if readable."""
+    counts_path = OutputLayout(site_dir, create=False).file(
+        Domain.DOCS, "jsoncounts.json"
+    )
+    if not counts_path.is_file():
+        return None
+    try:
+        data = json.loads(counts_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ver = data.get("schemaorgversion") if isinstance(data, dict) else None
+    return str(ver).strip() or None if ver is not None else None
+
+
+def _resolve_target_hostname(
+    target: AppEngineTarget, run_cmd: CmdRunner
+) -> AppEngineTarget:
+    """Resolve regional defaultHostname for custom GCP projects; fall back on error."""
+    if target.project in _KNOWN_PROJECTS:
+        return target
+    try:
+        proc = _run_gcloud(
+            ("app", "describe", "--format=value(defaultHostname)"),
+            project=target.project,
+            run_cmd=run_cmd,
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return target
+    hostname = proc.stdout.strip() if proc.returncode == 0 else ""
+    prefix = f"{target.project}."
+    if not hostname.startswith(prefix) or len(hostname) <= len(prefix):
+        return target
+    return replace(
+        target, url=f"https://{hostname}", appspot_domain=hostname[len(prefix) :]
+    )
+
+
 def staging_target(project: str) -> AppEngineTarget:
     """Build a staging AppEngineTarget for project, refusing the prod project."""
     cleaned = project.strip()
-    if not cleaned or any(ch.isspace() for ch in cleaned):
-        raise ValueError(f"Invalid staging GCP project: {project!r}")
     if cleaned == TARGETS["prod"].project:
         raise ValueError(
             f"Refusing to use production project {cleaned!r} as a staging target "
             "(pass --release/--prod for production)"
+        )
+    if _GCP_PROJECT_RE.fullmatch(cleaned) is None:
+        raise ValueError(
+            f"Invalid staging GCP project {project!r} "
+            "(expected 6-30 lowercase letters, digits, or hyphens)"
         )
     default = TARGETS["staging"]
     if cleaned == default.project:
@@ -171,17 +255,16 @@ def deploy(
             raise FileExistsError(
                 f"Refusing to overwrite pre-existing {staged_releases}"
             )
+    yaml_files = sorted(gcloud_dir.glob("*.yaml"))
+    for yaml_file in yaml_files:
+        dest = site.output_dir / yaml_file.name
+        if dest.exists() or dest.is_symlink():
+            raise FileExistsError(f"Refusing to overwrite pre-existing {dest}")
 
     ae_version = appengine_version_id(version)
 
     def _gcloud(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        return run_cmd(
-            ["gcloud", *args, "--quiet", "--project", target.project],
-            stdin=subprocess.DEVNULL,
-            encoding="utf-8",
-            errors="replace",
-            **kwargs,
-        )
+        return _run_gcloud(args, project=target.project, run_cmd=run_cmd, **kwargs)
 
     list_proc = _gcloud(
         "app",
@@ -212,9 +295,7 @@ def deploy(
     staged_yamls: list[Path] = []
     releases_staged = False
     try:
-        for yaml_file in sorted(gcloud_dir.glob("*.yaml")):
-            if yaml_file.name in _SKIPPED_YAMLS:
-                continue
+        for yaml_file in yaml_files:
             dest = site.output_dir / yaml_file.name
             shutil.copy2(yaml_file, dest)
             staged_yamls.append(dest)
@@ -234,14 +315,17 @@ def deploy(
             check=True,
         )
         if migrate:
-            _gcloud(
-                "app",
-                "services",
-                "set-traffic",
-                target.service,
-                f"--splits={ae_version}=1",
-                check=True,
-            )
+            try:
+                _gcloud(
+                    "app",
+                    "services",
+                    "set-traffic",
+                    target.service,
+                    f"--splits={ae_version}=1",
+                    check=True,
+                )
+            except (OSError, subprocess.CalledProcessError) as exc:
+                raise TrafficMigrationError(str(exc)) from exc
     finally:
         for dest in staged_yamls:
             dest.unlink(missing_ok=True)
@@ -303,6 +387,24 @@ def prompt_target(
     return None
 
 
+def _print_not_live_hint(
+    console: Console,
+    target: AppEngineTarget,
+    ae_version: str,
+    preview_url: str,
+    *,
+    header: str,
+    action_label: str,
+) -> None:
+    console.print(
+        f"[yellow]{escape(header)}[/yellow]\n"
+        f"  QA: {escape(preview_url)}/docs/qa.html\n"
+        f"[yellow]{escape(action_label)}[/yellow]\n"
+        f"  {escape(_migrate_command(target, ae_version))}",
+        soft_wrap=True,
+    )
+
+
 def deploy_interactive(
     target: AppEngineTarget,
     site_dir: Path,
@@ -313,6 +415,7 @@ def deploy_interactive(
     *,
     release_mode: bool = False,
     migrate: bool | None = None,
+    confirm_prod: bool = False,
 ) -> DeployOutcome:
     """Interactively deploy a built site to an App Engine target."""
     if target.is_production and not release_mode:
@@ -321,6 +424,37 @@ def deploy_interactive(
             "without --release/--prod"
         )
     ae_version = appengine_version_id(version)
+    built_version = _read_built_site_version(site_dir)
+    if built_version == NEXT_VERSION and target.is_production:
+        console.print(
+            f"[bold red]Aborting: {escape(str(site_dir))} was built for unreleased "
+            f"'{NEXT_VERSION}'; refusing to deploy to production "
+            f"{escape(target.project)}. Run 'build_site --version latest' first.[/bold red]",
+            soft_wrap=True,
+        )
+        return DeployOutcome(returncode=1, is_production=True)
+    if (
+        built_version is not None
+        and "".join(built_version.split()).replace(".", "-").lower() != ae_version
+    ):
+        console.print(
+            f"[yellow]Warning: {escape(str(site_dir))} was built for version "
+            f"{escape(built_version)}, deploying as {escape(ae_version)}.[/yellow]",
+            soft_wrap=True,
+        )
+    if confirm_prod and target.is_production:
+        built_label = built_version or "unknown"
+        if not Confirm.ask(
+            Text(
+                f"Deploy {site_dir} (built: {built_label}) to PRODUCTION "
+                f"{target.project} as {ae_version} using {target.yaml_file}?"
+            ),
+            console=console,
+        ):
+            console.print(
+                f"[yellow]Skipped deploy to {escape(target.project)}.[/yellow]"
+            )
+            return DeployOutcome(returncode=0, is_production=True)
     do_migrate = (
         Confirm.ask(
             Text(f"Migrate live traffic on {target.project} after upload?"),
@@ -340,6 +474,28 @@ def deploy_interactive(
                 Text(msg), console=console
             ),
             run_cmd=run_cmd,
+        )
+    except TrafficMigrationError as exc:
+        resolved = _resolve_target_hostname(target, run_cmd)
+        console.print(
+            f"[bold red]Traffic migration failed:[/bold red] {escape(str(exc))}"
+        )
+        _print_not_live_hint(
+            console,
+            resolved,
+            ae_version,
+            version_url(resolved, version),
+            header=(
+                f"Version {ae_version} WAS uploaded to {resolved.project} "
+                "and is NOT LIVE yet."
+            ),
+            action_label="Retry traffic migration with:",
+        )
+        return DeployOutcome(
+            returncode=1,
+            deployed=True,
+            live=False,
+            is_production=target.is_production,
         )
     except FileNotFoundError as exc:
         if exc.filename == "gcloud":
@@ -361,21 +517,21 @@ def deploy_interactive(
         )
         return DeployOutcome(returncode=0, is_production=target.is_production)
 
-    deployed_url = target.url if do_migrate else version_url(target, version)
+    resolved = _resolve_target_hostname(target, run_cmd)
+    deployed_url = resolved.url if do_migrate else version_url(resolved, version)
     console.print(
         f"[bold green]Deployed {escape(ae_version)}[/bold green] to "
-        f"{escape(target.project)} ({escape(deployed_url)}).",
+        f"{escape(resolved.project)} ({escape(deployed_url)}).",
         soft_wrap=True,
     )
     if not do_migrate:
-        console.print(
-            f"[yellow]Note: {escape(ae_version)} on {escape(target.project)} "
-            f"is NOT LIVE yet.[/yellow]\n"
-            f"  QA: {escape(deployed_url)}/docs/qa.html\n"
-            "[yellow]Migrate later with:[/yellow]\n"
-            f"  gcloud --project {escape(target.project)} app services set-traffic "
-            f"{target.service} --splits={ae_version}=1",
-            soft_wrap=True,
+        _print_not_live_hint(
+            console,
+            resolved,
+            ae_version,
+            deployed_url,
+            header=f"Note: {ae_version} on {resolved.project} is NOT LIVE yet.",
+            action_label="Migrate later with:",
         )
     return DeployOutcome(
         returncode=0,
@@ -447,9 +603,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             appengine_version_id(ns.version)
         except ValueError as exc:
             parser.error(f"--version: {exc}")
-    if ns.yaml is not None and (
-        not ns.yaml.endswith(".yaml") or "/" in ns.yaml or "\\" in ns.yaml
-    ):
+    if ns.yaml is not None and _YAML_NAME_RE.fullmatch(ns.yaml) is None:
         parser.error("--yaml must be a plain .yaml filename under gcloud/")
 
     if ns.project is not None:
@@ -502,6 +656,7 @@ def run_cli(
             run_cmd=run_cmd,
             release_mode=args.prod,
             migrate=False if args.no_migrate else None,
+            confirm_prod=True,
         )
         return outcome.returncode
     except EOFError:

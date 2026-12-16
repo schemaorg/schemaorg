@@ -728,8 +728,8 @@ class TestReleaseCli(unittest.TestCase):
                 out,
             )
 
-    def test_rich_prompts_and_outputs_preserve_brackets_and_colons(self) -> None:
-        # Bracketed staging project and colon-delimited tokens in brief stay intact.
+    def test_rich_prompts_and_outputs_preserve_colons(self) -> None:
+        # Colon-delimited tokens in brief stay intact (not turned into Rich emoji).
         with tempfile.TemporaryDirectory() as tmp:
             repo_dir = Path(tmp) / "repo"
             repo = _create_mini_git_repo(repo_dir)
@@ -741,10 +741,10 @@ class TestReleaseCli(unittest.TestCase):
                 repo_dir,
                 "1\np\n",
                 dry_run=True,
-                staging_project="foo[/red]",
+                staging_project="my-staging",
             )
             self.assertEqual(rc, 0, transcript)
-            self.assertIn("Would deploy software/site/ to foo[/red] as version 30-2", transcript)
+            self.assertIn("Would deploy software/site/ to my-staging as version 30-2", transcript)
             self.assertIn("Fix :bug: in schema:id:foo", transcript)
 
 

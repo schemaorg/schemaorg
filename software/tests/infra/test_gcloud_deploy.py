@@ -15,7 +15,9 @@ from rich.console import Console
 
 from gcloud.deploy import (
     TARGETS,
+    AppEngineTarget,
     DeployOutcome,
+    TrafficMigrationError,
     appengine_version_id,
     deploy,
     deploy_interactive,
@@ -50,9 +52,6 @@ class TestGcloudDeploy(unittest.TestCase):
             (site_dir / "gcloud/schemaorg.yaml").write_text(
                 "service: default\n", encoding="utf-8"
             )
-            (site_dir / "gcloud/handlers-template.yaml").write_text(
-                "handlers: []\n", encoding="utf-8"
-            )
         releases_src = site_dir / "releases" if same_releases else root / "data/releases"
         (releases_src / "30.2").mkdir(parents=True)
         (releases_src / "30.2/schemaorg.owl").write_text(
@@ -85,7 +84,6 @@ class TestGcloudDeploy(unittest.TestCase):
             call_kwargs.append(kwargs)
             if "deploy" in cmd:
                 self.assertTrue((site_dir / "schemaorg.yaml").is_file())
-                self.assertFalse((site_dir / "handlers-template.yaml").exists())
                 self.assertTrue(
                     (site_dir / "releases/30.2/schemaorg.owl").is_file()
                 )
@@ -148,6 +146,26 @@ class TestGcloudDeploy(unittest.TestCase):
                 migrate=True,
                 confirm_overwrite=lambda _msg: True,
                 run_cmd=failing_runner,
+            )
+        self.assertFalse((site_dir / "schemaorg.yaml").exists())
+        self.assertFalse((site_dir / "releases").exists())
+
+        def failing_migrate_runner(
+            cmd: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            if "set-traffic" in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with self.assertRaises(TrafficMigrationError):
+            deploy(
+                target=TARGETS["prod"],
+                site_dir=site_dir,
+                releases_src_dir=releases_src,
+                version="30.2",
+                migrate=True,
+                confirm_overwrite=lambda _msg: True,
+                run_cmd=failing_migrate_runner,
             )
         self.assertFalse((site_dir / "schemaorg.yaml").exists())
         self.assertFalse((site_dir / "releases").exists())
@@ -285,6 +303,40 @@ class TestGcloudDeploy(unittest.TestCase):
             )
         self.assertTrue(broken_link.is_symlink())
 
+        # Pre-existing root YAML file or symlink must not be overwritten or deleted.
+        site_dir, releases_src = self._make_site()
+        existing_yaml = site_dir / "schemaorg.yaml"
+        existing_yaml.write_text("custom: true\n", encoding="utf-8")
+        with self.assertRaises(FileExistsError):
+            deploy(
+                target=TARGETS["prod"],
+                site_dir=site_dir,
+                releases_src_dir=releases_src,
+                version="30.2",
+                migrate=False,
+                confirm_overwrite=lambda _msg: True,
+            )
+        self.assertEqual(
+            existing_yaml.read_text(encoding="utf-8"), "custom: true\n"
+        )
+        existing_yaml.unlink()
+        yaml_target = site_dir.parent / "keep.yaml"
+        yaml_target.write_text("precious: true\n", encoding="utf-8")
+        existing_yaml.symlink_to(yaml_target)
+        with self.assertRaises(FileExistsError):
+            deploy(
+                target=TARGETS["prod"],
+                site_dir=site_dir,
+                releases_src_dir=releases_src,
+                version="30.2",
+                migrate=False,
+                confirm_overwrite=lambda _msg: True,
+            )
+        self.assertTrue(existing_yaml.is_symlink())
+        self.assertEqual(
+            yaml_target.read_text(encoding="utf-8"), "precious: true\n"
+        )
+
     def test_staging_target_is_production_and_describe_deploy(self) -> None:
         self.assertFalse(TARGETS["staging"].is_production)
         self.assertTrue(TARGETS["prod"].is_production)
@@ -296,7 +348,22 @@ class TestGcloudDeploy(unittest.TestCase):
         self.assertEqual(custom.url, "https://my-staging.uc.r.appspot.com")
         self.assertFalse(custom.is_production)
 
-        for bad in ("", "   ", "bad project", "schemaorgae"):
+        legacy = staging_target("example.com:my-staging")
+        self.assertEqual(legacy.project, "example.com:my-staging")
+
+        for bad in (
+            "",
+            "   ",
+            "bad project",
+            "schemaorgae",
+            "-flag",
+            "--help",
+            "BadCase",
+            "my_proj",
+            "foo;rm",
+            "foo[/red]",
+            "abc",
+        ):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValueError):
                     staging_target(bad)
@@ -312,7 +379,11 @@ class TestGcloudDeploy(unittest.TestCase):
 
     def test_prompt_staging_and_target_selection(self) -> None:
         # Bracketed default preserved verbatim and returned directly on Enter.
-        bracketed = staging_target("foo[/red]")
+        bracketed = AppEngineTarget(
+            project="foo[/red]",
+            yaml_file="other.yaml",
+            url="https://example.com",
+        )
         console, buf = _make_console()
         with mock.patch("sys.stdin", io.StringIO("\n")):
             picked = prompt_staging_target(bracketed, console)
@@ -486,6 +557,69 @@ class TestGcloudDeploy(unittest.TestCase):
         self.assertIn("Deploy failed:", buf5.getvalue())
         self.assertTrue(existing.is_file())
 
+        # set-traffic failure after upload reports deployed=True, live=False + retry command.
+        site_dir6, releases_src6 = self._make_site()
+        (site_dir6 / "gcloud/other.yaml").write_text(
+            "service: default\n", encoding="utf-8"
+        )
+
+        def partial_runner(
+            cmd: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            if "set-traffic" in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+            if "describe" in cmd:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="my-eu-proj.ew.r.appspot.com\n", stderr=""
+                )
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        console6, buf6 = _make_console(width=120)
+        with mock.patch("sys.stdin", io.StringIO("y\n")):
+            outcome6 = deploy_interactive(
+                staging_target("my-eu-proj"),
+                site_dir6,
+                releases_src6,
+                "30.2",
+                console6,
+                partial_runner,
+                release_mode=False,
+            )
+        self.assertEqual(
+            outcome6,
+            DeployOutcome(returncode=1, deployed=True, live=False, is_production=False),
+        )
+        out6 = buf6.getvalue()
+        self.assertIn("WAS uploaded to my-eu-proj", out6)
+        self.assertIn("https://30-2-dot-my-eu-proj.ew.r.appspot.com/docs/qa.html", out6)
+        self.assertIn(
+            "gcloud --project my-eu-proj app services set-traffic default --splits=30-2=1",
+            out6,
+        )
+
+        # Custom project resolves regional defaultHostname on success, falling back on error.
+        def eu_ok_runner(
+            cmd: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            if "describe" in cmd:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="my-eu-proj.ew.r.appspot.com\n", stderr=""
+                )
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        console7, buf7 = _make_console()
+        outcome7 = deploy_interactive(
+            staging_target("my-eu-proj"),
+            site_dir6,
+            releases_src6,
+            "30.2",
+            console7,
+            eu_ok_runner,
+            migrate=True,
+        )
+        self.assertEqual(outcome7.returncode, 0)
+        self.assertIn("https://my-eu-proj.ew.r.appspot.com", buf7.getvalue())
+
     def test_parse_args_and_standalone_cli(self) -> None:
         default_args = parse_args([])
         self.assertFalse(default_args.prod)
@@ -503,8 +637,11 @@ class TestGcloudDeploy(unittest.TestCase):
 
         for bad_argv in (
             ["-p", "schemaorgae"],
+            ["-p=-flag"],
             ["-v", "bad_ver"],
             ["-y", "../evil.yaml"],
+            ["-y=-flag.yaml"],
+            ["-y", ".yaml"],
             ["-y", "notyaml.txt"],
         ):
             with self.subTest(bad_argv=bad_argv):
@@ -540,10 +677,83 @@ class TestGcloudDeploy(unittest.TestCase):
                 run_cmd=ok_runner,
             )
             self.assertEqual(rc, 0, buf.getvalue())
-            self.assertEqual(len(cmds), 2)
+            self.assertEqual(len(cmds), 3)
             self.assertIn("other.yaml", cmds[1])
             self.assertIn("--version=30-1", cmds[1])
+            self.assertIn("describe", cmds[2])
             self.assertIn("Deployed 30-1 to my-preview", buf.getvalue())
+
+            # handlers-template.yaml is absent from site/gcloud and rejected before gcloud runs.
+            cmds.clear()
+            console_tpl, buf_tpl = _make_console()
+            rc_tpl = run_cli(
+                parse_args(["-p", "my-preview", "-y", "handlers-template.yaml", "--no-migrate"]),
+                repo_root=repo,
+                console=console_tpl,
+                run_cmd=ok_runner,
+            )
+            self.assertEqual(rc_tpl, 1)
+            self.assertEqual(cmds, [])
+            self.assertIn("handlers-template.yaml", buf_tpl.getvalue())
+
+            # Built 'next' site is blocked from production; version mismatch warns.
+            (repo / "software/site/gcloud/schemaorg.yaml").write_text(
+                "service: default\n", encoding="utf-8"
+            )
+            (repo / "software/site/docs").mkdir(parents=True)
+            counts_file = repo / "software/site/docs/jsoncounts.json"
+            counts_file.write_text('{"schemaorgversion": "next"}\n', encoding="utf-8")
+            cmds.clear()
+            console_next, buf_next = _make_console()
+            rc_next = run_cli(
+                parse_args(["--prod", "--no-migrate"]),
+                repo_root=repo,
+                console=console_next,
+                run_cmd=ok_runner,
+            )
+            self.assertEqual(rc_next, 1)
+            self.assertEqual(cmds, [])
+            self.assertIn("unreleased 'next'", buf_next.getvalue())
+
+            # Standalone --prod --no-migrate requires confirmation; decline skips, confirm deploys.
+            counts_file.write_text('{"schemaorgversion": "30.0"}\n', encoding="utf-8")
+            console_no, buf_no = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("n\n")):
+                rc_no = run_cli(
+                    parse_args(["--prod", "--no-migrate"]),
+                    repo_root=repo,
+                    console=console_no,
+                    run_cmd=ok_runner,
+                )
+            self.assertEqual(rc_no, 0)
+            self.assertEqual(cmds, [])
+            self.assertIn("Warning:", buf_no.getvalue())
+            self.assertIn("Skipped deploy to schemaorgae.", buf_no.getvalue())
+
+            console_yes, buf_yes = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("y\n")):
+                rc_yes = run_cli(
+                    parse_args(["--prod", "--no-migrate"]),
+                    repo_root=repo,
+                    console=console_yes,
+                    run_cmd=ok_runner,
+                )
+            self.assertEqual(rc_yes, 0, buf_yes.getvalue())
+            self.assertEqual(len(cmds), 2)
+
+            # Interactive run_cli skip returns 0 cleanly without invoking gcloud.
+            cmds.clear()
+            console_skip, buf_skip = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("2\n")):
+                rc_skip = run_cli(
+                    parse_args([]),
+                    repo_root=repo,
+                    console=console_skip,
+                    run_cmd=ok_runner,
+                )
+            self.assertEqual(rc_skip, 0)
+            self.assertEqual(cmds, [])
+            self.assertIn("Skipped GCloud upload.", buf_skip.getvalue())
 
     def test_deploy_real_subprocess_with_fake_gcloud_on_path(self) -> None:
         site_dir, releases_src = self._make_site()
@@ -559,7 +769,6 @@ class TestGcloudDeploy(unittest.TestCase):
                 f'printf "%s|%s\\n" "$PWD" "$*" >> "{log_file}"\n'
                 'if [ "$1" = "app" ] && [ "$2" = "deploy" ]; then\n'
                 '  test -f other.yaml\n'
-                '  test ! -e handlers-template.yaml\n'
                 '  test -f releases/30.2/schemaorg.owl\n'
                 "fi\n",
                 encoding="utf-8",
