@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import collections
+from pathlib import Path
 import unittest
 
+from schemaorg import constants
+from schemaorg.graph_loader import GraphLoader, validate_schema_namespaces
+from schemaorg.layout import Domain, InputLayout, Issues
+from schemaorg.sdo_uri import SdoUri
 from schemaorg.testing import SchemaGraphTestCase
-from schemaorg.graph_loader import validate_schema_namespaces
 
 
 class SchemaNamespaceTests(SchemaGraphTestCase):
@@ -89,6 +94,39 @@ class SchemaNamespaceTests(SchemaGraphTestCase):
             error_message="Invalid isPartOf value errors",
             row_pattern="Term '%(term)s' has invalid isPartOf value '%(partof)s'",
         )
+
+    def test_isPartOfMatchesFileDirectory(self) -> None:
+        """Each TTL directory may only declare isPartOf matching its extension (none in core)."""
+        layout = InputLayout(constants.PROJECT_ROOT)
+        data_dir = layout.dir(Domain.DATA)
+        files_by_dir: dict[str, list[Path]] = collections.defaultdict(list)
+        for path in Issues(layout).get_ttl_files():
+            files_by_dir[path.parent.name].append(path)
+
+        self.assertTrue(files_by_dir, f"No TTL files found under {data_dir}")
+
+        for subdir, dir_files in sorted(files_by_dir.items()):
+            expected = (
+                None
+                if subdir == data_dir.name
+                else SdoUri.for_layer(subdir).uri
+            )
+            with self.subTest(subdir=subdir):
+                self.assertNoMatch(
+                    """
+                    PREFIX schema: <https://schema.org/>
+
+                    SELECT ?term ?partof WHERE {
+                        ?term schema:isPartOf ?partof .
+                        FILTER (!BOUND(?expected) || ?partof != ?expected)
+                    }
+                    ORDER BY ?term ?partof
+                    """,
+                    graph=GraphLoader.load(dir_files),
+                    init_bindings={"expected": expected} if expected else None,
+                    error_message=f"Directory '{subdir}' has isPartOf not matching <{expected or ''}>",
+                    row_pattern="Term '%(term)s' has isPartOf '<%(partof)s>'",
+                )
 
 
 if __name__ == "__main__":
