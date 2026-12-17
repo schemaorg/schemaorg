@@ -2877,12 +2877,6 @@ Related actions:&lt;br/&gt;&lt;br/&gt;
 		<rdfs:subClassOf rdf:resource="https://schema.org/AnatomicalStructure" />
 		<rdfs:isDefinedBy rdf:resource="https://health-lifesci.schema.org/Joint" />
 	</owl:Class>
-	<owl:Class rdf:about="https://schema.org/KnowledgeDocument">
-		<rdfs:comment xml:lang="en">A document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. It typically states what it is &lt;a class="localLink" href="/about"&gt;about&lt;/a&gt;, what it &lt;a class="localLink" href="/isBasedOn"&gt;isBasedOn&lt;/a&gt;, who wrote and who checked it (&lt;a class="localLink" href="/author"&gt;author&lt;/a&gt;, &lt;a class="localLink" href="/verification"&gt;verification&lt;/a&gt;), and how long it remains current (&lt;a class="localLink" href="/expires"&gt;expires&lt;/a&gt;). Examples include a concept document in the &lt;a href="https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md"&gt;Open Knowledge Format&lt;/a&gt; (OKF); a collection of such documents can be described with &lt;a class="localLink" href="/hasPart"&gt;hasPart&lt;/a&gt;.</rdfs:comment>
-		<rdfs:label xml:lang="en">KnowledgeDocument</rdfs:label>
-		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
-		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/KnowledgeDocument" />
-	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/LakeBodyOfWater">
 		<rdfs:comment xml:lang="en">A lake (for example, Lake Pontrachain).</rdfs:comment>
 		<rdfs:label xml:lang="en">LakeBodyOfWater</rdfs:label>
@@ -3860,6 +3854,12 @@ Usage guidelines:&lt;br/&gt;&lt;br/&gt;
 		<rdfs:label xml:lang="en">NutritionInformation</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/StructuredValue" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/NutritionInformation" />
+	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/OKFDocument">
+		<rdfs:comment xml:lang="en">A concept document in the &lt;a href="https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md"&gt;Open Knowledge Format&lt;/a&gt; (OKF): a document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. The OKF concept type is given with &lt;a class="localLink" href="/additionalType"&gt;additionalType&lt;/a&gt; and the thing described with &lt;a class="localLink" href="/about"&gt;about&lt;/a&gt;. The document typically states what it &lt;a class="localLink" href="/isBasedOn"&gt;isBasedOn&lt;/a&gt;, who wrote and who checked it (&lt;a class="localLink" href="/author"&gt;author&lt;/a&gt;, &lt;a class="localLink" href="/verification"&gt;verification&lt;/a&gt;), and how long it remains current (&lt;a class="localLink" href="/expires"&gt;expires&lt;/a&gt;). The OKF bundle it belongs to can be given with &lt;a class="localLink" href="/isPartOf"&gt;isPartOf&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">OKFDocument</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/OKFDocument" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/Observation">
 		<rdfs:comment xml:lang="en">Instances of the class &lt;a class="localLink" href="/Observation"&gt;Observation&lt;/a&gt; are used to specify observations about an entity at a particular time. The principal properties of an &lt;a class="localLink" href="/Observation"&gt;Observation&lt;/a&gt; are &lt;a class="localLink" href="/observationAbout"&gt;observationAbout&lt;/a&gt;, &lt;a class="localLink" href="/measuredProperty"&gt;measuredProperty&lt;/a&gt;, &lt;a class="localLink" href="/statType"&gt;statType&lt;/a&gt;, [[value] and &lt;a class="localLink" href="/observationDate"&gt;observationDate&lt;/a&gt;  and &lt;a class="localLink" href="/measuredProperty"&gt;measuredProperty&lt;/a&gt;. Some but not all Observations represent a &lt;a class="localLink" href="/QuantitativeValue"&gt;QuantitativeValue&lt;/a&gt;. Quantitative observations can be about a &lt;a class="localLink" href="/StatisticalVariable"&gt;StatisticalVariable&lt;/a&gt;, which is an abstract specification about which we can make observations that are grounded at a particular location and time.&lt;br/&gt;&lt;br/&gt;

@@ -11,9 +11,9 @@
     :isPartOf <https://pending.schema.org> ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
-:KnowledgeDocument a rdfs:Class ;
-    rdfs:label "KnowledgeDocument" ;
-    rdfs:comment "A document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. It typically states what it is [[about]], what it [[isBasedOn]], who wrote and who checked it ([[author]], [[verification]]), and how long it remains current ([[expires]]). Examples include a concept document in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) (OKF); a collection of such documents can be described with [[hasPart]]." ;
+:OKFDocument a rdfs:Class ;
+    rdfs:label "OKFDocument" ;
+    rdfs:comment "A concept document in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) (OKF): a document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. The OKF concept type is given with [[additionalType]] and the thing described with [[about]]. The document typically states what it [[isBasedOn]], who wrote and who checked it ([[author]], [[verification]]), and how long it remains current ([[expires]]). The OKF bundle it belongs to can be given with [[isPartOf]]." ;
     rdfs:subClassOf :CreativeWork ;
     :isPartOf <https://pending.schema.org> ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .

@@ -1698,10 +1698,6 @@
             sh:path schema:structuralClass ] ;
     sh:targetClass schema:Joint .
 
-:ValidSchemaKnowledgeDocument a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass schema:KnowledgeDocument .
-
 :ValidSchemaLakeBodyOfWater a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:LakeBodyOfWater .
@@ -2225,6 +2221,10 @@
 :ValidSchemaNoteDigitalDocument a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:NoteDigitalDocument .
+
+:ValidSchemaOKFDocument a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass schema:OKFDocument .
 
 :ValidSchemaOccupationalTherapy a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
