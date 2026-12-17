@@ -397,6 +397,30 @@ class TestRenderers(unittest.TestCase):
             '<owl:NamedIndividual rdf:about="https://schema.org/True">', owl
         )
 
+    def testOwlEnumsAndRangelessProperty(self) -> None:
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ':Thing a rdfs:Class ; rdfs:label "Thing" .\n'
+                ':untypedProp a rdf:Property ; rdfs:label "untypedProp" ; :domainIncludes :Thing .\n'
+                ':Enumeration a rdfs:Class ; rdfs:label "Enumeration" ; rdfs:subClassOf :Thing .\n'
+                ':EnumA a rdfs:Class ; rdfs:label "EnumA" ; rdfs:subClassOf :Enumeration .\n'
+                ':EnumB a rdfs:Class ; rdfs:label "EnumB" ; rdfs:subClassOf :Enumeration .\n'
+                ':SubEnum a rdfs:Class ; rdfs:label "SubEnum" ; rdfs:subClassOf :EnumA .\n'
+                ':DualVal a :EnumA, :EnumB ; rdfs:label "DualVal" .\n'
+            ),
+            format="turtle",
+        )
+        owl = OwlRenderer(g, VersionItem("next")).render()
+        self.assertIn('<owl:NamedIndividual rdf:about="https://schema.org/DualVal">', owl)
+        self.assertIn('<rdf:type rdf:resource="https://schema.org/EnumA" />', owl)
+        self.assertIn('<rdf:type rdf:resource="https://schema.org/EnumB" />', owl)
+        self.assertNotIn('<owl:NamedIndividual rdf:about="https://schema.org/SubEnum">', owl)
+        self.assertIn('<owl:ObjectProperty rdf:about="https://schema.org/untypedProp">', owl)
+
     def testTreeAndCsvEdgeCases(self) -> None:
         g = rdflib.Graph(bind_namespaces="none")
         g.parse(
