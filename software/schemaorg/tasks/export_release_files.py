@@ -105,7 +105,6 @@ def plan_scoped(
                 partial(rdf.render, "turtle"),
             )
         ]
-    include_retired = scope == Scope.ALL
     # Each (https, http) file pair shares one render; only post-processing differs.
     protocol_variants: tuple[tuple[Protocol, PostProcessor | None], ...] = (
         (Protocol.HTTPS, None),
@@ -121,12 +120,8 @@ def plan_scoped(
         ("RDFExport.nt", ".nt", partial(rdf.render, "nt")),
         ("RDFExport.rdf", ".rdf", partial(rdf.render, "rdf")),
         ("RDFExport.turtle", ".ttl", partial(rdf.render, "turtle")),
-        ("CSVExports", "-types.csv", partial(csv.types, include_retired)),
-        (
-            "CSVExports",
-            "-properties.csv",
-            partial(csv.properties, include_retired),
-        ),
+        ("CSVExports", "-types.csv", csv.types),
+        ("CSVExports", "-properties.csv", csv.properties),
     )
     return [
         Artifact(
@@ -227,23 +222,30 @@ class ExportReleaseFilesTask:
 
         all_rdf = RdfRenderer(all_graph)
         current_rdf = RdfRenderer(current_graph)
-        csv = CsvRenderer(vocab)
+        all_csv = CsvRenderer(vocab)
+        current_csv = (
+            all_csv
+            if version.is_next()
+            else CsvRenderer(
+                VocabularyLoader(current_graph, version=version).load()
+            )
+        )
         shapes = ShapesRenderer(all_graph)
         if self.executor.effective_workers > 1:
             # Pre-warm caches in the parent so forked workers share them copy-on-write.
             _ = shapes.http_graph, shapes._index
             if not version.is_next():
                 _ = all_rdf.canonical, current_rdf.canonical
-                _ = csv._rows
+                _ = all_csv._rows, current_csv._rows
 
         artifacts = [
             *plan_scoped(
-                Scope.ALL, all_graph, csv, version, releases, rdf=all_rdf
+                Scope.ALL, all_graph, all_csv, version, releases, rdf=all_rdf
             ),
             *plan_scoped(
                 Scope.CURRENT,
                 current_graph,
-                csv,
+                current_csv,
                 version,
                 releases,
                 rdf=current_rdf,
