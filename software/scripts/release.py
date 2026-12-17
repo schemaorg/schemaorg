@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Iterator, Sequence
 import contextlib
+from dataclasses import replace
 from datetime import date, datetime
 import logging
 import os
@@ -479,9 +480,16 @@ def _run_preflight(
     console: Console,
     run_cmd: CmdRunner,
 ) -> int:
-    """Verify clean tree, GCloud readiness, and a clean full build on next."""
+    """Verify clean tree, GCloud readiness, and read-only next checks/site build."""
+    next_rel = (
+        process.input_layout.relative_file(process.input_layout.dir(Domain.RELEASE))
+        / NEXT_VERSION
+    ).as_posix()
     dirty = process.repo.dirty_tracked_files()
-    untracked_releases = process.untracked_release_dirs()
+    untracked_releases = sorted({
+        *process.untracked_release_dirs(),
+        *process.repo.untracked_paths(next_rel),
+    })
     if dirty or untracked_releases:
         console.print("[bold red]Aborting: working tree is not clean.[/bold red]")
         if dirty:
@@ -529,41 +537,29 @@ def _run_preflight(
         console.print("[yellow]Aborted during preflight.[/yellow]")
         return 1
 
-    try:
-        build_rc = run_build(
-            options=_full_build_options(NEXT_VERSION),
-            input_layout=process.input_layout,
-            default_site_dir=repo_root / "software/site",
-            tests_dir=repo_root / "software/tests",
-            progress=progress,
-            cpu_executor=cpu_executor,
-            label=f"Preflight build & checks ({NEXT_VERSION})",
-        )
-    except Exception as exc:
-        console.print(f"[bold red]Preflight build failed:[/bold red] {escape(str(exc))}")
-        return 1
+    # Reuse checked-in data/releases/next/ and render the site into a temp dir so
+    # preflight never modifies the repository before confirmation.
+    with tempfile.TemporaryDirectory(prefix="schemaorg-preflight-") as tmp:
+        try:
+            build_rc = run_build(
+                options=replace(
+                    _full_build_options(NEXT_VERSION), schema=False, clean=False
+                ),
+                input_layout=process.input_layout,
+                default_site_dir=Path(tmp),
+                tests_dir=repo_root / "software/tests",
+                progress=progress,
+                cpu_executor=cpu_executor,
+                label=f"Preflight build & checks ({NEXT_VERSION})",
+            )
+        except Exception as exc:
+            console.print(f"[bold red]Preflight build failed:[/bold red] {escape(str(exc))}")
+            return 1
     if build_rc:
         console.print(
             "[bold red]Preflight build/verification failed; fix issues before releasing.[/bold red]"
         )
         return build_rc
-
-    next_rel = process.release_dir_rel(NEXT_VERSION)
-    post_dirty = process.repo.dirty_tracked_files()
-    post_untracked_next = process.repo.untracked_paths(next_rel)
-    if post_dirty or post_untracked_next:
-        console.print(
-            "[bold red]Aborting: preflight build modified or added files "
-            "(data/releases/next/ is out of date with schema sources):[/bold red]"
-        )
-        for line in post_dirty:
-            console.print(f"  {line}", markup=False)
-        for rel in post_untracked_next:
-            console.print(f"  ?? {rel}", markup=False)
-        console.print(
-            "[yellow]Inspect with 'git status' / 'git diff' and commit or update next before releasing.[/yellow]"
-        )
-        return 1
 
     return 0
 

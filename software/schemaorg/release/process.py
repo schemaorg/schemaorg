@@ -101,7 +101,7 @@ class ReleaseProcess:
         return (*self.METADATA_FILES, self.release_dir_rel(new_version))
 
     def untracked_release_dirs(self) -> list[str]:
-        """Return untracked release paths and empty dirs under data/releases/ (excluding next)."""
+        """Return untracked release paths and dirs under data/releases/ (excluding next)."""
         rel_dir = self.input_layout.dir(Domain.RELEASE)
         rel_root = self.input_layout.relative_file(rel_dir).as_posix()
         next_rel = f"{rel_root}/{NEXT_VERSION}"
@@ -111,14 +111,20 @@ class ReleaseProcess:
             if path != next_rel and not path.startswith(f"{next_rel}/")
         }
         if rel_dir.is_dir():
+            prefix = f"{rel_root}/"
+            tracked_children = {
+                path.removeprefix(prefix).split("/", 1)[0]
+                for path in self.repo.tracked_paths(rel_root)
+                if path.startswith(prefix)
+            }
             for child in rel_dir.iterdir():
                 if (
                     child.is_dir()
                     and not child.is_symlink()
                     and child.name != NEXT_VERSION
-                    and not any(child.iterdir())
+                    and child.name not in tracked_children
                 ):
-                    found.add(f"{rel_root}/{child.name}")
+                    found.add(f"{prefix}{child.name}")
         return sorted(found)
 
     def check_target_available(self, new_version: str) -> None:
@@ -127,6 +133,11 @@ class ReleaseProcess:
         release_dir = self.release_dir(new_version)
         if release_dir.exists():
             rel = self.release_dir_rel(new_version)
+            if self.repo.tracked_paths(rel):
+                raise ValueError(
+                    f"release directory {rel} already exists and is tracked in Git "
+                    "(missing local release tag?)"
+                )
             raise ValueError(
                 f"release directory {rel} already exists on disk "
                 f"(leftover from an earlier run? Clear with: rm -rf {rel})"

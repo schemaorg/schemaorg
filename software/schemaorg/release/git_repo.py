@@ -110,6 +110,11 @@ class GitRepo:
             if entry.startswith("?? ")
         ]
 
+    def tracked_paths(self, pathspec: str) -> list[str]:
+        """Return tracked repository-relative paths under pathspec."""
+        proc = self.run(["ls-files", "-z", "--", pathspec])
+        return [entry for entry in proc.stdout.split("\x00") if entry]
+
     def commits_since(self, baseline_sha: str) -> tuple[GitCommit, ...]:
         """Return non-merge commits in <baseline_sha>..HEAD with touched paths."""
         log_out = self.run([

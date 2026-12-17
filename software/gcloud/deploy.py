@@ -377,7 +377,9 @@ def preflight_interactive(
             )
         )
         choice = Prompt.ask(
-            "GCloud preflight failed ([r]etry / [c]ontinue without GCloud check / [a]bort)",
+            Text(
+                "GCloud preflight failed ([r]etry / [c]ontinue without GCloud check / [a]bort)"
+            ),
             choices=["r", "c", "a"],
             case_sensitive=False,
             console=console,

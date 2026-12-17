@@ -400,6 +400,8 @@ class TestReleaseCli(unittest.TestCase):
             self.assertEqual(rc2, 1)
             self.assertIn("release directory", transcript2)
             self.assertIn("already exists", transcript2)
+            self.assertIn("tracked in Git", transcript2)
+            self.assertNotIn("rm -rf", transcript2)
             self.assertFalse(editor_called)
             repo.run(["reset", "--hard", "HEAD~1"])
 
@@ -874,7 +876,7 @@ class TestReleaseCli(unittest.TestCase):
             self.assertIn("tag exists", out)
             self.assertIn("v30.2", repo.run(["tag", "-l"]).stdout.splitlines())
 
-    def test_preflight_blocks_untracked_release_dir_gcloud_abort_and_stale_next(
+    def test_preflight_blocks_untracked_release_dir_gcloud_abort_and_stays_readonly(
         self,
     ) -> None:
         # 1. Leftover untracked paths (populated, empty with space, stray file) fail before gcloud or build.
@@ -896,6 +898,21 @@ class TestReleaseCli(unittest.TestCase):
                 "rm -rf data/releases/30.2 'data/releases/30.2 old' data/releases/notes.txt",
                 out,
             )
+            mock_build.assert_not_called()
+
+        # 1b. Untracked file inside data/releases/next/ aborts before gcloud or build and stays intact.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp) / "repo"
+            _create_mini_git_repo(repo_dir)
+            stray_next = repo_dir / "data/releases/next/stray.txt"
+            stray_next.write_text("keep me\n", encoding="utf-8")
+            external_cmds: list[list[str]] = []
+            with mock.patch.object(release_cli, "run_build") as mock_build:
+                rc1b, out1b = _run(repo_dir, "", run_cmd=_hybrid_runner(external_cmds))
+            self.assertEqual(rc1b, 1)
+            self.assertIn("data/releases/next/stray.txt", out1b)
+            self.assertEqual(stray_next.read_text(encoding="utf-8"), "keep me\n")
+            self.assertEqual(external_cmds, [])
             mock_build.assert_not_called()
 
         # 2. GCloud auth failure aborts BEFORE running the preflight build on [a].
@@ -926,31 +943,22 @@ class TestReleaseCli(unittest.TestCase):
             self.assertIn("Aborted during preflight.", out2)
             mock_build.assert_not_called()
 
-        # 3. Tracked stale data/releases/next/ is flagged right after preflight build.
+        # 3. Preflight never modifies data/releases/next/ or wipes software/site/.
         with tempfile.TemporaryDirectory() as tmp:
             repo_dir = Path(tmp) / "repo"
             repo = _create_mini_git_repo(repo_dir)
-            stale = repo_dir / "data/releases/next/schemaorg-all-https.ttl"
-            stale.parent.mkdir(parents=True, exist_ok=True)
-            stale.write_text("# stale next\n", encoding="utf-8")
-            repo.run(["add", "data/releases/next"])
-            repo.run(["commit", "-m", "Commit stale next"])
+            next_file = repo_dir / "data/releases/next/schemaorg-all-https.ttl"
+            original_next = next_file.read_text(encoding="utf-8")
+            site_keep = repo_dir / "software/site/keep.txt"
+            site_keep.parent.mkdir(parents=True, exist_ok=True)
+            site_keep.write_text("stay\n", encoding="utf-8")
 
-            rc3, out3 = _run(repo_dir, "")
-            self.assertEqual(rc3, 1)
-            self.assertIn("data/releases/next/ is out of date", out3)
-
-        # 4. Untracked file inside data/releases/next/ created by preflight is also flagged.
-        with tempfile.TemporaryDirectory() as tmp:
-            repo_dir = Path(tmp) / "repo"
-            repo4 = _create_mini_git_repo(repo_dir)
-            repo4.run(["rm", "data/releases/next/schemaorg.owl"])
-            repo4.run(["commit", "-m", "Drop tracked next owl"])
-
-            rc4, out4 = _run(repo_dir, "")
-            self.assertEqual(rc4, 1)
-            self.assertIn("data/releases/next/ is out of date", out4)
-            self.assertIn("?? data/releases/next/schemaorg.owl", out4)
+            rc3, out3 = _run(repo_dir, "1\ns\nn\n")
+            self.assertEqual(rc3, 0, out3)
+            self.assertIn("Aborted before making any changes.", out3)
+            self.assertEqual(next_file.read_text(encoding="utf-8"), original_next)
+            self.assertEqual(repo.dirty_tracked_files(), [])
+            self.assertEqual(site_keep.read_text(encoding="utf-8"), "stay\n")
 
     def test_phase2_build_suppresses_warnings_while_preserving_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

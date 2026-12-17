@@ -531,6 +531,10 @@ class TestGcloudDeploy(unittest.TestCase):
                     )
                 )
             self.assertEqual(attempts, 2)
+            self.assertIn(
+                "GCloud preflight failed ([r]etry / [c]ontinue without GCloud check / [a]bort)",
+                buf.getvalue(),
+            )
             self.assertIn("GCloud preflight OK: dev@example.com", buf.getvalue())
 
             # [c]ontinue proceeds without blocking.
