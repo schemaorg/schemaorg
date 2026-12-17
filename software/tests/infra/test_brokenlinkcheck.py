@@ -143,6 +143,86 @@ class TestBrokenLinkCheck(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(brokenlinkcheck.main(["ftp://example.org"]), 2)
 
+    def test_cross_host_target_redirect_reports_error(self) -> None:
+        resp = _FakeResponse(
+            200,
+            '<a href="/missing">missing</a>',
+            url="https://schema.org/",
+            forbid_body=True,
+        )
+        for targetonly in (False, True):
+            with self.subTest(targetonly=targetonly):
+                session = _RoutingSession({"https://www.schema.org/": resp})
+                broken, errors = brokenlinkcheck.find_broken_links(
+                    domain_to_search="www.schema.org",
+                    target_url="https://www.schema.org/",
+                    targetonly=targetonly,
+                    session=session,  # type: ignore[arg-type]
+                )
+                self.assertEqual(broken, [])
+                self.assertEqual(len(errors), 1)
+                self.assertEqual(errors[0].bad_link, "https://www.schema.org/")
+                self.assertIn("https://schema.org/", errors[0].error)
+
+    def test_redirect_targets_are_deduplicated_in_both_orders(self) -> None:
+        # Redirect first: self-links on the final URL must not trigger a refetch.
+        for targetonly in (False, True):
+            with self.subTest(order="redirect_first", targetonly=targetonly):
+                searched: set[str] = set()
+                session = _RoutingSession({
+                    "https://example.org/docs": _FakeResponse(
+                        200,
+                        '<a href="#top">top</a><a href="">self</a>'
+                        '<a href="./">dir</a><a href="/docs/">abs</a>',
+                        url="https://example.org/docs/",
+                    ),
+                    "https://example.org/docs/": _FakeResponse(
+                        200, "should not fetch", url="https://example.org/docs/"
+                    ),
+                })
+                broken, errors = brokenlinkcheck.find_broken_links(
+                    domain_to_search="example.org",
+                    target_url="https://example.org/docs",
+                    targetonly=targetonly,
+                    session=session,  # type: ignore[arg-type]
+                    searched_links=searched,
+                )
+                self.assertEqual((broken, errors), ([], []))
+                self.assertEqual(session.requested, ["https://example.org/docs"])
+                self.assertEqual(searched, {"https://example.org/docs"})
+
+        # Canonical URL first: later redirect to it must not read response.text.
+        redirect_resp = _FakeResponse(
+            200,
+            url="https://example.org/docs/",
+            forbid_body=True,
+        )
+        session = _RoutingSession({
+            "https://example.org/docs/": _FakeResponse(
+                200,
+                '<a href="/docs">alias</a>',
+                url="https://example.org/docs/",
+            ),
+            "https://example.org/docs": redirect_resp,
+        })
+        searched = set()
+        broken, errors = brokenlinkcheck.find_broken_links(
+            domain_to_search="example.org",
+            target_url="https://example.org/docs/",
+            session=session,  # type: ignore[arg-type]
+            searched_links=searched,
+        )
+        self.assertEqual((broken, errors), ([], []))
+        self.assertEqual(
+            session.requested,
+            ["https://example.org/docs/", "https://example.org/docs"],
+        )
+        self.assertEqual(
+            searched,
+            {"https://example.org/docs/", "https://example.org/docs"},
+        )
+        self.assertTrue(redirect_resp.closed)
+
 
 if __name__ == "__main__":
     unittest.main()

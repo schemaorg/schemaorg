@@ -69,6 +69,7 @@ def find_broken_links(
 
     broken_links: list[BadLink] = []
     error_links: list[BadLink] = []
+    seen_finals: set[str] = set()
     pending: deque[tuple[str, str, int]] = deque(
         [(target_url, parent_url, depth)]
     )
@@ -85,6 +86,7 @@ def find_broken_links(
             if (
                 not url
                 or url in searched_links
+                or url in seen_finals
                 or parsed.scheme.lower() not in _HTTP_SCHEMES
                 or parsed.path.lower().endswith(_SKIPPED_EXTENSIONS)
             ):
@@ -103,8 +105,23 @@ def find_broken_links(
                         )
                     else:
                         final_url = getattr(response, "url", None) or url
-                        if (
-                            urlparse(final_url).netloc == domain_to_search
+                        canon = urldefrag(final_url.strip()).url
+                        already_seen = canon in seen_finals or (
+                            canon != url and canon in searched_links
+                        )
+                        seen_finals.add(canon)
+                        final_host = urlparse(final_url).netloc
+                        if final_host != domain_to_search:
+                            if cur_depth == 0 and final_host != parsed.netloc:
+                                error_links.append(
+                                    BadLink(
+                                        bad_link=url,
+                                        source=source,
+                                        error=f"Redirected to another host ({final_url})",
+                                    )
+                                )
+                        elif (
+                            not already_seen
                             and "text/html"
                             in response.headers.get("Content-Type", "").lower()
                             and (not targetonly or cur_depth == 0)
