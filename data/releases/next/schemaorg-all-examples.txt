@@ -34901,3 +34901,339 @@ JSON:
 }
 </script>
 
+
+TYPES: #eg-5039a WebAPI, SoftwareTool, availableTool, representativeQuery, inputSchema, outputSchema, isReadOnly, isDestructive, isIdempotent, isOpenWorld, featureList, keywords
+
+PRE-MARKUP:
+
+A Model Context Protocol server that offers weather tools to AI agents. Its tools are listed with `availableTool`; each describes its input with a JSON Schema and states its effects. The `representativeQuery` values are example requests a search service can index to match agents to the server.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "WebAPI",
+  "@id": "urn:air:acme.com:server/weather",
+  "identifier": "urn:air:acme.com:server/weather",
+  "name": "Weather Data Node",
+  "description": "Weather MCP server for live observations and forecasts.",
+  "provider": {
+    "@type": "Organization",
+    "name": "Acme",
+    "url": "https://acme.com"
+  },
+  "keywords": ["weather", "forecast"],
+  "featureList": ["get_observation", "get_forecast"],
+  "representativeQuery": [
+    "what is the current wind speed in Chicago",
+    "get the 5-day forecast for Seattle"
+  ],
+  "subjectOf": {
+    "@type": "MediaObject",
+    "encodingFormat": "application/mcp-server-card+json",
+    "contentUrl": "https://api.acme.com/mcp/weather.json"
+  },
+  "availableTool": [
+    {
+      "@type": "SoftwareTool",
+      "name": "get_forecast",
+      "alternateName": "Get forecast",
+      "description": "Daily forecast for a location for up to 10 days.",
+      "inputSchema": "{\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\"}, \"days\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 10}}, \"required\": [\"location\"]}",
+      "outputSchema": "https://api.acme.com/mcp/schemas/forecast.json",
+      "isReadOnly": true,
+      "isDestructive": false,
+      "isIdempotent": true,
+      "isOpenWorld": true,
+      "representativeQuery": "will it rain in Seattle this weekend"
+    },
+    {
+      "@type": "SoftwareTool",
+      "name": "get_observation",
+      "alternateName": "Get current observation",
+      "description": "Latest observed conditions at the weather station nearest a location.",
+      "inputSchema": "{\"type\": \"object\", \"properties\": {\"location\": {\"type\": \"string\"}}, \"required\": [\"location\"]}",
+      "isReadOnly": true,
+      "isOpenWorld": true
+    }
+  ]
+}
+</script>
+
+TYPES: #eg-5039b AgentSkill, SoftwareTool, tool, softwareRequirements, representativeQuery
+
+PRE-MARKUP:
+
+An agent skill, published as a package of instructions and scripts. The `description` says what the skill does and when to use it; `tool` lists the tools the skill uses, and `softwareRequirements` states what its environment must provide.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "AgentSkill",
+  "identifier": "urn:air:github.com:alice-dev/pptx-creator",
+  "name": "pptx-creator",
+  "description": "Create PowerPoint presentations that follow brand guidelines. Use when asked for slides, a deck or a presentation.",
+  "url": "https://github.com/alice-dev/pptx-creator",
+  "encodingFormat": "application/agent-skills+md",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "softwareRequirements": "Python 3.11 or later with python-pptx",
+  "author": {
+    "@type": "Person",
+    "name": "Alice Developer"
+  },
+  "tool": [
+    {
+      "@type": "SoftwareTool",
+      "name": "Bash"
+    },
+    {
+      "@type": "SoftwareTool",
+      "name": "Read"
+    }
+  ],
+  "hasPart": {
+    "@type": "SoftwareSourceCode",
+    "name": "scripts/build_deck.py",
+    "programmingLanguage": "Python"
+  },
+  "representativeQuery": [
+    "turn these bullet points into a branded slide deck",
+    "make a PowerPoint from this outline"
+  ]
+}
+</script>
+
+TYPES: #eg-5039c SoftwareTool, verification, representativeQuery, inputSchema
+
+PRE-MARKUP:
+
+The vocabulary of a document in the Open Knowledge Format (OKF) that defines a sanctioned way to compute a company's revenue for a fiscal year. The computation is a `SoftwareTool` whose input is described by a JSON Schema and whose code is a parameterized query. The document records what it was based on (`isBasedOn`), how often that source is used (`interactionStatistic`), who checked it and when (`verification`), its lifecycle stage (`creativeWorkStatus`) and when it should be treated as stale (`expires`). How such a computation is executed and its results attested is defined by OKF, not by this vocabulary.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "SoftwareTool",
+  "name": "Revenue for fiscal year",
+  "description": "Recognized revenue for a fiscal year, per Finance's definition.",
+  "additionalType": "Attested Computation",
+  "schemaVersion": "https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md",
+  "encodingFormat": "text/markdown",
+  "keywords": ["finance", "revenue"],
+  "inputSchema": "{\"type\": \"object\", \"properties\": {\"year\": {\"type\": \"integer\"}}, \"required\": [\"year\"]}",
+  "representativeQuery": "what was our revenue in fiscal 2025",
+  "hasPart": {
+    "@type": "SoftwareSourceCode",
+    "runtimePlatform": "bigquery",
+    "programmingLanguage": "SQL",
+    "text": "SELECT SUM(amount) AS revenue FROM finance.recognized_revenue WHERE fiscal_year = @year"
+  },
+  "isBasedOn": {
+    "@type": "CreativeWork",
+    "identifier": "rev-policy",
+    "name": "Revenue recognition policy",
+    "url": "https://wiki.example.com/finance/revenue-recognition",
+    "dateModified": "2026-05-30T00:00:00Z",
+    "interactionStatistic": {
+      "@type": "InteractionCounter",
+      "interactionType": "https://schema.org/ReadAction",
+      "userInteractionCount": 5000,
+      "startTime": "2026-06-01T00:00:00Z",
+      "endTime": "2026-06-30T00:00:00Z"
+    }
+  },
+  "dateModified": "2026-06-20T22:53:05Z",
+  "verification": {
+    "@type": "CheckAction",
+    "agent": {
+      "@type": "Person",
+      "name": "Finance data steward"
+    },
+    "endTime": "2026-06-25T09:00:00Z"
+  },
+  "creativeWorkStatus": "Published",
+  "expires": "2026-09-23T00:00:00Z"
+}
+</script>
+
+TYPES: #eg-5039d WebPage, SoftwareTool, availableTool
+
+PRE-MARKUP:
+
+A web page that exposes a tool to AI agents acting in a browser (as with WebMCP). The page lists the tool with `availableTool`.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "WebPage",
+  "name": "Book a table - Example Bistro",
+  "url": "https://bistro.example.com/reservations",
+  "availableTool": {
+    "@type": "SoftwareTool",
+    "name": "book_table",
+    "description": "Reserve a table for a given date, time and party size.",
+    "inputSchema": "{\"type\": \"object\", \"properties\": {\"date\": {\"type\": \"string\", \"format\": \"date\"}, \"time\": {\"type\": \"string\"}, \"partySize\": {\"type\": \"integer\", \"minimum\": 1}}, \"required\": [\"date\", \"time\", \"partySize\"]}",
+    "isReadOnly": false,
+    "isDestructive": false,
+    "representativeQuery": "book a table for four at Example Bistro on Friday at 7pm"
+  }
+}
+</script>
+
+TYPES: #eg-5039e Tool, instrument
+
+PRE-MARKUP:
+
+John wrote a book with a pen. `Tool` is not limited to software: here a physical tool is the `instrument` of an action.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "WriteAction",
+  "agent": {
+    "@type": "Person",
+    "name": "John"
+  },
+  "result": {
+    "@type": "Book",
+    "name": "A Book"
+  },
+  "instrument": {
+    "@type": "Tool",
+    "name": "Fountain pen"
+  }
+}
+</script>
+
+TYPES: #eg-5039f OKFDocument, author, agent, verification, representativeQuery
+
+PRE-MARKUP:
+
+A concept document from an Open Knowledge Format (OKF) bundle, describing a BigQuery table. The document's OKF `type` becomes `additionalType`; the table it describes is given with `about`; the bundle it belongs to with `isPartOf`. It was written by an AI agent (`author`, a `SoftwareApplication`) from a source whose recent use is recorded with `interactionStatistic`, and was later checked by a person and by a nightly process (`verification`, each check's `agent` and `endTime`). Its lifecycle stage is `creativeWorkStatus` and it is stale after `expires`.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "OKFDocument",
+  "url": "https://github.com/acme/sales-knowledge/blob/main/tables/orders.md",
+  "name": "Customer Orders",
+  "description": "One row per completed customer order across all channels.",
+  "additionalType": "BigQuery Table",
+  "encodingFormat": "text/markdown",
+  "schemaVersion": "https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md",
+  "keywords": ["sales", "orders", "revenue"],
+  "representativeQuery": [
+    "how many orders did we take last week",
+    "total order value by channel"
+  ],
+  "about": {
+    "@type": "Dataset",
+    "name": "acme.sales.orders",
+    "url": "https://console.cloud.google.com/bigquery?p=acme&d=sales&t=orders"
+  },
+  "isPartOf": {
+    "@type": "CreativeWork",
+    "name": "Acme sales knowledge bundle",
+    "url": "https://github.com/acme/sales-knowledge"
+  },
+  "author": {
+    "@type": "SoftwareApplication",
+    "name": "reference_agent",
+    "softwareVersion": "gemini-2.5-pro"
+  },
+  "dateModified": "2026-05-28T14:30:00Z",
+  "isBasedOn": {
+    "@type": "CreativeWork",
+    "identifier": "ga4-schema",
+    "name": "GA4 BigQuery Export schema",
+    "url": "https://developers.google.com/analytics/bigquery/export-schema",
+    "dateModified": "2026-05-30T00:00:00Z",
+    "interactionStatistic": {
+      "@type": "InteractionCounter",
+      "interactionType": "https://schema.org/ReadAction",
+      "userInteractionCount": 5000,
+      "startTime": "2026-06-01T00:00:00Z",
+      "endTime": "2026-06-30T00:00:00Z"
+    }
+  },
+  "verification": [
+    {
+      "@type": "CheckAction",
+      "agent": {
+        "@type": "Person",
+        "name": "Data steward"
+      },
+      "endTime": "2026-06-25T09:00:00Z"
+    },
+    {
+      "@type": "CheckAction",
+      "agent": {
+        "@type": "SoftwareApplication",
+        "name": "finance-nightly"
+      },
+      "endTime": "2026-06-26T02:00:00Z"
+    }
+  ],
+  "creativeWorkStatus": "Published",
+  "expires": "2026-09-23T00:00:00Z"
+}
+</script>
+
