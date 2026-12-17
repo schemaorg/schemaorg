@@ -122,8 +122,49 @@ class TestReleaseProcess(unittest.TestCase):
 
             rel_dir = proc.release_dir("30.2")
             rel_dir.mkdir(parents=True)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ValueError) as dir_ctx:
                 proc.check_target_available("30.2")
+            self.assertIn("rm -rf data/releases/30.2", str(dir_ctx.exception))
+            # Empty dir, populated dir, gitignored-only dir, nested empty dir,
+            # and space/Unicode names are surfaced; next/ is excluded.
+            self.assertEqual(proc.untracked_release_dirs(), ["data/releases/30.2"])
+            (rel_dir / "leftover.ttl").write_text(_MINI_TTL, encoding="utf-8")
+            space_dir = rel_dir.parent / "30.2 old café"
+            space_dir.mkdir()
+            (space_dir / "a.ttl").write_text(_MINI_TTL, encoding="utf-8")
+            ignored_dir = rel_dir.parent / "30.3"
+            ignored_dir.mkdir()
+            (ignored_dir / ".DS_Store").write_text("x", encoding="utf-8")
+            gitignore = proc.input_layout.root_dir / ".gitignore"
+            gitignore.write_text(".DS_Store\n", encoding="utf-8")
+            nested_empty = rel_dir.parent / "30.4" / "sub"
+            nested_empty.mkdir(parents=True)
+            next_dir = proc.release_dir("next")
+            next_dir.mkdir(parents=True)
+            (next_dir / "schemaorg-all-https.ttl").write_text(_MINI_TTL, encoding="utf-8")
+            repo.run(["add", "data/releases/next/schemaorg-all-https.ttl"])
+            (next_dir / "stray.txt").write_text("x", encoding="utf-8")
+            self.assertEqual(
+                proc.untracked_release_dirs(),
+                [
+                    "data/releases/30.2",
+                    "data/releases/30.2 old café",
+                    "data/releases/30.3",
+                    "data/releases/30.4",
+                ],
+            )
+            repo.run(["reset", "--quiet", "HEAD", "--", "data/releases/next"])
+            (next_dir / "stray.txt").unlink()
+            (next_dir / "schemaorg-all-https.ttl").unlink()
+            next_dir.rmdir()
+            nested_empty.rmdir()
+            nested_empty.parent.rmdir()
+            gitignore.unlink()
+            (ignored_dir / ".DS_Store").unlink()
+            ignored_dir.rmdir()
+            (space_dir / "a.ttl").unlink()
+            space_dir.rmdir()
+            (rel_dir / "leftover.ttl").unlink()
             rel_dir.rmdir()
 
             data, note = proc.prepare_changelog(

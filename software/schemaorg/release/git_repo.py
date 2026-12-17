@@ -94,6 +94,27 @@ class GitRepo:
         proc = self.run(["status", "--porcelain", "--untracked-files=no"])
         return [line for line in proc.stdout.splitlines() if line.strip()]
 
+    def untracked_paths(self, pathspec: str) -> list[str]:
+        """Return untracked relative paths under pathspec (trailing '/' stripped)."""
+        proc = self.run([
+            "status",
+            "--porcelain",
+            "-z",
+            "--untracked-files=normal",
+            "--",
+            pathspec,
+        ])
+        return [
+            entry[3:].rstrip("/")
+            for entry in proc.stdout.split("\x00")
+            if entry.startswith("?? ")
+        ]
+
+    def tracked_paths(self, pathspec: str) -> list[str]:
+        """Return tracked repository-relative paths under pathspec."""
+        proc = self.run(["ls-files", "-z", "--", pathspec])
+        return [entry for entry in proc.stdout.split("\x00") if entry]
+
     def commits_since(self, baseline_sha: str) -> tuple[GitCommit, ...]:
         """Return non-merge commits in <baseline_sha>..HEAD with touched paths."""
         log_out = self.run([

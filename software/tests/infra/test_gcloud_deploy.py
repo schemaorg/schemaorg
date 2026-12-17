@@ -17,14 +17,18 @@ from gcloud.deploy import (
     TARGETS,
     AppEngineTarget,
     DeployOutcome,
+    PreflightResult,
     TrafficMigrationError,
     appengine_version_id,
     deploy,
     deploy_interactive,
     describe_deploy,
     parse_args,
+    preflight,
+    preflight_interactive,
     prompt_staging_target,
     prompt_target,
+    retry_command,
     run_cli,
     staging_target,
     version_url,
@@ -376,6 +380,192 @@ class TestGcloudDeploy(unittest.TestCase):
             describe_deploy("30.2", release_mode=True, staging=custom),
             "Would deploy software/site/ to schemaorgae as version 30-2",
         )
+        self.assertEqual(
+            retry_command(custom, "30.2"),
+            "gcloud_deploy --project my-staging --version 30.2",
+        )
+        self.assertEqual(
+            retry_command(TARGETS["prod"], "30.2"),
+            "gcloud_deploy --prod --version 30.2",
+        )
+
+    def test_preflight_checks_config_auth_and_app_engine_access(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gcloud_dir = Path(tmp) / "gcloud"
+            gcloud_dir.mkdir()
+
+            # Missing target YAML fails before invoking gcloud.
+            res_missing_yaml = preflight(TARGETS["staging"], gcloud_dir)
+            self.assertFalse(res_missing_yaml.ok)
+            self.assertIn("stagingschemaorg.yaml", res_missing_yaml.error or "")
+
+            (gcloud_dir / "stagingschemaorg.yaml").write_text(
+                "service: default\n", encoding="utf-8"
+            )
+            (gcloud_dir / "schemaorg.yaml").write_text(
+                "service: default\n", encoding="utf-8"
+            )
+
+            def missing_gcloud(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                raise FileNotFoundError(2, "No such file", "gcloud")
+
+            res_no_cli = preflight(
+                TARGETS["staging"], gcloud_dir, run_cmd=missing_gcloud
+            )
+            self.assertFalse(res_no_cli.ok)
+            self.assertIn("not found on PATH", res_no_cli.error or "")
+
+            def unexec_gcloud(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                raise PermissionError(13, "Permission denied", "gcloud")
+
+            res_perm_cli = preflight(
+                TARGETS["staging"], gcloud_dir, run_cmd=unexec_gcloud
+            )
+            self.assertFalse(res_perm_cli.ok)
+            self.assertIn("Permission denied", res_perm_cli.error or "")
+
+            def no_account(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                return subprocess.CompletedProcess(cmd, 0, stdout="\n", stderr="")
+
+            res_no_acct = preflight(
+                TARGETS["staging"], gcloud_dir, run_cmd=no_account
+            )
+            self.assertFalse(res_no_acct.ok)
+            self.assertIn("No active gcloud account", res_no_acct.error or "")
+            self.assertIn("gcloud auth login", res_no_acct.hint or "")
+
+            def expired_token(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd[1] == "auth":
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout="dev@example.com\n", stderr=""
+                    )
+                return subprocess.CompletedProcess(
+                    cmd,
+                    1,
+                    stdout="",
+                    stderr="ERROR: Reauthentication failed. Run gcloud auth login.\n",
+                )
+
+            res_expired = preflight(
+                TARGETS["staging"], gcloud_dir, run_cmd=expired_token
+            )
+            self.assertFalse(res_expired.ok)
+            self.assertEqual(res_expired.account, "dev@example.com")
+            self.assertIn("gcloud auth login", res_expired.hint or "")
+
+            def staging_perm_denied(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd[1] == "auth":
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout="dev@example.com\n", stderr=""
+                    )
+                return subprocess.CompletedProcess(
+                    cmd, 1, stdout="", stderr="ERROR: PERMISSION_DENIED\n"
+                )
+
+            res_perm = preflight(
+                TARGETS["staging"], gcloud_dir, run_cmd=staging_perm_denied
+            )
+            self.assertFalse(res_perm.ok)
+            self.assertIn("--staging-project", res_perm.hint or "")
+
+            # Happy path checks active account + lightweight App Engine probe.
+            seen_cmds: list[list[str]] = []
+
+            def ok_runner(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                seen_cmds.append(cmd)
+                if cmd[1] == "auth":
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout="dev@example.com\n", stderr=""
+                    )
+                return subprocess.CompletedProcess(cmd, 0, stdout="30-1\n", stderr="")
+
+            res_ok = preflight(TARGETS["prod"], gcloud_dir, run_cmd=ok_runner)
+            self.assertEqual(res_ok, PreflightResult(ok=True, account="dev@example.com"))
+            self.assertEqual(len(seen_cmds), 2)
+            self.assertIn("--limit=1", seen_cmds[1])
+            self.assertIn("schemaorgae", seen_cmds[1])
+
+    def test_preflight_interactive_retry_continue_and_abort(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gcloud_dir = Path(tmp) / "gcloud"
+            gcloud_dir.mkdir()
+            (gcloud_dir / "stagingschemaorg.yaml").write_text(
+                "service: default\n", encoding="utf-8"
+            )
+
+            attempts = 0
+
+            def flaky_auth(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                nonlocal attempts
+                if cmd[1] == "auth":
+                    attempts += 1
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout="dev@example.com\n", stderr=""
+                    )
+                if attempts == 1:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, stdout="", stderr="ERROR: token expired\n"
+                    )
+                return subprocess.CompletedProcess(cmd, 0, stdout="30-1\n", stderr="")
+
+            # [r]etry succeeds on second attempt.
+            console, buf = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("r\n")):
+                self.assertTrue(
+                    preflight_interactive(
+                        TARGETS["staging"], gcloud_dir, console, run_cmd=flaky_auth
+                    )
+                )
+            self.assertEqual(attempts, 2)
+            self.assertIn(
+                "GCloud preflight failed ([r]etry / [c]ontinue without GCloud check / [a]bort)",
+                buf.getvalue(),
+            )
+            self.assertIn("GCloud preflight OK: dev@example.com", buf.getvalue())
+
+            # [c]ontinue proceeds without blocking.
+            def always_expired(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd[1] == "auth":
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout="dev@example.com\n", stderr=""
+                    )
+                return subprocess.CompletedProcess(
+                    cmd, 1, stdout="", stderr="ERROR: token expired\n"
+                )
+
+            console2, buf2 = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("c\n")):
+                self.assertTrue(
+                    preflight_interactive(
+                        TARGETS["staging"], gcloud_dir, console2, run_cmd=always_expired
+                    )
+                )
+            self.assertIn("Continuing without GCloud preflight", buf2.getvalue())
+
+            # [a]bort returns False.
+            console3, _ = _make_console()
+            with mock.patch("sys.stdin", io.StringIO("a\n")):
+                self.assertFalse(
+                    preflight_interactive(
+                        TARGETS["staging"], gcloud_dir, console3, run_cmd=always_expired
+                    )
+                )
 
     def test_prompt_staging_and_target_selection(self) -> None:
         # Bracketed default preserved verbatim and returned directly on Enter.
@@ -455,8 +645,17 @@ class TestGcloudDeploy(unittest.TestCase):
             )
         self.assertEqual(
             outcome,
-            DeployOutcome(returncode=0, deployed=True, live=False, is_production=False),
+            DeployOutcome(
+                returncode=0,
+                deployed=True,
+                live=False,
+                is_production=False,
+                url="https://30-2-dot-schemaorg-staging.uc.r.appspot.com",
+            ),
         )
+        self.assertIn("NOT LIVE", buf.getvalue())
+        self.assertIn("Point https://staging.schema.org to 30-2 after upload?", buf.getvalue())
+        self.assertIn("https://30-2-dot-schemaorg-staging.uc.r.appspot.com", buf.getvalue())
         lines = [line.strip() for line in buf.getvalue().splitlines()]
         self.assertIn(
             "QA: https://30-2-dot-schemaorg-staging.uc.r.appspot.com/docs/qa.html",
@@ -587,9 +786,16 @@ class TestGcloudDeploy(unittest.TestCase):
             )
         self.assertEqual(
             outcome6,
-            DeployOutcome(returncode=1, deployed=True, live=False, is_production=False),
+            DeployOutcome(
+                returncode=1,
+                deployed=True,
+                live=False,
+                is_production=False,
+                url="https://30-2-dot-my-eu-proj.ew.r.appspot.com",
+            ),
         )
         out6 = buf6.getvalue()
+        self.assertIn("Point https://my-eu-proj.ew.r.appspot.com to 30-2 after upload?", out6)
         self.assertIn("WAS uploaded to my-eu-proj", out6)
         self.assertIn("https://30-2-dot-my-eu-proj.ew.r.appspot.com/docs/qa.html", out6)
         self.assertIn(
@@ -618,7 +824,73 @@ class TestGcloudDeploy(unittest.TestCase):
             migrate=True,
         )
         self.assertEqual(outcome7.returncode, 0)
+        self.assertEqual(outcome7.url, "https://my-eu-proj.ew.r.appspot.com")
         self.assertIn("https://my-eu-proj.ew.r.appspot.com", buf7.getvalue())
+
+        # Auth failure mid-deploy prints auth hint and succeeds when user retries.
+        existing.unlink()
+        (site_dir / "releases").rmdir()
+        deploy_attempts = 0
+
+        def flaky_deploy(
+            cmd: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            nonlocal deploy_attempts
+            if "list" in cmd:
+                deploy_attempts += 1
+                if deploy_attempts == 1:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, stdout="", stderr="ERROR: Reauthentication needed\n"
+                    )
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        console8, buf8 = _make_console()
+        with mock.patch("sys.stdin", io.StringIO("y\ny\n")):
+            outcome8 = deploy_interactive(
+                TARGETS["prod"],
+                site_dir,
+                releases_src,
+                "30.2",
+                console8,
+                flaky_deploy,
+                release_mode=True,
+            )
+        self.assertEqual(
+            outcome8,
+            DeployOutcome(
+                returncode=0,
+                deployed=True,
+                live=True,
+                is_production=True,
+                url="https://schema.org",
+            ),
+        )
+        self.assertEqual(deploy_attempts, 2)
+        self.assertIn("Switch LIVE https://schema.org to 30-2 immediately", buf8.getvalue())
+        self.assertIn("gcloud auth login", buf8.getvalue())
+        self.assertIn("Deployed 30-2 to schemaorgae", buf8.getvalue())
+
+        # Uncaptured CalledProcessError from gcloud app deploy still prints the auth hint.
+        def deploy_fails(
+            cmd: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            if "deploy" in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        console9, buf9 = _make_console()
+        with mock.patch("sys.stdin", io.StringIO("n\n")):
+            outcome9 = deploy_interactive(
+                TARGETS["staging"],
+                site_dir,
+                releases_src,
+                "30.2",
+                console9,
+                deploy_fails,
+                migrate=False,
+            )
+        self.assertEqual(outcome9.returncode, 1)
+        self.assertIn("gcloud auth login", buf9.getvalue())
 
     def test_parse_args_and_standalone_cli(self) -> None:
         default_args = parse_args([])
@@ -686,12 +958,13 @@ class TestGcloudDeploy(unittest.TestCase):
             # handlers-template.yaml is absent from site/gcloud and rejected before gcloud runs.
             cmds.clear()
             console_tpl, buf_tpl = _make_console()
-            rc_tpl = run_cli(
-                parse_args(["-p", "my-preview", "-y", "handlers-template.yaml", "--no-migrate"]),
-                repo_root=repo,
-                console=console_tpl,
-                run_cmd=ok_runner,
-            )
+            with mock.patch("sys.stdin", io.StringIO("n\n")):
+                rc_tpl = run_cli(
+                    parse_args(["-p", "my-preview", "-y", "handlers-template.yaml", "--no-migrate"]),
+                    repo_root=repo,
+                    console=console_tpl,
+                    run_cmd=ok_runner,
+                )
             self.assertEqual(rc_tpl, 1)
             self.assertEqual(cmds, [])
             self.assertIn("handlers-template.yaml", buf_tpl.getvalue())

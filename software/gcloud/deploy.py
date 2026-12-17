@@ -39,6 +39,14 @@ _GCP_PROJECT_RE: re.Pattern[str] = re.compile(
 _YAML_NAME_RE: re.Pattern[str] = re.compile(
     r"[A-Za-z0-9][A-Za-z0-9._-]*\.yaml", re.ASCII
 )
+_AUTH_ERROR_MARKERS: tuple[str, ...] = (
+    "reauth",
+    "auth login",
+    "credential",
+    "token",
+    "unauthenticated",
+    "invalid_grant",
+)
 
 
 class TrafficMigrationError(RuntimeError):
@@ -58,6 +66,16 @@ class AppEngineTarget:
 
 
 @dataclass(frozen=True)
+class PreflightResult:
+    """Result of a pre-release Google Cloud / App Engine readiness check."""
+
+    ok: bool
+    account: str | None = None
+    error: str | None = None
+    hint: str | None = None
+
+
+@dataclass(frozen=True)
 class DeployOutcome:
     """Outcome of an interactive App Engine deployment step."""
 
@@ -65,6 +83,7 @@ class DeployOutcome:
     deployed: bool = False
     live: bool = False
     is_production: bool = False
+    url: str | None = None
 
 
 TARGETS: dict[str, AppEngineTarget] = {
@@ -89,12 +108,15 @@ _KNOWN_PROJECTS: frozenset[str] = frozenset(t.project for t in TARGETS.values())
 def _run_gcloud(
     args: Sequence[str],
     *,
-    project: str,
+    project: str | None = None,
     run_cmd: CmdRunner = subprocess.run,
     **kwargs: Any,
 ) -> subprocess.CompletedProcess[str]:
+    cmd = ["gcloud", *args, "--quiet"]
+    if project is not None:
+        cmd.extend(["--project", project])
     return run_cmd(
-        ["gcloud", *args, "--quiet", "--project", project],
+        cmd,
         stdin=subprocess.DEVNULL,
         encoding="utf-8",
         errors="replace",
@@ -205,6 +227,171 @@ def describe_deploy(
         f"Would deploy software/site/ to {target.project} "
         f"as version {appengine_version_id(version)}"
     )
+
+
+def retry_command(target: AppEngineTarget, version: str) -> str:
+    """Return a standalone gcloud_deploy CLI command to retry uploading version."""
+    ver = shlex.quote(version)
+    if target.is_production:
+        return f"gcloud_deploy --prod --version {ver}"
+    return f"gcloud_deploy --project {shlex.quote(target.project)} --version {ver}"
+
+
+def _is_auth_error(detail: str) -> bool:
+    lowered = detail.lower()
+    return any(marker in lowered for marker in _AUTH_ERROR_MARKERS)
+
+
+def preflight(
+    target: AppEngineTarget,
+    gcloud_dir: Path,
+    run_cmd: CmdRunner = subprocess.run,
+) -> PreflightResult:
+    """Verify local GCloud config, active CLI auth, and App Engine access for target."""
+    if not (gcloud_dir / target.yaml_file).is_file():
+        return PreflightResult(
+            ok=False,
+            error=f"GCloud config {target.yaml_file} not found in {gcloud_dir}.",
+            hint="Verify software/gcloud/ configs before deploying.",
+        )
+
+    account: str | None = None
+    try:
+        auth_proc = _run_gcloud(
+            [
+                "auth",
+                "list",
+                "--filter=status:ACTIVE",
+                "--format=value(account)",
+            ],
+            run_cmd=run_cmd,
+            capture_output=True,
+            check=False,
+        )
+        if auth_proc.returncode != 0:
+            detail = (auth_proc.stderr or auth_proc.stdout).strip()
+            return PreflightResult(
+                ok=False,
+                error=(
+                    f"gcloud auth check failed (exit {auth_proc.returncode})"
+                    + (f": {detail}" if detail else "")
+                ),
+                hint="Run: gcloud auth login",
+            )
+        accounts = [
+            line.strip() for line in auth_proc.stdout.splitlines() if line.strip()
+        ]
+        if not accounts:
+            return PreflightResult(
+                ok=False,
+                error="No active gcloud account configured.",
+                hint="Run: gcloud auth login",
+            )
+        account = accounts[0]
+
+        # Exercise a lightweight App Engine API call to confirm live (non-expired)
+        # credentials and project permissions before the releaser invests time.
+        probe_proc = _run_gcloud(
+            [
+                "app",
+                "versions",
+                "list",
+                f"--service={target.service}",
+                "--limit=1",
+                "--format=value(version.id)",
+            ],
+            project=target.project,
+            run_cmd=run_cmd,
+            capture_output=True,
+            check=False,
+        )
+    except OSError as exc:
+        if isinstance(exc, FileNotFoundError):
+            return PreflightResult(
+                ok=False,
+                account=account,
+                error="'gcloud' CLI not found on PATH.",
+                hint="Install the Google Cloud SDK and run: gcloud auth login",
+            )
+        return PreflightResult(
+            ok=False,
+            account=account,
+            error=f"Failed to run 'gcloud': {exc}",
+            hint="Check that 'gcloud' is executable on PATH.",
+        )
+    if probe_proc.returncode != 0:
+        detail = (probe_proc.stderr or probe_proc.stdout).strip()
+        if _is_auth_error(detail):
+            hint = f"Credentials expired or invalid for {account}. Run: gcloud auth login"
+        elif not target.is_production:
+            hint = (
+                f"Check access to {target.project} for {account}, "
+                "or pass --staging-project <project>."
+            )
+        else:
+            hint = (
+                f"Check App Engine permissions on {target.project} for {account} "
+                "(or run: gcloud auth login)."
+            )
+        return PreflightResult(
+            ok=False,
+            account=account,
+            error=(
+                f"Cannot access App Engine on {target.project} as {account} "
+                f"(exit {probe_proc.returncode})"
+                + (f": {detail}" if detail else "")
+            ),
+            hint=hint,
+        )
+
+    return PreflightResult(ok=True, account=account)
+
+
+def preflight_interactive(
+    target: AppEngineTarget,
+    gcloud_dir: Path,
+    console: Console,
+    run_cmd: CmdRunner = subprocess.run,
+) -> bool:
+    """Run GCloud preflight, offering retry/continue/abort if it fails."""
+    while True:
+        result = preflight(target, gcloud_dir=gcloud_dir, run_cmd=run_cmd)
+        if result.ok:
+            resolved = _resolve_target_hostname(target, run_cmd)
+            console.print(
+                f"[green]GCloud preflight OK:[/green] "
+                f"{escape(result.account or '')} -> "
+                f"{escape(resolved.project)} ({escape(resolved.url)})",
+                soft_wrap=True,
+            )
+            return True
+
+        lines = [result.error or "GCloud preflight failed."]
+        if result.hint:
+            lines.append(f"Hint: {result.hint}")
+        console.print(
+            Panel(
+                Text("\n".join(lines)),
+                title="GCloud Preflight Failed",
+                border_style="red",
+            )
+        )
+        choice = Prompt.ask(
+            Text(
+                "GCloud preflight failed ([r]etry / [c]ontinue without GCloud check / [a]bort)"
+            ),
+            choices=["r", "c", "a"],
+            case_sensitive=False,
+            console=console,
+        )
+        if choice == "r":
+            continue
+        if choice == "c":
+            console.print(
+                "[yellow]Continuing without GCloud preflight verification.[/yellow]"
+            )
+            return True
+        return False
 
 
 def _link_or_copy(src: str, dst: str) -> str:
@@ -455,61 +642,92 @@ def deploy_interactive(
                 f"[yellow]Skipped deploy to {escape(target.project)}.[/yellow]"
             )
             return DeployOutcome(returncode=0, is_production=True)
-    do_migrate = (
-        Confirm.ask(
-            Text(f"Migrate live traffic on {target.project} after upload?"),
-            console=console,
-        )
-        if migrate is None
-        else migrate
-    )
-    try:
-        deployed = deploy(
-            target=target,
-            site_dir=site_dir,
-            releases_src_dir=releases_src_dir,
-            version=version,
-            migrate=do_migrate,
-            confirm_overwrite=lambda msg: Confirm.ask(
-                Text(msg), console=console
-            ),
-            run_cmd=run_cmd,
-        )
-    except TrafficMigrationError as exc:
+    resolved: AppEngineTarget | None = None
+    if migrate is None:
         resolved = _resolve_target_hostname(target, run_cmd)
-        console.print(
-            f"[bold red]Traffic migration failed:[/bold red] {escape(str(exc))}"
+        preview_url = version_url(resolved, version)
+        migrate_prompt = (
+            f"Switch LIVE {resolved.url} to {ae_version} immediately after upload? "
+            f"(No = preview only at {preview_url})"
+            if resolved.is_production
+            else f"Point {resolved.url} to {ae_version} after upload? "
+            f"(No = preview only at {preview_url})"
         )
-        _print_not_live_hint(
-            console,
-            resolved,
-            ae_version,
-            version_url(resolved, version),
-            header=(
-                f"Version {ae_version} WAS uploaded to {resolved.project} "
-                "and is NOT LIVE yet."
-            ),
-            action_label="Retry traffic migration with:",
-        )
-        return DeployOutcome(
-            returncode=1,
-            deployed=True,
-            live=False,
-            is_production=target.is_production,
-        )
-    except FileNotFoundError as exc:
-        if exc.filename == "gcloud":
-            console.print(
-                "[bold red]Error: 'gcloud' CLI not found on PATH.[/bold red]"
+        do_migrate = Confirm.ask(Text(migrate_prompt), console=console)
+    else:
+        do_migrate = migrate
+    retried = False
+    while True:
+        try:
+            deployed = deploy(
+                target=target,
+                site_dir=site_dir,
+                releases_src_dir=releases_src_dir,
+                version=version,
+                migrate=do_migrate,
+                confirm_overwrite=lambda msg: Confirm.ask(
+                    Text(msg), console=console
+                ),
+                run_cmd=run_cmd,
             )
-        else:
+            break
+        except TrafficMigrationError as exc:
+            if resolved is None or retried:
+                resolved = _resolve_target_hostname(target, run_cmd)
+            preview = version_url(resolved, version)
             console.print(
-                f"[bold red]Deploy error:[/bold red] {escape(str(exc))}"
+                f"[bold red]Traffic migration failed:[/bold red] {escape(str(exc))}"
             )
-        return DeployOutcome(returncode=1, is_production=target.is_production)
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-        console.print(f"[bold red]Deploy failed:[/bold red] {escape(str(exc))}")
-        return DeployOutcome(returncode=1, is_production=target.is_production)
+            _print_not_live_hint(
+                console,
+                resolved,
+                ae_version,
+                preview,
+                header=(
+                    f"Version {ae_version} WAS uploaded to {resolved.project} "
+                    "and is NOT LIVE yet."
+                ),
+                action_label="Retry traffic migration with:",
+            )
+            return DeployOutcome(
+                returncode=1,
+                deployed=True,
+                live=False,
+                is_production=target.is_production,
+                url=preview,
+            )
+        except FileNotFoundError as exc:
+            if exc.filename == "gcloud":
+                console.print(
+                    "[bold red]Error: 'gcloud' CLI not found on PATH.[/bold red]"
+                )
+            else:
+                console.print(
+                    f"[bold red]Deploy error:[/bold red] {escape(str(exc))}"
+                )
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+            msg = str(exc)
+            console.print(f"[bold red]Deploy failed:[/bold red] {escape(msg)}")
+            if _is_auth_error(msg):
+                console.print(
+                    "[yellow]Hint: run 'gcloud auth login' in another terminal, then retry.[/yellow]"
+                )
+            elif isinstance(exc, subprocess.CalledProcessError) and not exc.stderr:
+                console.print(
+                    "[yellow]Hint: if this was an auth error, run 'gcloud auth login' "
+                    "in another terminal, then retry.[/yellow]"
+                )
+        try:
+            retry = Confirm.ask(
+                Text(f"Retry upload to {target.project}?"),
+                default=False,
+                console=console,
+            )
+        except EOFError:
+            retry = False
+        if not retry:
+            return DeployOutcome(returncode=1, is_production=target.is_production)
+        retried = True
 
     if not deployed:
         console.print(
@@ -517,7 +735,8 @@ def deploy_interactive(
         )
         return DeployOutcome(returncode=0, is_production=target.is_production)
 
-    resolved = _resolve_target_hostname(target, run_cmd)
+    if resolved is None or retried:
+        resolved = _resolve_target_hostname(target, run_cmd)
     deployed_url = resolved.url if do_migrate else version_url(resolved, version)
     console.print(
         f"[bold green]Deployed {escape(ae_version)}[/bold green] to "
@@ -538,6 +757,7 @@ def deploy_interactive(
         deployed=True,
         live=do_migrate,
         is_production=target.is_production,
+        url=deployed_url,
     )
 
 
