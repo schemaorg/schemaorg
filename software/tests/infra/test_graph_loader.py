@@ -140,7 +140,11 @@ class TestGraphLoader(unittest.TestCase):
     def test_rejects_schema_prefix_bound_to_other_uri(self) -> None:
         data_dir = self.layout.dir(Domain.DATA)
         data_dir.mkdir(parents=True, exist_ok=True)
-        for wrong_uri in ("https://example.org/", "https://pending.schema.org/"):
+        for wrong_uri in (
+            "https://example.org/",
+            "https://pending.schema.org/",
+            "http://schema.org/",
+        ):
             with self.subTest(wrong_uri=wrong_uri):
                 ttl = data_dir / "bad_schema_prefix.ttl"
                 ttl.write_text(

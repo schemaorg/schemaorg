@@ -11,13 +11,30 @@ from collections import deque
 from collections.abc import Iterator, Sequence
 import contextlib
 from dataclasses import dataclass
+from html.parser import HTMLParser
 import sys
 from urllib.parse import urldefrag, urljoin, urlparse
 
-import bs4
 import requests
 
 _SKIPPED_EXTENSIONS: tuple[str, ...] = (".png", ".jpg", ".jpeg", ".gif", ".ico")
+_HTTP_SCHEMES: frozenset[str] = frozenset({"http", "https"})
+
+
+class _HrefExtractor(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.hrefs: list[str] = []
+
+    def handle_starttag(
+        self, tag: str, attrs: list[tuple[str, str | None]]
+    ) -> None:
+        if tag.lower() != "a":
+            return
+        for name, value in attrs:
+            if name.lower() == "href" and value is not None:
+                self.hrefs.append(value)
+                break
 
 
 @dataclass(frozen=True)
@@ -31,10 +48,10 @@ class BadLink:
 
 
 def getLinksFromHTML(html: str) -> Iterator[str]:
-    for el in bs4.BeautifulSoup(html, features="html.parser").select("a[href]"):
-        href = el.get("href")
-        if isinstance(href, str):
-            yield href
+    parser = _HrefExtractor()
+    parser.feed(html)
+    parser.close()
+    yield from parser.hrefs
 
 
 def find_broken_links(
@@ -52,6 +69,7 @@ def find_broken_links(
 
     broken_links: list[BadLink] = []
     error_links: list[BadLink] = []
+    seen_finals: set[str] = set()
     pending: deque[tuple[str, str, int]] = deque(
         [(target_url, parent_url, depth)]
     )
@@ -63,33 +81,59 @@ def find_broken_links(
     ) as active_session:
         while pending:
             url, source, cur_depth = pending.popleft()
-            url = urldefrag(url).url
-            scheme = urlparse(url).scheme.lower()
+            url = urldefrag(url.strip()).url
+            parsed = urlparse(url)
             if (
-                url in searched_links
-                or scheme not in ("http", "https")
-                or url.lower().endswith(_SKIPPED_EXTENSIONS)
+                not url
+                or url in searched_links
+                or url in seen_finals
+                or parsed.scheme.lower() not in _HTTP_SCHEMES
+                or parsed.path.lower().endswith(_SKIPPED_EXTENSIONS)
             ):
                 continue
             searched_links.add(url)
             try:
-                response = active_session.get(url, timeout=timeout)
-                if response.status_code >= 400:
-                    broken_links.append(
-                        BadLink(
-                            bad_link=url,
-                            source=source,
-                            error=f"Broken ({response.status_code})",
+                response = active_session.get(url, timeout=timeout, stream=True)
+                with contextlib.closing(response):
+                    if response.status_code >= 400:
+                        broken_links.append(
+                            BadLink(
+                                bad_link=url,
+                                source=source,
+                                error=f"Broken ({response.status_code})",
+                            )
                         )
-                    )
-                elif (
-                    urlparse(url).netloc == domain_to_search
-                    and "text/html"
-                    in response.headers.get("Content-Type", "").lower()
-                    and (not targetonly or cur_depth == 0)
-                ):
-                    for link in getLinksFromHTML(response.text):
-                        pending.append((urljoin(url, link), url, cur_depth + 1))
+                    else:
+                        final_url = getattr(response, "url", None) or url
+                        canon = urldefrag(final_url.strip()).url
+                        already_seen = canon in seen_finals or (
+                            canon != url and canon in searched_links
+                        )
+                        seen_finals.add(canon)
+                        final_host = urlparse(final_url).netloc
+                        if final_host != domain_to_search:
+                            if cur_depth == 0 and final_host != parsed.netloc:
+                                error_links.append(
+                                    BadLink(
+                                        bad_link=url,
+                                        source=source,
+                                        error=f"Redirected to another host ({final_url})",
+                                    )
+                                )
+                        elif (
+                            not already_seen
+                            and "text/html"
+                            in response.headers.get("Content-Type", "").lower()
+                            and (not targetonly or cur_depth == 0)
+                        ):
+                            for link in getLinksFromHTML(response.text):
+                                pending.append(
+                                    (
+                                        urljoin(final_url, link.strip()),
+                                        final_url,
+                                        cur_depth + 1,
+                                    )
+                                )
             except requests.RequestException as exc:
                 error_links.append(
                     BadLink(bad_link=url, source=source, error=f"Error: {exc}")

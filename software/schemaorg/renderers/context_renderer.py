@@ -9,13 +9,8 @@ import rdflib
 
 from schemaorg import constants
 from schemaorg.model import Vocabulary
-from schemaorg.sdo_uri import SCHEMA_URL
+from schemaorg.sdo_uri import SDO_HTTP
 from util.sort_dict import sort_dict
-
-# Published JSON-LD context keeps the legacy http scheme.
-SDO_HTTP: rdflib.Namespace = rdflib.Namespace(
-    SCHEMA_URL._replace(scheme="http").geturl()
-)
 
 
 def render_jsonld_context(graph: rdflib.Graph, vocab: Vocabulary) -> str:

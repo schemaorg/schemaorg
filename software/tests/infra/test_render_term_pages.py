@@ -68,7 +68,7 @@ class TestRenderTermPagesTask(unittest.TestCase):
             term_output_path(out, "3DModel"),
             self.out_dir.resolve() / "terms/types/3/3DModel.html",
         )
-        for bad in ("", "🟪"):
+        for bad in ("", "🟪", "a/../../../../tmp/pwn", "a\\b", "Äpfel", "²foo"):
             with self.assertRaises(ValueError):
                 term_output_path(out, bad)
 

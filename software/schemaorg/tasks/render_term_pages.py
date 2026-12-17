@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 import logging
 from pathlib import Path
+import re
 from typing import Any
 import unicodedata
 
@@ -20,17 +21,15 @@ from schemaorg.site_bundle import SiteBundle
 from schemaorg.template_renderer import TemplateRenderer
 
 
+_TERM_ID_RE: re.Pattern[str] = re.compile(r"[0-9A-Za-z][^/\\]*", re.ASCII)
+
+
 def term_output_path(output_layout: OutputLayout, term_id: str) -> Path:
     """Resolve the destination HTML file path for a term identifier."""
-    if not term_id:
-        raise ValueError("Empty term_id")
-    first = term_id[0]
-    if first.islower():
-        sub_dir = "properties"
-    elif first.isupper() or first.isdigit():
-        sub_dir = "types"
-    else:
+    if _TERM_ID_RE.fullmatch(term_id) is None:
         raise ValueError(f"Invalid term_id: '{term_id}'")
+    first = term_id[0]
+    sub_dir = "properties" if first.islower() else "types"
     return output_layout.file(
         Domain.TERMS, f"{sub_dir}/{first}/{term_id}.html"
     )

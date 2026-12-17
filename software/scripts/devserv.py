@@ -6,13 +6,28 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 import logging
+import mimetypes
 from pathlib import Path
 
 from flask import Flask, Response, abort, after_this_request, send_from_directory
 
 from schemaorg import constants
-from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases
+from schemaorg.layout import (
+    Domain,
+    InputLayout,
+    LATEST_RELEASE,
+    OutputLayout,
+    Releases,
+)
 from schemaorg.tasks.render_term_pages import term_output_path
+
+for _mime, _ext in (
+    ("application/rdf+xml", ".owl"),
+    ("text/turtle", ".shacl"),
+    ("application/json+shexschema", ".shexj"),
+    ("text/html", ".rdfa"),
+):
+    mimetypes.add_type(_mime, _ext)
 
 log: logging.Logger = logging.getLogger(__name__)
 
@@ -113,7 +128,7 @@ def serve_downloads(ver: str, path: str = "") -> Response:
     overlay_dir = Releases(site, releases.version).dir(resolved)
     release_dir = overlay_dir if overlay_dir.is_dir() else releases.dir(resolved)
     if not path:
-        if (release_dir / "schema-all.html").is_file():
+        if ver != LATEST_RELEASE and (release_dir / "schema-all.html").is_file():
             log.info("Serving release file: %s", release_dir / "schema-all.html")
             return send_from_directory(release_dir, "schema-all.html")
         return _send_site_file(site.file(Domain.DOCS, "fullrelease.html"))

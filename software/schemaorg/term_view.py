@@ -340,20 +340,3 @@ class TermViewCatalog:
                 s.insert(0, ins)
 
         return tuple(TermSeq(s) for s in pstacks)
-
-    def parent_paths_to(
-        self, start_term_id: str, end_term_id: str = "Thing"
-    ) -> list[list[str]]:
-        view = self.get(start_term_id)
-        if view is None:
-            return []
-        return [list(p) for p in view.superPaths if end_term_id in p]
-
-    def is_subclass_of(self, child_id: str, parent_id: str) -> bool:
-        child = self.vocab.term(child_id)
-        parent = self.vocab.term(parent_id)
-        if child is None or parent is None:
-            return False
-        if child.uri == parent.uri:
-            return True
-        return parent.uri in self.vocab.ancestors.get(child.uri, ())
