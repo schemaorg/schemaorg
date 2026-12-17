@@ -2877,6 +2877,12 @@ Related actions:&lt;br/&gt;&lt;br/&gt;
 		<rdfs:subClassOf rdf:resource="https://schema.org/AnatomicalStructure" />
 		<rdfs:isDefinedBy rdf:resource="https://health-lifesci.schema.org/Joint" />
 	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/KnowledgeDocument">
+		<rdfs:comment xml:lang="en">A document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. It typically states what it is &lt;a class="localLink" href="/about"&gt;about&lt;/a&gt;, what it &lt;a class="localLink" href="/isBasedOn"&gt;isBasedOn&lt;/a&gt;, who wrote and who checked it (&lt;a class="localLink" href="/author"&gt;author&lt;/a&gt;, &lt;a class="localLink" href="/verification"&gt;verification&lt;/a&gt;), and how long it remains current (&lt;a class="localLink" href="/expires"&gt;expires&lt;/a&gt;). Examples include a concept document in the &lt;a href="https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md"&gt;Open Knowledge Format&lt;/a&gt; (OKF); a collection of such documents can be described with &lt;a class="localLink" href="/hasPart"&gt;hasPart&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">KnowledgeDocument</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/KnowledgeDocument" />
+	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/LakeBodyOfWater">
 		<rdfs:comment xml:lang="en">A lake (for example, Lake Pontrachain).</rdfs:comment>
 		<rdfs:label xml:lang="en">LakeBodyOfWater</rdfs:label>
@@ -7532,6 +7538,7 @@ Note: Publishers should be aware that applications designed to use specific sche
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
@@ -9335,6 +9342,7 @@ ASINs are most commonly encoded as text strings, but the [asin] property support
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
@@ -13621,6 +13629,7 @@ In the case of products, the country of origin of the product. The exact interpr
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>

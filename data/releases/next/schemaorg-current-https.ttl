@@ -2670,6 +2670,13 @@ schema:Joint a rdfs:Class ;
     rdfs:subClassOf schema:AnatomicalStructure ;
     schema:isPartOf <https://health-lifesci.schema.org> .
 
+schema:KnowledgeDocument a rdfs:Class ;
+    rdfs:label "KnowledgeDocument" ;
+    rdfs:comment "A document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. It typically states what it is [[about]], what it [[isBasedOn]], who wrote and who checked it ([[author]], [[verification]]), and how long it remains current ([[expires]]). Examples include a concept document in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) (OKF); a collection of such documents can be described with [[hasPart]]." ;
+    rdfs:subClassOf schema:CreativeWork ;
+    schema:isPartOf <https://pending.schema.org> ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 schema:LakeBodyOfWater a rdfs:Class ;
     rdfs:label "LakeBodyOfWater" ;
     rdfs:comment "A lake (for example, Lake Pontrachain)." ;
@@ -8964,7 +8971,9 @@ schema:agent a rdf:Property ;
     rdfs:comment "The direct performer or driver of the action (animate or inanimate). E.g. *John* wrote a book." ;
     schema:domainIncludes schema:Action ;
     schema:rangeIncludes schema:Organization,
-        schema:Person .
+        schema:Person,
+        schema:SoftwareApplication ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:agentInteractionStatistic a rdf:Property ;
     rdfs:label "agentInteractionStatistic" ;
@@ -9489,7 +9498,9 @@ schema:author a rdf:Property ;
     schema:domainIncludes schema:CreativeWork,
         schema:Rating ;
     schema:rangeIncludes schema:Organization,
-        schema:Person .
+        schema:Person,
+        schema:SoftwareApplication ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:authorizedRepresentative a rdf:Property ;
     rdfs:label "authorizedRepresentative" ;
@@ -20048,7 +20059,9 @@ schema:creator a rdf:Property ;
     schema:domainIncludes schema:CreativeWork,
         schema:UserComments ;
     schema:rangeIncludes schema:Organization,
-        schema:Person .
+        schema:Person,
+        schema:SoftwareApplication ;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 schema:dataset a rdf:Property ;
     rdfs:label "dataset" ;

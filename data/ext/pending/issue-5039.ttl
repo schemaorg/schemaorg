@@ -11,6 +11,13 @@
     :isPartOf <https://pending.schema.org> ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
+:KnowledgeDocument a rdfs:Class ;
+    rdfs:label "KnowledgeDocument" ;
+    rdfs:comment "A document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. It typically states what it is [[about]], what it [[isBasedOn]], who wrote and who checked it ([[author]], [[verification]]), and how long it remains current ([[expires]]). Examples include a concept document in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) (OKF); a collection of such documents can be described with [[hasPart]]." ;
+    rdfs:subClassOf :CreativeWork ;
+    :isPartOf <https://pending.schema.org> ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
 :SoftwareTool a rdfs:Class ;
     rdfs:label "SoftwareTool" ;
     rdfs:comment "A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a [Model Context Protocol](https://modelcontextprotocol.io/) server or by a web page, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with [[inputSchema]] and [[outputSchema]]; its code, when published, can be given with [[hasPart]] as [[SoftwareSourceCode]]." ;
@@ -106,6 +113,15 @@
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :HowToTool rdfs:subClassOf :Tool ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:agent :rangeIncludes :SoftwareApplication ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:author :rangeIncludes :SoftwareApplication ;
+    :source <https://github.com/schemaorg/schemaorg/issues/5039> .
+
+:creator :rangeIncludes :SoftwareApplication ;
     :source <https://github.com/schemaorg/schemaorg/issues/5039> .
 
 :featureList :domainIncludes :WebAPI ;

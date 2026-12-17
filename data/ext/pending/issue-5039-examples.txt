@@ -248,3 +248,87 @@ JSON:
   }
 }
 </script>
+
+TYPES: #eg-5039f KnowledgeDocument, author, agent, verification, representativeQuery
+
+PRE-MARKUP:
+
+A concept document from an Open Knowledge Format (OKF) bundle, describing a BigQuery table. The document's OKF `type` becomes `additionalType`; the table it describes is given with `about`; the bundle it belongs to with `isPartOf`. It was written by an AI agent (`author`, a `SoftwareApplication`) from a source whose recent use is recorded with `interactionStatistic`, and was later checked by a person and by a nightly process (`verification`, each check's `agent` and `endTime`). Its lifecycle stage is `creativeWorkStatus` and it is stale after `expires`.
+
+MICRODATA:
+
+Example is JSON-LD only.
+
+RDFA:
+
+Example is JSON-LD only.
+
+JSON:
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "KnowledgeDocument",
+  "url": "https://github.com/acme/sales-knowledge/blob/main/tables/orders.md",
+  "name": "Customer Orders",
+  "description": "One row per completed customer order across all channels.",
+  "additionalType": "BigQuery Table",
+  "encodingFormat": "text/markdown",
+  "schemaVersion": "https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md",
+  "keywords": ["sales", "orders", "revenue"],
+  "representativeQuery": [
+    "how many orders did we take last week",
+    "total order value by channel"
+  ],
+  "about": {
+    "@type": "Dataset",
+    "name": "acme.sales.orders",
+    "url": "https://console.cloud.google.com/bigquery?p=acme&d=sales&t=orders"
+  },
+  "isPartOf": {
+    "@type": "CreativeWork",
+    "name": "Acme sales knowledge bundle",
+    "url": "https://github.com/acme/sales-knowledge"
+  },
+  "author": {
+    "@type": "SoftwareApplication",
+    "name": "reference_agent",
+    "softwareVersion": "gemini-2.5-pro"
+  },
+  "dateModified": "2026-05-28T14:30:00Z",
+  "isBasedOn": {
+    "@type": "CreativeWork",
+    "identifier": "ga4-schema",
+    "name": "GA4 BigQuery Export schema",
+    "url": "https://developers.google.com/analytics/bigquery/export-schema",
+    "dateModified": "2026-05-30T00:00:00Z",
+    "interactionStatistic": {
+      "@type": "InteractionCounter",
+      "interactionType": "https://schema.org/ReadAction",
+      "userInteractionCount": 5000,
+      "startTime": "2026-06-01T00:00:00Z",
+      "endTime": "2026-06-30T00:00:00Z"
+    }
+  },
+  "verification": [
+    {
+      "@type": "CheckAction",
+      "agent": {
+        "@type": "Person",
+        "name": "Data steward"
+      },
+      "endTime": "2026-06-25T09:00:00Z"
+    },
+    {
+      "@type": "CheckAction",
+      "agent": {
+        "@type": "SoftwareApplication",
+        "name": "finance-nightly"
+      },
+      "endTime": "2026-06-26T02:00:00Z"
+    }
+  ],
+  "creativeWorkStatus": "Published",
+  "expires": "2026-09-23T00:00:00Z"
+}
+</script>

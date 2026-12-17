@@ -1698,6 +1698,10 @@
             sh:path schema:structuralClass ] ;
     sh:targetClass schema:Joint .
 
+:ValidSchemaKnowledgeDocument a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass schema:KnowledgeDocument .
+
 :ValidSchemaLakeBodyOfWater a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:LakeBodyOfWater .
@@ -3476,7 +3480,7 @@
             sh:path schema:commentText ],
         [ sh:or ( [ sh:node :ValidSchemaDate ] [ sh:node :ValidSchemaDateTime ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:commentTime ],
-        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:creator ],
         [ sh:or ( [ sh:node :ValidSchemaCreativeWork ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:discusses ],
@@ -5400,7 +5404,7 @@
             sh:path schema:actionProcess ],
         [ sh:or ( [ sh:node :ValidSchemaActionStatusType ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:actionStatus ],
-        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:agent ],
         [ sh:or ( [ sh:node :ValidSchemaDateTime ] [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaTime ] ) ;
             sh:path schema:endTime ],
@@ -6694,7 +6698,7 @@
 
 :ValidSchemaRating a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:author ],
         [ sh:or ( [ sh:node :ValidSchemaNumber ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:bestRating ],
@@ -6851,62 +6855,6 @@
         [ sh:or ( [ sh:node :ValidSchemaMedicalDevice ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:usesDevice ] ;
     sh:targetClass schema:MedicalTest .
-
-:ValidSchemaSoftwareApplication a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:property [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:applicationCategory ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:applicationSubCategory ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:applicationSuite ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:availableOnDevice ],
-        [ sh:or ( [ sh:node :ValidSchemaSoftwareTool ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:availableTool ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:countriesNotSupported ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:countriesSupported ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:device ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:downloadUrl ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:featureList ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:fileSize ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:installUrl ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:memoryRequirements ],
-        [ sh:or ( [ sh:node :ValidSchemaOperatingSystem ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:operatingSystem ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:permissions ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:processorRequirements ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:releaseNotes ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:requirements ],
-        [ sh:or ( [ sh:node :ValidSchemaRuntimePlatform ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:runtimePlatform ],
-        [ sh:or ( [ sh:node :ValidSchemaImageObject ] [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:screenshot ],
-        [ sh:or ( [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:softwareAddOn ],
-        [ sh:or ( [ sh:node :ValidSchemaCreativeWork ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:softwareHelp ],
-        [ sh:or ( [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:softwareRequirements ],
-        [ sh:node :ValidSchemaText ;
-            sh:path schema:softwareVersion ],
-        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
-            sh:path schema:storageRequirements ],
-        [ sh:or ( [ sh:node :ValidSchemaDataFeed ] [ sh:node :ValidSchemaText ] ) ;
-            sh:path schema:supportingData ] ;
-    sh:targetClass schema:SoftwareApplication .
 
 :ValidSchemaAggregateRating a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -7403,6 +7351,62 @@
         [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
             sh:path schema:termsOfService ] ;
     sh:targetClass schema:Service .
+
+:ValidSchemaSoftwareApplication a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:applicationCategory ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:applicationSubCategory ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:applicationSuite ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:availableOnDevice ],
+        [ sh:or ( [ sh:node :ValidSchemaSoftwareTool ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:availableTool ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:countriesNotSupported ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:countriesSupported ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:device ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:downloadUrl ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:featureList ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:fileSize ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:installUrl ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:memoryRequirements ],
+        [ sh:or ( [ sh:node :ValidSchemaOperatingSystem ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:operatingSystem ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:permissions ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:processorRequirements ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:releaseNotes ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:requirements ],
+        [ sh:or ( [ sh:node :ValidSchemaRuntimePlatform ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:runtimePlatform ],
+        [ sh:or ( [ sh:node :ValidSchemaImageObject ] [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:screenshot ],
+        [ sh:or ( [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:softwareAddOn ],
+        [ sh:or ( [ sh:node :ValidSchemaCreativeWork ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:softwareHelp ],
+        [ sh:or ( [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:softwareRequirements ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:softwareVersion ],
+        [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
+            sh:path schema:storageRequirements ],
+        [ sh:or ( [ sh:node :ValidSchemaDataFeed ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:supportingData ] ;
+    sh:targetClass schema:SoftwareApplication .
 
 :ValidSchemaCountry a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -8160,7 +8164,7 @@
             sh:path schema:audience ],
         [ sh:or ( [ sh:node :ValidSchemaAudioObject ] [ sh:node :ValidSchemaClip ] [ sh:node :ValidSchemaMusicRecording ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:audio ],
-        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:author ],
         [ sh:node :ValidSchemaText ;
             sh:path schema:award ],
@@ -8196,7 +8200,7 @@
             sh:path schema:countryOfOrigin ],
         [ sh:or ( [ sh:node :ValidSchemaDefinedTerm ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:creativeWorkStatus ],
-        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaText ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaOrganization ] [ sh:node :ValidSchemaPerson ] [ sh:node :ValidSchemaSoftwareApplication ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:creator ],
         [ sh:node :ValidSchemaText ;
             sh:path schema:creditText ],
