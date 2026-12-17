@@ -9,10 +9,11 @@ from pathlib import Path
 import unittest
 
 import rdflib
+from rdflib.plugins.sparql.sparql import Query
 
 from schemaorg import constants
 from schemaorg.graph_loader import GraphLoader
-from schemaorg.layout import Domain, InputLayout, Issues, Releases
+from schemaorg.layout import BASE_SCHEMA, Domain, InputLayout, Issues, Releases
 from schemaorg.model import Vocabulary, VocabularyLoader
 from schemaorg.progress import NullProgressReporter
 from schemaorg.site_bundle import SiteBundle
@@ -183,6 +184,31 @@ def load_graph() -> rdflib.Graph:
 
 
 @functools.cache
+def load_base_graph() -> rdflib.Graph:
+    files = Issues(InputLayout(constants.PROJECT_ROOT)).get_ttl_files(
+        [BASE_SCHEMA]
+    )
+    return GraphLoader.load(files)
+
+
+def query_graph(
+    graph: rdflib.Graph,
+    query: str | Query,
+    varnames: tuple[str, ...] = (),
+    *,
+    init_bindings: Mapping[str, rdflib.term.Identifier] | None = None,
+) -> list[dict[str, rdflib.term.Node]]:
+    """Run a SPARQL query against graph and return rows as dicts."""
+    compiled = query.strip() if isinstance(query, str) else query
+    rows: list[dict[str, rdflib.term.Node]] = []
+    for row in graph.query(compiled, initBindings=init_bindings):
+        assert isinstance(row, rdflib.query.ResultRow)
+        keys = varnames or tuple(row.asdict().keys())
+        rows.append({key: row[key] for key in keys})
+    return rows
+
+
+@functools.cache
 def load_vocab() -> Vocabulary:
     return VocabularyLoader(load_graph()).load()
 
@@ -210,7 +236,7 @@ class SchemaGraphTestCase(unittest.TestCase):
 
     def getResults(
         self,
-        query: str,
+        query: str | Query,
         varnames: tuple[str, ...] = (),
         *,
         graph: rdflib.Graph | None = None,
@@ -218,13 +244,7 @@ class SchemaGraphTestCase(unittest.TestCase):
     ) -> list[dict[str, rdflib.term.Node]]:
         """Run SPARQL query and return rows as dicts, restricted to varnames if given."""
         target = self.rdflib_data if graph is None else graph
-        results = target.query(query.strip(), initBindings=init_bindings)
-        rows: list[dict[str, rdflib.term.Node]] = []
-        for row in results:
-            assert isinstance(row, rdflib.query.ResultRow)
-            keys = varnames or tuple(row.asdict().keys())
-            rows.append({key: row[key] for key in keys})
-        return rows
+        return query_graph(target, query, varnames, init_bindings=init_bindings)
 
     @staticmethod
     def formatResults(

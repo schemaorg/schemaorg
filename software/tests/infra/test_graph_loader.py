@@ -12,7 +12,7 @@ from schemaorg.graph_loader import (
     split_release_graphs,
     validate_schema_namespaces,
 )
-from schemaorg.layout import Domain, InputLayout, Issues
+from schemaorg.layout import BASE_SCHEMA, Domain, InputLayout, Issues
 
 
 class TestGraphLoader(unittest.TestCase):
@@ -52,7 +52,9 @@ class TestGraphLoader(unittest.TestCase):
             encoding="utf-8",
         )
 
-        graph = self.loader.load(self.issues.get_ttl_files(issues=["999"]))
+        graph = self.loader.load(
+            self.issues.get_ttl_files(issues=[BASE_SCHEMA, "999"])
+        )
         ns = dict(graph.namespaces())
         self.assertEqual(set(ns), {"", "custom1", "custom2", "rdfs"})
         self.assertEqual(str(ns["custom1"]), "https://example.org/custom1#")
@@ -93,7 +95,9 @@ class TestGraphLoader(unittest.TestCase):
             encoding="utf-8",
         )
 
-        g = self.loader.load(self.issues.get_ttl_files(issues=["1"]))
+        g = self.loader.load(
+            self.issues.get_ttl_files(issues=[BASE_SCHEMA, "1"])
+        )
         core_uri = rdflib.URIRef("https://schema.org/Core")
         issue1_uri = rdflib.URIRef("https://schema.org/Issue1Class")
         issue2_uri = rdflib.URIRef("https://schema.org/Issue2Class")
@@ -119,7 +123,9 @@ class TestGraphLoader(unittest.TestCase):
 
     def test_load_real_data_single_issue(self) -> None:
         real_issues = Issues(InputLayout(constants.PROJECT_ROOT))
-        g = self.loader.load(real_issues.get_ttl_files(issues=["1062"]))
+        g = self.loader.load(
+            real_issues.get_ttl_files(issues=[BASE_SCHEMA, "1062"])
+        )
 
         self.assertGreater(len(g), 1000)
         ns = dict(g.namespaces())
