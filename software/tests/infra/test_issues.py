@@ -147,6 +147,51 @@ class TestIssues(unittest.TestCase):
             [self.core_ttl, self.ext_ttl, self.issue100_ttl, self.issue200_ttl],
         )
 
+    def test_case_insensitive_filenames(self) -> None:
+        data_dir = self.root / "data"
+        upper_core = data_dir / "Extra.TTL"
+        upper_issue = data_dir / "ext" / "bib" / "Issue-400.TTL"
+        upper_examples = data_dir / "ext" / "bib" / "ISSUE-400-Examples.TXT"
+        for path in (upper_core, upper_issue, upper_examples):
+            path.touch()
+
+        self.assertIn("400", self.issues.get_issue_numbers())
+        self.assertEqual(self.issues.get_ttl_files(["400"]), [upper_issue])
+        self.assertEqual(
+            self.issues.get_example_files(["400"]), [upper_examples]
+        )
+        base_ttls = self.issues.get_ttl_files([BASE_SCHEMA])
+        self.assertIn(upper_core, base_ttls)
+        self.assertNotIn(upper_issue, base_ttls)
+
+    def test_rejects_reserved_selector_filenames(self) -> None:
+        for filename, call in (
+            ("issue-BASE.ttl", lambda: self.issues.get_ttl_files([BASE_SCHEMA])),
+            ("issue-base.ttl", self.issues.get_issue_numbers),
+            (
+                "issue-BASE-examples.txt",
+                lambda: self.issues.get_example_files([BASE_SCHEMA]),
+            ),
+        ):
+            with self.subTest(filename=filename):
+                bad = self.root / "data" / "ext" / "bib" / filename
+                bad.touch()
+                try:
+                    with self.assertRaisesRegex(
+                        ValueError, "Reserved issue selector"
+                    ):
+                        call()
+                finally:
+                    bad.unlink()
+
+    def test_rejects_bare_string_selector(self) -> None:
+        for bad in ("100", "1000", BASE_SCHEMA):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(TypeError, "not str"):
+                    self.issues.get_ttl_files(bad)
+                with self.assertRaisesRegex(TypeError, "not str"):
+                    self.issues.get_example_files(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

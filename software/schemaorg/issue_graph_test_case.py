@@ -46,10 +46,6 @@ class IssueGraphTestCase(unittest.TestCase):
         )
         ttl_issues: list[tuple[str, tuple[Path, ...]]] = []
         for issue_id in issues.get_issue_numbers():
-            if issue_id in (BASE_SCHEMA, "*"):
-                raise ValueError(
-                    f"Reserved issue selector token used as issue ID: {issue_id!r}"
-                )
             files = tuple(issues.get_ttl_files([issue_id]))
             if files:
                 ttl_issues.append((issue_id, files))

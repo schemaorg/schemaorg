@@ -84,6 +84,23 @@ def find_extension_status_violations(
     return moved, unmarked
 
 
+def find_misplaced_base_files(issues: Issues) -> list[Path]:
+    """Return BASE_SCHEMA files under ext/pending/ or named issue-* under ext/*/."""
+    ext_root = issues.input_layout.dir(Domain.DATA) / "ext"
+    base_files = issues.get_ttl_files([BASE_SCHEMA]) + issues.get_example_files(
+        [BASE_SCHEMA]
+    )
+    return [
+        path
+        for path in base_files
+        if path.parent.parent == ext_root
+        and (
+            path.parent.name == "pending"
+            or path.name.lower().startswith("issue-")
+        )
+    ]
+
+
 class SchemaIssueExtensionStatusTests(IssueGraphTestCase):
     _repo_issues: Issues
     _base_typed: frozenset[rdflib.term.Node]
@@ -120,6 +137,17 @@ class SchemaIssueExtensionStatusTests(IssueGraphTestCase):
             unmarked,
             [],
             f"issue-{issue_id} introduced term(s) without isPartOf <{ext_uri}>: {unmarked}",
+        )
+
+    def test_no_misplaced_base_files(self) -> None:
+        misplaced = [
+            str(self._repo_issues.input_layout.relative_file(path))
+            for path in find_misplaced_base_files(self._repo_issues)
+        ]
+        self.assertEqual(
+            misplaced,
+            [],
+            f"Misplaced or misnamed file(s) included in BASE_SCHEMA: {misplaced}",
         )
 
 
@@ -245,6 +273,33 @@ class SchemaIssueExtensionStatusUnitTests(unittest.TestCase):
             for token in (BASE_SCHEMA, "*"):
                 with self.assertRaisesRegex(ValueError, "got selector"):
                     issue_extension(issues, token)
+
+    def test_find_misplaced_base_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            layout = InputLayout(Path(tmp))
+            data_dir = layout.dir(Domain.DATA)
+            for ext in ("pending", "bib"):
+                (data_dir / "ext" / ext).mkdir(parents=True)
+
+            allowed = (
+                data_dir / "schema.ttl",
+                data_dir / "issue-1-examples.txt",
+                data_dir / "ext/bib/bib.ttl",
+                data_dir / "ext/pending/Issue-5100.TTL",
+                data_dir / "ext/pending/Issue-5100-Examples.TXT",
+            )
+            misplaced = (
+                data_dir / "ext/pending/new-term.ttl",
+                data_dir / "ext/pending/issue-.ttl",
+                data_dir / "ext/pending/misc-examples.txt",
+                data_dir / "ext/bib/Issue-examples.txt",
+            )
+            for path in allowed + misplaced:
+                path.touch()
+
+            self.assertEqual(
+                set(find_misplaced_base_files(Issues(layout))), set(misplaced)
+            )
 
 
 if __name__ == "__main__":
