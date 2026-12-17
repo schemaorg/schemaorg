@@ -4190,7 +4190,7 @@ Structured values, or &lt;a href="https://vocabulary.uncefact.org/PaymentMeans"&
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/PerformanceRole" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/PerformingArtsEvent">
-		<rdfs:comment xml:lang="en">Live performance &lt;a class="localLink" href="http://schema.org/Event"&gt;Event of the performing arts (music, theatre, dance, acrobatics, spoken word), including performance art and performative sports (e.g. choreographed forms of martial arts, figure skating, competitive ballroom dancing).&lt;br/&gt;&lt;br/&gt;Note: Use &lt;a class="localLink" href="http://schema.org/additionalType"&gt;additionalType&lt;/a&gt; to differentiate between productions / shows (PerformanceWork, EventSeries), tours (EventSeries), and individual performances.</rdfs:comment>
+		<rdfs:comment xml:lang="en">Live performance &lt;a class="localLink" href="http://schema.org/Event"&gt;Event&lt;/a&gt; of the performing arts (e.g. music, theatre, dance, acrobatics, spoken word), including performance art and performative sports (e.g. choreographed forms of martial arts, figure skating, competitive ballroom dancing).&lt;br/&gt;&lt;br/&gt;Note: Use &lt;a class="localLink" href="http://schema.org/additionalType"&gt;additionalType&lt;/a&gt; to differentiate between productions / shows (PerformanceWork, &lt;a class="localLink" href="http://schema.org/EventSeries"&gt;EventSeries&lt;/a&gt;), tours (&lt;a class="localLink" href="http://schema.org/EventSeries"&gt;EventSeries&lt;/a&gt;), and individual performances.</rdfs:comment>
 		<rdfs:label xml:lang="en">PerformingArtsEvent</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/Event" />
 		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/PerformingArtsEvent" />
@@ -37213,6 +37213,7 @@ Note that Event uses startDate/endDate instead of startTime/endTime, even when d
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/BroadcastEvent" />
 					<owl:Class rdf:about="https://schema.org/Movie" />
+					<owl:Class rdf:about="https://schema.org/PerformingArtsEvent" />
 					<owl:Class rdf:about="https://schema.org/ScreeningEvent" />
 					<owl:Class rdf:about="https://schema.org/TVEpisode" />
 				</owl:unionOf>

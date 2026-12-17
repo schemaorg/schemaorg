@@ -3891,8 +3891,8 @@ schema:PerformanceRole a rdfs:Class ;
 
 schema:PerformingArtsEvent a rdfs:Class ;
     rdfs:label "PerformingArtsEvent" ;
-    rdfs:comment "Live performance <a class=\"localLink\" href=\"http://schema.org/Event\">Event of the performing arts (music, theatre, dance, acrobatics, spoken word), including performance art and performative sports (e.g. choreographed forms of martial arts, figure skating, competitive ballroom dancing).<br/><br/>Note: Use <a class=\"localLink\" href=\"http://schema.org/additionalType\">additionalType</a> to differentiate between productions / shows (PerformanceWork, EventSeries), tours (EventSeries), and individual performances." ;
-    rdfs:seeAlso <https://cidoc-crm.org//extensions/lrmoo/html/LRMoo_v1.0.html#F31> ;
+    rdfs:comment "Live performance <a class=\"localLink\" href=\"http://schema.org/Event\">Event</a> of the performing arts (e.g. music, theatre, dance, acrobatics, spoken word), including performance art and performative sports (e.g. choreographed forms of martial arts, figure skating, competitive ballroom dancing).<br/><br/>Note: Use <a class=\"localLink\" href=\"http://schema.org/additionalType\">additionalType</a> to differentiate between productions / shows (PerformanceWork, <a class=\"localLink\" href=\"http://schema.org/EventSeries\">EventSeries</a>), tours (<a class=\"localLink\" href=\"http://schema.org/EventSeries\">EventSeries</a>), and individual performances." ;
+    rdfs:seeAlso <https://cidoc-crm.org/extensions/lrmoo/1.1.1/F31_Performance> ;
     rdfs:subClassOf schema:Event ;
     owl:equivalentClass lrmoo:F31_Performance ;
     schema:isPartOf <https://pending.schema.org> ;
@@ -18240,6 +18240,7 @@ schema:subtitleLanguage a rdf:Property ;
     rdfs:comment "Languages in which subtitles/captions are available, in [IETF BCP 47 standard format](http://tools.ietf.org/html/bcp47)." ;
     schema:domainIncludes schema:BroadcastEvent,
         schema:Movie,
+        schema:PerformingArtsEvent,
         schema:ScreeningEvent,
         schema:TVEpisode ;
     schema:rangeIncludes schema:Language,
