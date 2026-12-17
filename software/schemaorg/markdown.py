@@ -31,7 +31,7 @@ class MarkdownTool:
     def parseLines(
         self, lines: Iterable[str], wpre: str = "/"
     ) -> str:
-        return self.parse("".join(lines), wpre=wpre)
+        return self.parse("\n".join(lines), wpre=wpre)
 
     def parseWiklinks(self, source: str, wpre: str = "/") -> str:
         return _WIKILINK_RE.sub(
