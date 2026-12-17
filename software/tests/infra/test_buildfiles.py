@@ -421,6 +421,42 @@ class TestRenderers(unittest.TestCase):
         self.assertNotIn('<owl:NamedIndividual rdf:about="https://schema.org/SubEnum">', owl)
         self.assertIn('<owl:ObjectProperty rdf:about="https://schema.org/untypedProp">', owl)
 
+    def testShapesSkipsForeignClassesAndSupportsPronounceableText(self) -> None:
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                "@prefix void: <http://rdfs.org/ns/void#> .\n"
+                ':Thing a rdfs:Class ; rdfs:label "Thing" .\n'
+                ':DataType a rdfs:Class ; rdfs:label "DataType" ; rdfs:subClassOf rdfs:Class .\n'
+                ':Text a :DataType, rdfs:Class ; rdfs:label "Text" .\n'
+                ':PronounceableText a rdfs:Class ; rdfs:label "PronounceableText" ; rdfs:subClassOf :Text .\n'
+                ':textValue a rdf:Property ; rdfs:label "textValue" ; :domainIncludes :PronounceableText ; :rangeIncludes :Text .\n'
+                ':ForeignChild a rdfs:Class ; rdfs:label "ForeignChild" ; rdfs:subClassOf :Thing, void:Dataset .\n'
+                'void:Dataset a rdfs:Class ; rdfs:label "Dataset" .\n'
+            ),
+            format="turtle",
+        )
+        shapes = ShapesRenderer(g)
+        shacl_ttl = shapes.shacl()
+        self.assertNotIn("void", shacl_ttl)
+        self.assertNotIn("ValidSchemahttp", shacl_ttl)
+        shacl_g = rdflib.Graph().parse(data=shacl_ttl, format="turtle")
+        pt_shape = rdflib.URIRef("http://schema.org/validation#ValidSchemaPronounceableText")
+        self.assertNotIn((pt_shape, rdflib.URIRef("http://www.w3.org/ns/shacl#nodeKind"), None), shacl_g)
+        self.assertTrue(list(shacl_g.objects(pt_shape, rdflib.URIRef("http://www.w3.org/ns/shacl#property"))))
+        shex = json.loads(shapes.shex())
+        shex_by_id = {s["id"]: s for s in shex["shapes"]}
+        self.assertFalse(any("void" in sid for sid in shex_by_id))
+        fc_extends = shex_by_id["http://schema.org/validation#ValidSchemaForeignChild"]["shapeExpr"]["extends"]
+        self.assertEqual(fc_extends, ["http://schema.org/validation#ValidSchemaThing"])
+        pt_decl = shex_by_id["http://schema.org/validation#ValidSchemaPronounceableText"]
+        self.assertEqual(pt_decl["shapeExpr"]["type"], "ShapeOr")
+        pt_obj = next(e for e in pt_decl["shapeExpr"]["shapeExprs"] if e["type"] == "Shape")
+        self.assertNotIn("extends", pt_obj)
+
     def testTreeAndCsvEdgeCases(self) -> None:
         g = rdflib.Graph(bind_namespaces="none")
         g.parse(
