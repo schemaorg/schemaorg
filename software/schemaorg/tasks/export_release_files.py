@@ -54,6 +54,25 @@ class Artifact:
         self.path.write_text(content, encoding="utf-8")
 
 
+def _warm_shared_renderers(groups: Sequence[Sequence[Artifact]]) -> None:
+    """Warm renderers invoked by more than one artifact group before forking."""
+    counts: dict[int, int] = {}
+    warmers: dict[int, Callable[..., object]] = {}
+    for group in groups:
+        fn = group[0].render
+        owner = getattr(
+            fn.func if isinstance(fn, partial) else fn, "__self__", None
+        )
+        warm = getattr(owner, "warm", None)
+        if callable(warm):
+            key = id(owner)
+            counts[key] = counts.get(key, 0) + 1
+            warmers[key] = warm
+    for key, count in counts.items():
+        if count > 1:
+            warmers[key]()
+
+
 def write_artifacts(
     artifacts: Sequence[Artifact],
     progress: ProgressReporter,
@@ -65,6 +84,8 @@ def write_artifacts(
     for artifact in artifacts:
         grouped.setdefault(id(artifact.render), []).append(artifact)
     groups = list(grouped.values())
+    if executor.effective_workers > 1:
+        _warm_shared_renderers(groups)
 
     def _write_group(group: list[Artifact]) -> list[tuple[str, str]]:
         rendered = group[0].render()
@@ -88,11 +109,9 @@ def plan_scoped(
     csv: CsvRenderer,
     version: VersionItem,
     releases: Releases,
-    *,
-    rdf: RdfRenderer | None = None,
 ) -> list[Artifact]:
     """Plan RDF and CSV release artifacts for one scope."""
-    rdf = rdf or RdfRenderer(graph)
+    rdf = RdfRenderer(graph)
     if version.is_next():
         return [
             Artifact(
@@ -147,12 +166,10 @@ def plan_release_unscoped(
     version: VersionItem,
     releases: Releases,
     example_files: Sequence[Path],
-    *,
-    shapes: ShapesRenderer | None = None,
 ) -> list[Artifact]:
     """Plan vocabulary-wide schema release artifacts."""
     owl = OwlRenderer(vocab, version)
-    shapes = shapes or ShapesRenderer(graph)
+    shapes = ShapesRenderer(graph)
     rel_file = partial(releases.file, version=version, protocol="")
     examples_path = rel_file(filename="schemaorg-all-examples.txt")
 
@@ -221,8 +238,6 @@ class ExportReleaseFilesTask:
             vocab = VocabularyLoader(all_graph, version=version).load()
             p.advance(1)
 
-        all_rdf = RdfRenderer(all_graph)
-        current_rdf = RdfRenderer(current_graph)
         all_csv = CsvRenderer(vocab)
         current_csv = (
             all_csv
@@ -231,25 +246,11 @@ class ExportReleaseFilesTask:
                 VocabularyLoader(current_graph, version=version).load()
             )
         )
-        shapes = ShapesRenderer(all_graph)
-        if self.executor.effective_workers > 1:
-            # Pre-warm caches in the parent so forked workers share them copy-on-write.
-            _ = shapes.http_graph, shapes._index
-            if not version.is_next():
-                _ = all_rdf.canonical, current_rdf.canonical
-                _ = all_csv._rows, current_csv._rows
 
         artifacts = [
+            *plan_scoped(Scope.ALL, all_graph, all_csv, version, releases),
             *plan_scoped(
-                Scope.ALL, all_graph, all_csv, version, releases, rdf=all_rdf
-            ),
-            *plan_scoped(
-                Scope.CURRENT,
-                current_graph,
-                current_csv,
-                version,
-                releases,
-                rdf=current_rdf,
+                Scope.CURRENT, current_graph, current_csv, version, releases
             ),
             *plan_release_unscoped(
                 all_graph,
@@ -257,7 +258,6 @@ class ExportReleaseFilesTask:
                 version,
                 releases,
                 issues.get_example_files(),
-                shapes=shapes,
             ),
         ]
 

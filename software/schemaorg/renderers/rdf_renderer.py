@@ -28,6 +28,10 @@ class RdfRenderer:
     def __init__(self, graph: rdflib.Graph) -> None:
         self.graph = graph
 
+    def warm(self) -> None:
+        """Populate shared canonical graph cache before forking workers."""
+        _ = self.canonical
+
     @functools.cached_property
     def canonical(self) -> rdflib.Graph:
         g_can: rdflib.Graph = to_canonical_graph(self.graph)

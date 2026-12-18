@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 import json
 import logging
 from pathlib import Path
@@ -32,6 +33,7 @@ from schemaorg.site_bundle import SiteBundle
 from schemaorg.tasks.export_release_files import (
     Artifact,
     ExportReleaseFilesTask,
+    _warm_shared_renderers,
     plan_release_unscoped,
     plan_scoped,
     write_artifacts,
@@ -907,6 +909,44 @@ class TestPlan(unittest.TestCase):
                     progress=NullProgressReporter(),
                 ).run()
             self.assertFalse((missing_site / "docs").exists())
+
+    def testWarmPopulatesRendererCachesAndSkipsSingleUseRenderers(self) -> None:
+        graph = _fixture_graph()
+        vocab = VocabularyLoader(graph).load()
+        rdf = RdfRenderer(graph)
+        csv = CsvRenderer(vocab)
+        shapes = ShapesRenderer(graph)
+
+        rdf.warm()
+        csv.warm()
+        shapes.warm()
+        self.assertIn("canonical", rdf.__dict__)
+        self.assertIn("_rows", csv.__dict__)
+        self.assertIn("http_graph", shapes.__dict__)
+        self.assertIn("_index", shapes.__dict__)
+        self.assertTrue(shapes._ancestor_cache)
+
+        class _Recorder:
+            def __init__(self) -> None:
+                self.warmed = 0
+
+            def warm(self) -> None:
+                self.warmed += 1
+
+            def render(self, fmt: str = "") -> str:
+                return fmt
+
+        shared = _Recorder()
+        single = _Recorder()
+        dummy = Path("unused")
+        same_partial = partial(single.render, "ttl")
+        _warm_shared_renderers([
+            [Artifact("a", dummy, shared.render)],
+            [Artifact("b", dummy, partial(shared.render, "x"))],
+            [Artifact("c", dummy, same_partial), Artifact("d", dummy, same_partial)],
+        ])
+        self.assertEqual(shared.warmed, 1)
+        self.assertEqual(single.warmed, 0)
 
 
 if __name__ == "__main__":

@@ -53,6 +53,12 @@ class ShapesRenderer:
         self.graph = graph
         self._ancestor_cache: dict[URIRef, list[URIRef]] = {}
 
+    def warm(self) -> None:
+        """Populate shared indexes and ancestor cache before forking workers."""
+        shapes, *_ = self._index
+        for shape in shapes:
+            self._ancestors(shape)
+
     @functools.cached_property
     def http_graph(self) -> Graph:
         swap = protocol_swap(layers=graph_layers(self.graph))
