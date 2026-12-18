@@ -31,9 +31,14 @@ class SchemaExampleParser(Iterator[Example]):
         self._iter: Iterator[Example] = self._parse()
 
     @classmethod
-    def from_file(cls, path: str | Path) -> SchemaExampleParser:
-        source = str(path).removeprefix("file://")
-        return cls(Path(source).read_text(encoding="utf-8"), source=source)
+    def from_file(
+        cls, path: str | Path, *, source: str | None = None
+    ) -> SchemaExampleParser:
+        file_path = str(path).removeprefix("file://")
+        return cls(
+            Path(file_path).read_text(encoding="utf-8"),
+            source=file_path if source is None else source,
+        )
 
     def __iter__(self) -> Iterator[Example]:
         return self
@@ -108,6 +113,8 @@ class SchemaExampleParser(Iterator[Example]):
                 microdata=self._clean_section(sections.get("MICRODATA")),
                 rdfa=self._clean_section(sections.get("RDFA")),
                 jsonld=jsonld,
-                exmeta={"id": keyvalue, "file": self._source, "filepos": filepos},
+                keyvalue=keyvalue,
+                file=self._source,
+                filepos=filepos,
                 jsonld_offset=jsonld_offset,
             )

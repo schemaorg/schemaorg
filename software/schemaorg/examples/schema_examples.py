@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 import logging
 from pathlib import Path
 import re
-from typing import Any
 
 from schemaorg.layout import InputLayout, Issues
 
@@ -38,26 +37,25 @@ class Example:
         microdata: str,
         rdfa: str,
         jsonld: str,
-        exmeta: dict[str, Any],
+        *,
+        keyvalue: str,
+        file: str = "<string>",
+        filepos: int = 0,
         jsonld_offset: int | None = None,
     ) -> None:
         self.terms: list[str] = terms
         if not terms:
-            log.info(
-                "No terms for ex: %s in file %s",
-                exmeta.get("filepos"),
-                exmeta.get("file"),
-            )
+            log.info("No terms for ex: %s in file %s", filepos, file)
         self.original_html: str = original_html
         self.microdata: str = microdata
         self.rdfa: str = rdfa
         self.jsonld: str = jsonld
         self.jsonld_offset: int | None = jsonld_offset
-        self.exmeta: dict[str, Any] = exmeta
-        keyvalue: str | None = self.exmeta.get("id")
+        self.file: str = file
+        self.filepos: int = filepos
         if not keyvalue:
             raise ValueError(
-                f"Example {exmeta.get('filepos')} in file {exmeta.get('file')} "
+                f"Example {filepos} in file {file} "
                 "has no identifier (add a unique '#id' token after 'TYPES:', "
                 "e.g. 'TYPES: #eg-1234 Person')"
             )
@@ -70,7 +68,7 @@ class Example:
             f"\nKeyvalue: {self.keyvalue}"
             f"\nOrigLen: {len(self.original_html)} MicroLen: {len(self.microdata)} "
             f"RdfaLen: {len(self.rdfa)} JsonLen: {len(self.jsonld)}"
-            f"\nexmeta: {self.exmeta}"
+            f"\nfile: {self.file}:{self.filepos}"
         )
 
     def getKey(self) -> str:
@@ -114,12 +112,6 @@ class Example:
         if any(reg.match(json_content) for reg in NO_JSON_REGEXPS):
             return False
         return "@type" in json_content
-
-    def setMeta(self, name: str, val: Any) -> None:
-        self.exmeta[name] = val
-
-    def getMeta(self, name: str) -> Any:
-        return self.exmeta.get(name)
 
     def getIdNum(self) -> int:
         """Numeric part of a sequential ``eg-NNNN`` identifier, -1 for any other identifier."""
@@ -171,8 +163,8 @@ class SchemaExamples:
             previous: Example | None = self._examples.get(keyvalue)
             if previous is not None:
                 raise ValueError(
-                    f"Duplicate example identifier '{keyvalue}' in {example.getMeta('source')}, "
-                    f"already defined in {previous.getMeta('source')}"
+                    f"Duplicate example identifier '{keyvalue}' in {example.file}, "
+                    f"already defined in {previous.file}"
                 )
             self._examples[keyvalue] = example
             for term in example.terms:
@@ -181,31 +173,33 @@ class SchemaExamples:
                     mapped_ids.append(keyvalue)
 
     @classmethod
-    def from_files(cls, files: Iterable[str | Path]) -> SchemaExamples:
+    def _load(
+        cls, entries: Sequence[tuple[str | Path, str | None]]
+    ) -> SchemaExamples:
         from schemaorg.examples.schema_example_parser import SchemaExampleParser
 
-        load_files: list[str] = [str(f) for f in files]
-        if not load_files:
+        if not entries:
             return cls(())
-        log.info("Loading examples from %d files", len(load_files))
-        parsed: list[Example] = []
-        for f in load_files:
-            for example in SchemaExampleParser.from_file(f):
-                example.setMeta("source", f)
-                parsed.append(example)
+        log.info("Loading examples from %d files", len(entries))
+        parsed = [
+            example
+            for path, source in entries
+            for example in SchemaExampleParser.from_file(path, source=source)
+        ]
         instance = cls(parsed)
         log.info("Loaded %d examples", len(instance))
         return instance
 
     @classmethod
+    def from_files(cls, files: Iterable[str | Path]) -> SchemaExamples:
+        return cls._load([(f, None) for f in files])
+
+    @classmethod
     def from_layout(cls, input_layout: InputLayout) -> SchemaExamples:
-        instance = cls.from_files(Issues(input_layout).get_example_files())
-        for example in instance.allExamples():
-            example.setMeta(
-                "file",
-                input_layout.relative_file(example.getMeta("file")).as_posix(),
-            )
-        return instance
+        return cls._load([
+            (f, input_layout.relative_file(f).as_posix())
+            for f in Issues(input_layout).get_example_files()
+        ])
 
     def __len__(self) -> int:
         return len(self._examples)

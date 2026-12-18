@@ -53,7 +53,7 @@ class TestSchemaExampleParser(unittest.TestCase):
             with self.assertRaises(StopIteration):
                 next(parser)
         self.assertEqual(first.getIdNum(), 999)
-        self.assertEqual(first.getMeta("file"), str(path))
+        self.assertEqual(first.file, str(path))
         self.assertCountEqual(first.terms, ["Thing"])
         self.assertEqual(first.getHtml().strip(), "<p>This is a thing</p>", first.serialize())
         self.assertEqual(
@@ -79,7 +79,9 @@ class TestSchemaExampleParser(unittest.TestCase):
             microdata="",
             rdfa="",
             jsonld="",
-            exmeta={"id": "eg-777", "file": "/bogus", "filepos": -1},
+            keyvalue="eg-777",
+            file="/bogus",
+            filepos=-1,
         )
         result = list(SchemaExampleParser(f"{THING_EXAMPLE}\n{example.serialize()}"))
         self.assertEqual(len(result), 2)
@@ -108,7 +110,9 @@ class TestSchemaExampleParser(unittest.TestCase):
             microdata="<b>Thing</b>",
             rdfa="",
             jsonld="<script>{}</script>",
-            exmeta={"id": "eg-999", "file": "/bogus", "filepos": -1},
+            keyvalue="eg-999",
+            file="/bogus",
+            filepos=-1,
         )
         self.assertEqual(
             example.serialize(),
@@ -137,7 +141,7 @@ JSON:
             [ex.keyvalue for ex in result], ["eg-3617a", "3548", "eg-0464"]
         )
         self.assertEqual([ex.getIdNum() for ex in result], [-1, -1, 464])
-        self.assertEqual([ex.getMeta("filepos") for ex in result], [1, 2, 3])
+        self.assertEqual([ex.filepos for ex in result], [1, 2, 3])
         self.assertIn("TYPES: #eg-3617a Thing", result[0].serialize())
 
     def test_example_requires_identifier(self) -> None:
@@ -148,7 +152,9 @@ JSON:
                 microdata="",
                 rdfa="",
                 jsonld="",
-                exmeta={"file": "/bogus", "filepos": 1},
+                keyvalue="",
+                file="/bogus",
+                filepos=1,
             )
 
 
@@ -247,11 +253,11 @@ class TestSchemaExamples(unittest.TestCase):
             ["eg-0001", "eg-0010"],
         )
         self.assertEqual(
-            loaded.examplesForTerm("Thing")[0].getMeta("file"),
+            loaded.examplesForTerm("Thing")[0].file,
             "data/examples.txt",
         )
         self.assertEqual(
-            loaded.examplesForTerm("Offer")[0].getMeta("file"),
+            loaded.examplesForTerm("Offer")[0].file,
             "data/ext/pending/issue-10-examples.txt",
         )
 
