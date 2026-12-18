@@ -155,6 +155,7 @@ class ValidateExampleTests(unittest.TestCase):
         shapes = releases.file(
             version.next(), protocol="", scope="shapes", extension=".shacl"
         )
+        shapes.parent.mkdir(parents=True, exist_ok=True)
         shapes.write_text(self.shapes.serialize(format="turtle"), encoding="utf-8")
         releases.file(
             version.next(), protocol="", scope="subclasses", extension=".shacl"

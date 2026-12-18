@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import PurePosixPath
 from urllib.parse import ParseResult, urljoin, urlparse
 
@@ -10,8 +9,6 @@ from rdflib import BNode, Literal, Namespace, URIRef
 from rdflib.term import Node
 
 from schemaorg import constants
-
-log = logging.getLogger(__name__)
 
 SDO = Namespace(constants.SCHEMA_URI)
 SCHEMA_URL: ParseResult = urlparse(constants.SCHEMA_URI)
@@ -27,7 +24,6 @@ class SdoUri:
 
     def __init__(self, uri: Node | str | ParseResult) -> None:
         self._is_non_uri = isinstance(uri, (BNode, Literal))
-        self.was_upgraded: bool = False
         if self._is_non_uri:
             self._parsed = ParseResult("", "", str(uri), "", "", "")
             return
@@ -42,15 +38,11 @@ class SdoUri:
             self._parsed = urlparse(
                 urljoin(constants.SCHEMA_URI, self._parsed.geturl())
             )
-        if self._parsed.scheme != SCHEMA_URL.scheme and self.is_sdo():
-            log.warning(
-                "Upgrading %s:// schema.org URI to %s:// %s",
-                self._parsed.scheme,
-                SCHEMA_URL.scheme,
-                self._parsed.geturl(),
+        if self.is_sdo() and self._parsed.scheme != SCHEMA_URL.scheme:
+            raise ValueError(
+                f"Expected {SCHEMA_URL.scheme}:// schema.org URI, "
+                f"got {self._parsed.geturl()}"
             )
-            self.was_upgraded = True
-            self._parsed = self._parsed._replace(scheme=SCHEMA_URL.scheme)
 
     @property
     def uri(self) -> URIRef:

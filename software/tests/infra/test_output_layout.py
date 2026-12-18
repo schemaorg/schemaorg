@@ -16,29 +16,23 @@ class TestOutputLayout(unittest.TestCase):
 
     def test_dir_standard(self) -> None:
         docs_dir = self.layout.dir(Domain.DOCS)
-        self.assertTrue(docs_dir.is_dir())
         self.assertEqual(docs_dir, self.output_root / "docs")
+        self.assertFalse(self.output_root.exists())
 
     def test_dir_gcloud(self) -> None:
         gcloud_dir = self.layout.dir(Domain.GCLOUD)
-        self.assertTrue(gcloud_dir.is_dir())
         self.assertEqual(gcloud_dir, self.output_root / "gcloud")
+        self.assertFalse(self.output_root.exists())
 
     def test_dir_release_is_version_agnostic(self) -> None:
         release_dir = self.layout.dir(Domain.RELEASE)
-        self.assertTrue(release_dir.is_dir())
         self.assertEqual(release_dir, self.output_root / "releases")
+        self.assertFalse(self.output_root.exists())
 
-    def test_file(self) -> None:
+    def test_file_resolves_without_creating_directories(self) -> None:
         f = self.layout.file(Domain.DOCS_COLLAB, "w3c.html")
-        self.assertTrue(f.parent.is_dir())
+        term_file = self.layout.file(Domain.TERMS, "types/T/Thing.html")
         self.assertEqual(f, self.output_root / "docs" / "collab" / "w3c.html")
-
-    def test_create_false_resolves_paths_without_mkdir(self) -> None:
-        ro = OutputLayout(self.output_root, create=False)
-        release_dir = ro.dir(Domain.RELEASE)
-        term_file = ro.file(Domain.TERMS, "types/T/Thing.html")
-        self.assertEqual(release_dir, self.output_root / "releases")
         self.assertEqual(
             term_file, self.output_root / "terms" / "types" / "T" / "Thing.html"
         )

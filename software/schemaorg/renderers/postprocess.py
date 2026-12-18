@@ -7,7 +7,7 @@ import re
 
 import rdflib
 
-from schemaorg.sdo_uri import SDO, SdoUri
+from schemaorg.sdo_uri import SCHEMA_URL, SDO, SdoUri
 
 PostProcessor = Callable[[str], str]
 
@@ -34,12 +34,17 @@ def protocol_swap(
     Rewrites the root schema.org host and subdomains listed in ``layers``;
     all other subdomains (such as website hosts) are left as authored.
     """
-    allowed = frozenset({"core", *layers})
-    pattern = re.compile(rf"{re.escape(protocol)}://([\w-]+(?:\.[\w-]+)*)")
+    host = SCHEMA_URL.hostname or ""
+    allowed_hosts = frozenset({
+        host,
+        *(f"{layer}.{host}" for layer in layers if layer and layer != "core"),
+    })
+    pattern = re.compile(
+        rf"(?<![A-Za-z0-9+.-]){re.escape(protocol)}://([\w-]+(?:\.[\w-]+)*)"
+    )
 
     def swap_match(match: re.Match[str]) -> str:
-        uri = SdoUri(match.group(0))
-        if not uri.is_sdo() or uri.layer() not in allowed:
+        if match.group(1).lower() not in allowed_hosts:
             return match.group(0)
         return f"{altprotocol}://{match.group(1)}"
 

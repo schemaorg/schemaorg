@@ -105,9 +105,9 @@ class RenderTermPagesTask:
                         "stats_badges": self._stats_badges(term.uri),
                     }
                     html = renderer.render(template, extra_vars)
-                    term_output_path(self.output_layout, term.id).write_text(
-                        html, encoding="utf-8"
-                    )
+                    dest = term_output_path(self.output_layout, term.id)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_text(html, encoding="utf-8")
                     shard_written += 1
                 except Exception as exc:
                     exc.add_note(f"While building term_id {term_id}")

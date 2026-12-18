@@ -163,20 +163,14 @@ class TestReleases(unittest.TestCase):
             self.releases.get_ttl_files("29.0")
         self.assertIn("schemaorg-all-https.ttl", str(context.exception))
 
-    def test_file_creates_the_release_directory_for_output_layout(self) -> None:
-        target = self.releases.dir("30.0")
-        self.assertFalse(target.exists())
-        path = self.releases.file("30.0")
-        self.assertEqual(path, target / "schemaorg-all-https.ttl")
-        self.assertTrue(target.is_dir())
-
-    def test_file_does_not_create_the_release_directory_for_input_layout(self) -> None:
-        releases = Releases(self.input_layout, self.version)
-        target = releases.dir("30.0")
-        self.assertFalse(target.exists())
-        path = releases.file("30.0")
-        self.assertEqual(path, target / "schemaorg-all-https.ttl")
-        self.assertFalse(target.exists())
+    def test_file_does_not_create_release_directory(self) -> None:
+        for layout in (self.output_layout, self.input_layout):
+            releases = Releases(layout, self.version)
+            target = releases.dir("30.0")
+            self.assertFalse(target.exists())
+            path = releases.file("30.0")
+            self.assertEqual(path, target / "schemaorg-all-https.ttl")
+            self.assertFalse(target.exists())
 
     def test_file_honours_filename_override(self) -> None:
         target = self.releases.dir("30.0")

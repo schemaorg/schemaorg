@@ -23,7 +23,7 @@ from rdflib.namespace import RDF, RDFS, SH
 
 from schemaorg import constants
 from schemaorg.executor import SEQUENTIAL, TaskExecutor
-from schemaorg.layout import Domain, NEXT_VERSION, OutputLayout, Releases
+from schemaorg.layout import NEXT_VERSION, Releases
 from schemaorg.layout.releases import VersionRef
 from schemaorg.progress import ProgressReporter
 
@@ -310,16 +310,6 @@ class ValidateExamplesTask:
             version = self.releases.resolve(self.version)
         except ValueError as exc:
             raise ShaclConfigError(str(exc)) from exc
-        if isinstance(self.releases.layout, OutputLayout):
-            release_dir = (
-                self.releases.layout.output_dir
-                / Domain.RELEASE.value
-                / version.number()
-            )
-            if not release_dir.is_dir():
-                raise ShaclConfigError(
-                    f"SHACL files not found in {release_dir} – check site build"
-                )
 
         shacl_file = self.releases.file(
             version, protocol="", scope="shapes", extension=".shacl"
