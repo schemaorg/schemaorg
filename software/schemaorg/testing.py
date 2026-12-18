@@ -12,6 +12,7 @@ import rdflib
 from rdflib.plugins.sparql.sparql import Query
 
 from schemaorg import constants
+from schemaorg.examples import SchemaExamples
 from schemaorg.graph_loader import GraphLoader
 from schemaorg.layout import BASE_SCHEMA, Domain, InputLayout, Issues, Releases
 from schemaorg.model import Vocabulary, VocabularyLoader
@@ -19,7 +20,6 @@ from schemaorg.progress import NullProgressReporter
 from schemaorg.site_bundle import SiteBundle
 from schemaorg.term_view import TermViewCatalog
 from schemaorg.version import Version, VersionItem
-import SchemaExamples.schemaexamples as schemaexamples
 
 
 MINI_TTL: str = """
@@ -219,10 +219,8 @@ def load_catalog() -> TermViewCatalog:
 
 
 @functools.cache
-def load_examples() -> schemaexamples.SchemaExamples:
-    return schemaexamples.SchemaExamples.from_layout(
-        InputLayout(constants.PROJECT_ROOT)
-    )
+def load_examples() -> SchemaExamples:
+    return SchemaExamples.from_layout(InputLayout(constants.PROJECT_ROOT))
 
 
 class SchemaGraphTestCase(unittest.TestCase):

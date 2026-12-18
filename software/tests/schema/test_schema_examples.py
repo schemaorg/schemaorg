@@ -8,8 +8,8 @@ import unittest
 
 from schemaorg.testing import load_examples
 from schemaorg import constants
+from schemaorg.examples import SchemaExamples
 from schemaorg.layout import Domain, InputLayout
-import SchemaExamples.schemaexamples as schemaexamples
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ class SchemaExampleCorpusTests(unittest.TestCase):
     # older ones legitimately predate the https migration.
     EXAMPLE_GLOBS: tuple[str, ...] = ("*example*.txt", "ext/*/*example*.txt")
     HTTP_SCHEMA_ORG: str = "http://schema.org"
-    examples: schemaexamples.SchemaExamples
+    examples: SchemaExamples
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -38,7 +38,7 @@ class SchemaExampleCorpusTests(unittest.TestCase):
 
     def testAllExamples(self) -> None:
         for example in self.examples.allExamples():
-            source_filename = example.getMeta("file")
+            source_filename = example.file
             with self.subTest(key=example.getKey(), file=source_filename):
                 if not example.hasJsonld():
                     continue
