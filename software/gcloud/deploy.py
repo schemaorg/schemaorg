@@ -855,7 +855,7 @@ def run_cli(
     out = console or Console(emoji=False)
     layout = InputLayout(repo_root)
     version = args.version or Releases(layout).current().number()
-    site_dir = args.site_dir or (repo_root / "software/site")
+    site_dir = args.site_dir or (repo_root / Domain.SITE)
     releases_dir = args.releases_dir or layout.dir(Domain.RELEASE)
 
     try:

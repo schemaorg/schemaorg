@@ -33,7 +33,7 @@ log: logging.Logger = logging.getLogger(__name__)
 
 app: Flask = Flask(
     __name__,
-    static_folder=str(constants.PROJECT_ROOT / "software/site"),
+    static_folder=str(constants.PROJECT_ROOT / Domain.SITE),
     static_url_path="",
 )
 
@@ -153,7 +153,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--dir",
         type=Path,
-        default=constants.PROJECT_ROOT / "software/site",
+        default=constants.PROJECT_ROOT / Domain.SITE,
         help="Site directory to serve (default: %(default)s)",
     )
     parser.add_argument(

@@ -548,7 +548,7 @@ def _run_preflight(
                 ),
                 input_layout=process.input_layout,
                 default_site_dir=Path(tmp),
-                tests_dir=repo_root / "software/tests",
+                tests_dir=repo_root / Domain.TESTS,
                 progress=progress,
                 cpu_executor=cpu_executor,
                 label=f"Preflight build & checks ({NEXT_VERSION})",
@@ -758,8 +758,8 @@ def _run_release_body(
             build_rc = run_build(
                 options=_full_build_options(new_version),
                 input_layout=process.input_layout,
-                default_site_dir=repo_root / "software/site",
-                tests_dir=repo_root / "software/tests",
+                default_site_dir=repo_root / Domain.SITE,
+                tests_dir=repo_root / Domain.TESTS,
                 progress=progress,
                 cpu_executor=cpu_executor,
                 label=f"Releasing {constants.SITENAME} ({new_version})",
@@ -794,7 +794,7 @@ def _run_release_body(
     if selected_target is not None:
         outcome = gcloud_deploy.deploy_interactive(
             selected_target,
-            site_dir=repo_root / "software/site",
+            site_dir=repo_root / Domain.SITE,
             releases_src_dir=process.input_layout.dir(Domain.RELEASE),
             version=new_version,
             console=out,

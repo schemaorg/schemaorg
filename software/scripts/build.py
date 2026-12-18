@@ -454,8 +454,8 @@ def main(
     exit_code = run_build(
         options=options,
         input_layout=input_layout,
-        default_site_dir=constants.PROJECT_ROOT / "software/site",
-        tests_dir=constants.PROJECT_ROOT / "software/tests",
+        default_site_dir=constants.PROJECT_ROOT / Domain.SITE,
+        tests_dir=constants.PROJECT_ROOT / Domain.TESTS,
         progress=make_progress_reporter(console),
         cpu_executor=cpu_executor,
     )

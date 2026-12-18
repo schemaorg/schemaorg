@@ -118,7 +118,7 @@ def validate_clear_target(out_dir: Path, input_root: Path) -> Path:
             f"Refusing to clear {resolved_out}: contains input root "
             f"{resolved_in}"
         )
-    allowed_site = (resolved_in / "software/site").resolve()
+    allowed_site = (resolved_in / Domain.SITE).resolve()
     if resolved_out.is_relative_to(
         resolved_in
     ) and not resolved_out.is_relative_to(allowed_site):
