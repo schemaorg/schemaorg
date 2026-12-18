@@ -73,6 +73,12 @@ def _load_static_inserts(
     return inserts
 
 
+def wrap_markdown_doc(title: str, body_html: str) -> str:
+    """Wrap rendered Markdown HTML in the static-doc page shell and insert markers."""
+    header = _MD_DOC_BEGIN.format(title=title, sitename=constants.SITENAME)
+    return f"{header}{body_html}{_MD_DOC_END}"
+
+
 def _convert_md_docs(doc_dir: Path) -> None:
     for md_path in sorted(doc_dir.glob("*.md")):
         text = md_path.read_text(encoding="utf-8")
@@ -84,16 +90,54 @@ def _convert_md_docs(doc_dir: Path) -> None:
         finally:
             random.setstate(rng_state)
 
-        header = _MD_DOC_BEGIN.format(
-            title=md_path.stem.title(),
-            sitename=constants.SITENAME,
-        )
         output_path = doc_dir / f"{md_path.stem}.html"
         output_path.write_text(
-            f"{header}{md_html}{_MD_DOC_END}",
+            wrap_markdown_doc(md_path.stem.title(), md_html),
             encoding="utf-8",
         )
         md_path.unlink()
+
+
+def prepare_static_docs(
+    input_layout: InputLayout,
+    output_layout: OutputLayout,
+    target_version: VersionItem,
+) -> None:
+    """Copy static docs, wrap Markdown files as HTML, and apply doc inserts."""
+    docs_dest = output_layout.dir(Domain.DOCS)
+    shutil.copytree(
+        input_layout.dir(Domain.DOCS),
+        docs_dest,
+        dirs_exist_ok=True,
+    )
+    _convert_md_docs(docs_dest)
+    inserts = _load_static_inserts(input_layout, target_version)
+    for doc_path in sorted(docs_dest.glob("*.html")):
+        data = doc_path.read_text(encoding="utf-8")
+        if _STATIC_INSERT_MARKER_RE.search(data):
+            for pattern, insert_content in inserts:
+                data = pattern.sub(lambda _: insert_content, data)
+            doc_path.write_text(data, encoding="utf-8")
+
+
+def prepare_gcloud_configs(
+    input_layout: InputLayout,
+    output_layout: OutputLayout,
+    current_version: VersionItem,
+) -> None:
+    """Copy App Engine YAML configs and render handlers.yaml for current_version."""
+    gcloud_dest = output_layout.dir(Domain.GCLOUD)
+    gcloud_dest.mkdir(parents=True, exist_ok=True)
+    for path in input_layout.files(Domain.GCLOUD, "*.yaml"):
+        if path.name != _HANDLER_TEMPLATE:
+            shutil.copy(path, gcloud_dest)
+    template_file = input_layout.file(Domain.GCLOUD, _HANDLER_TEMPLATE)
+    handler_data = template_file.read_text(encoding="utf-8").replace(
+        "{{ver}}", current_version.number()
+    )
+    output_layout.file(Domain.GCLOUD, _HANDLER_FILE).write_text(
+        handler_data, encoding="utf-8"
+    )
 
 
 def validate_clear_target(out_dir: Path, input_root: Path) -> Path:
@@ -162,7 +206,7 @@ class PrepareSiteStaticTask:
     preserve_on_clear: tuple[str, ...] = ()
 
     def run(self) -> None:
-        total_steps = 5 if self.clear_first else 4
+        total_steps = 3 if self.clear_first else 2
         with self.progress.task(
             "Preparing static site files",
             total=total_steps,
@@ -181,44 +225,14 @@ class PrepareSiteStaticTask:
                 parents=True, exist_ok=True
             )
 
-            p.step("copying static docs")
-            docs_dest = self.output_layout.dir(Domain.DOCS)
-            shutil.copytree(
-                self.input_layout.dir(Domain.DOCS),
-                docs_dest,
-                dirs_exist_ok=True,
+            p.step("preparing static docs")
+            prepare_static_docs(
+                self.input_layout, self.output_layout, self.target_version
             )
-            _convert_md_docs(docs_dest)
             p.advance(1)
 
-            p.step("applying static doc inserts")
-            inserts = _load_static_inserts(
-                self.input_layout, self.target_version
-            )
-            for doc_path in sorted(docs_dest.glob("*.html")):
-                data = doc_path.read_text(encoding="utf-8")
-                if _STATIC_INSERT_MARKER_RE.search(data):
-                    for pattern, insert_content in inserts:
-                        data = pattern.sub(lambda _: insert_content, data)
-                    doc_path.write_text(data, encoding="utf-8")
-            p.advance(1)
-
-            p.step("copying GCloud configs")
-            gcloud_dest = self.output_layout.dir(Domain.GCLOUD)
-            gcloud_dest.mkdir(parents=True, exist_ok=True)
-            for path in self.input_layout.files(Domain.GCLOUD, "*.yaml"):
-                if path.name != _HANDLER_TEMPLATE:
-                    shutil.copy(path, gcloud_dest)
-            p.advance(1)
-
-            p.step(f"rendering {_HANDLER_FILE}")
-            template_file = self.input_layout.file(
-                Domain.GCLOUD, _HANDLER_TEMPLATE
-            )
-            handler_data = template_file.read_text(encoding="utf-8").replace(
-                "{{ver}}", self.current_version.number()
-            )
-            self.output_layout.file(Domain.GCLOUD, _HANDLER_FILE).write_text(
-                handler_data, encoding="utf-8"
+            p.step("preparing GCloud configs")
+            prepare_gcloud_configs(
+                self.input_layout, self.output_layout, self.current_version
             )
             p.advance(1)

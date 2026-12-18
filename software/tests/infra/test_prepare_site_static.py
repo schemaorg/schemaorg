@@ -10,6 +10,8 @@ from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.tasks.prepare_site_static import (
     PrepareSiteStaticTask,
     clear_output_dir,
+    prepare_gcloud_configs,
+    prepare_static_docs,
 )
 from schemaorg.version import VersionItem
 
@@ -108,7 +110,7 @@ class TestPrepareSiteStaticTask(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertEqual(handlers, "releases/30.1/\\1\n")
-        self.assertIn("(5/5 steps)", "\n".join(captured.output))
+        self.assertIn("(3/3 steps)", "\n".join(captured.output))
 
     def test_dated_version_retains_date_and_clear_first_false_preserves_files(
         self,
@@ -201,6 +203,34 @@ class TestPrepareSiteStaticTask(unittest.TestCase):
                 clear_first=False,
                 progress=NullProgressReporter(),
             ).run()
+
+    def test_helpers_run_without_sibling_input_trees(self) -> None:
+        docs_only = self.root / "docs_only"
+        (docs_only / Domain.DOCS.value).mkdir(parents=True)
+        (docs_only / Domain.DOCS.value / "hi.md").write_text("# Hi\n", encoding="utf-8")
+        (docs_only / Domain.STATIC_DOC_INSERTS.value).mkdir(parents=True)
+        (docs_only / Domain.STATIC_DOC_INSERTS.value / "sdi-head.html").write_text(
+            "", encoding="utf-8"
+        )
+        docs_out = OutputLayout(self.root / "docs_out")
+        prepare_static_docs(InputLayout(docs_only), docs_out, VersionItem("next"))
+        self.assertTrue(docs_out.file(Domain.DOCS, "hi.html").is_file())
+        self.assertFalse(docs_out.dir(Domain.GCLOUD).exists())
+
+        gcloud_only = self.root / "gcloud_only"
+        (gcloud_only / Domain.GCLOUD.value).mkdir(parents=True)
+        (gcloud_only / Domain.GCLOUD.value / "handlers-template.yaml").write_text(
+            "releases/{{ver}}/\\1\n", encoding="utf-8"
+        )
+        gcloud_out = OutputLayout(self.root / "gcloud_out")
+        prepare_gcloud_configs(
+            InputLayout(gcloud_only), gcloud_out, VersionItem("30.2", "2026-10-01")
+        )
+        self.assertEqual(
+            gcloud_out.file(Domain.GCLOUD, "handlers.yaml").read_text(encoding="utf-8"),
+            "releases/30.2/\\1\n",
+        )
+        self.assertFalse(gcloud_out.dir(Domain.DOCS).exists())
 
 
 if __name__ == "__main__":

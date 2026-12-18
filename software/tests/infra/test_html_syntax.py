@@ -17,7 +17,7 @@ from schemaorg.release.changelog import (
     render_default_row,
 )
 from schemaorg.release.releases_html import insert_release_row
-from schemaorg.tasks import prepare_site_static
+from schemaorg.tasks.prepare_site_static import wrap_markdown_doc
 
 _VOID_TAGS: frozenset[str] = frozenset({
     "area",
@@ -174,11 +174,7 @@ class TestHtmlSyntax(unittest.TestCase):
         self.assertEqual(failures, [])
 
     def test_markdown_doc_wrapper_has_valid_html_structure(self) -> None:
-        wrapped = (
-            f"{prepare_site_static._MD_DOC_BEGIN.format(title='Test', sitename=constants.SITENAME)}"
-            "<p>Body</p>"
-            f"{prepare_site_static._MD_DOC_END}"
-        )
+        wrapped = wrap_markdown_doc("Test", "<p>Body</p>")
         self.assertEqual(_audit_html(wrapped), [])
 
     def test_release_changelog_row_produces_valid_html(self) -> None:
