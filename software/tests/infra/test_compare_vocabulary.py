@@ -65,8 +65,6 @@ class TestCompareVocabularyTask(unittest.TestCase):
             current_spec=None,
             exclude_layers=[],
             include_layers=[],
-            show_names=True,
-            show_triples=True,
             progress=NullProgressReporter(),
         ).run()
 
@@ -81,17 +79,28 @@ class TestCompareVocabularyTask(unittest.TestCase):
             ),
         )
         self.assertEqual(report.dropped, ("https://schema.org/OldType",))
-        self.assertEqual(report.changed_count, 1)
-        self.assertIn(
-            "Dropped term https://schema.org/OldType", report.formatted_report
+        self.assertEqual(len(report.changed), 1)
+        self.assertEqual(report.changed[0].term, "https://schema.org/Thing")
+        self.assertEqual(
+            [str(o) for _, _, o in report.changed[0].added], ["New comment"]
         )
-        self.assertIn(
-            "New term https://schema.org/NewType", report.formatted_report
+        self.assertEqual(
+            [str(o) for _, _, o in report.changed[0].dropped], ["Old comment"]
         )
-        self.assertIn(
-            "Changed term: https://schema.org/Thing", report.formatted_report
+
+        formatted = compareterms.format_diff_report(
+            report, show_names=True, show_triples=True
         )
-        self.assertIn("New comment", report.formatted_report)
+        self.assertIn("Dropped term https://schema.org/OldType", formatted)
+        self.assertIn("New term https://schema.org/NewType", formatted)
+        self.assertIn("Changed term: https://schema.org/Thing", formatted)
+        self.assertIn("New comment", formatted)
+
+        summary = compareterms.format_diff_report(
+            report, show_names=False, show_triples=False
+        )
+        self.assertNotIn("Dropped term ", summary)
+        self.assertNotIn("Changed term:", summary)
 
     def test_layer_filtering_supports_extensions_with_include_override_and_core(
         self,
@@ -103,8 +112,6 @@ class TestCompareVocabularyTask(unittest.TestCase):
             current_spec="source",
             exclude_layers=["extensions"],
             include_layers=["pending"],
-            show_names=False,
-            show_triples=False,
             progress=NullProgressReporter(),
         ).run()
         self.assertEqual(
@@ -122,8 +129,6 @@ class TestCompareVocabularyTask(unittest.TestCase):
             current_spec="source",
             exclude_layers=["core"],
             include_layers=[],
-            show_names=False,
-            show_triples=False,
             progress=NullProgressReporter(),
         ).run()
         self.assertEqual(only_extensions.previous_count, 0)
@@ -156,15 +161,13 @@ class TestCompareVocabularyTask(unittest.TestCase):
                 current_spec=str(http_ttl),
                 exclude_layers=[],
                 include_layers=[],
-                show_names=False,
-                show_triples=False,
                 progress=NullProgressReporter(),
             ).run()
         self.assertEqual(report.previous_count, 1)
         self.assertEqual(report.current_count, 1)
         self.assertEqual(report.added, ())
         self.assertEqual(report.dropped, ())
-        self.assertEqual(report.changed_count, 0)
+        self.assertEqual(report.changed, ())
 
         empty_dir = self.root / "empty"
         empty_dir.mkdir()
@@ -175,8 +178,6 @@ class TestCompareVocabularyTask(unittest.TestCase):
                 current_spec=str(http_ttl),
                 exclude_layers=[],
                 include_layers=[],
-                show_names=False,
-                show_triples=False,
                 progress=NullProgressReporter(),
             ).run()
 
@@ -187,8 +188,6 @@ class TestCompareVocabularyTask(unittest.TestCase):
                 current_spec=str(http_ttl),
                 exclude_layers=[],
                 include_layers=[],
-                show_names=False,
-                show_triples=False,
                 progress=NullProgressReporter(),
             ).run()
 
@@ -226,19 +225,18 @@ class TestCompareVocabularyTask(unittest.TestCase):
             current_spec=str(curr_ttl),
             exclude_layers=["attic"],
             include_layers=[],
-            show_names=False,
-            show_triples=True,
             progress=NullProgressReporter(),
         ).run()
 
-        self.assertIn("owl:equivalentClass", report.formatted_report)
-        self.assertIn("skos:closeMatch", report.formatted_report)
-        self.assertIn("dct:source", report.formatted_report)
-        self.assertIn("ex:customTag", report.formatted_report)
-        self.assertIn(
-            "http://example.org/unbound/tag", report.formatted_report
+        formatted = compareterms.format_diff_report(
+            report, show_names=False, show_triples=True
         )
-        self.assertNotIn("ns1:", report.formatted_report)
+        self.assertIn("owl:equivalentClass", formatted)
+        self.assertIn("skos:closeMatch", formatted)
+        self.assertIn("dct:source", formatted)
+        self.assertIn("ex:customTag", formatted)
+        self.assertIn("http://example.org/unbound/tag", formatted)
+        self.assertNotIn("ns1:", formatted)
 
     def test_select_release_rdf_file_covers_modern_and_historical_layouts(
         self,

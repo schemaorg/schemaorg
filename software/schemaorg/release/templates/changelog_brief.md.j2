@@ -48,18 +48,18 @@
 {% if data.vocab_diff %}
 
 ## Vocabulary Term Diff (`CompareVocabularyTask`)
-- Terms: {{ data.vocab_diff.previous_count }} -> {{ data.vocab_diff.current_count }} (+{{ data.vocab_diff.added | length }} added, -{{ data.vocab_diff.dropped | length }} dropped, {{ data.vocab_diff.changed_count }} changed)
+- Terms: {{ data.vocab_diff.previous_count }} -> {{ data.vocab_diff.current_count }} (+{{ data.vocab_diff.added | length }} added, -{{ data.vocab_diff.dropped | length }} dropped, {{ data.vocab_diff.changed | length }} changed)
 {% if data.vocab_diff.added %}
 - Added terms: {{ data.vocab_diff.added | join(", ") }}
 {% endif %}
 {% if data.vocab_diff.dropped %}
 - Dropped terms: {{ data.vocab_diff.dropped | join(", ") }}
 {% endif %}
-{% set report = data.vocab_diff.formatted_report.strip() %}
-{% if report %}
-```text
-{{ report }}
-```
+{% if data.vocab_diff.changed %}
+- Changed terms:
+{% for entry in data.vocab_diff.changed %}
+  - {{ entry.term }}
+{% endfor %}
 {% endif %}
 {% endif %}
 

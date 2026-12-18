@@ -163,8 +163,6 @@ class ReleaseProcess:
                 current_spec=current_spec,
                 exclude_layers=(),
                 include_layers=(),
-                show_names=True,
-                show_triples=False,
                 progress=progress,
             ).run()
         except FileNotFoundError as exc:

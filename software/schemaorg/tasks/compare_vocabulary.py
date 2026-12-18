@@ -27,16 +27,28 @@ _HISTORICAL_RELEASE_FILES: tuple[str, ...] = (
 _SDO_SUBDOMAIN_SUFFIX: str = f".{SCHEMA_URL.hostname}"
 
 
+Triple = tuple[URIRef, Node, Node]
+
+
+@dataclass(frozen=True)
+class TermDiff:
+    """Added and dropped triples for one term present in both graphs."""
+
+    term: str
+    added: tuple[Triple, ...] = ()
+    dropped: tuple[Triple, ...] = ()
+
+
 @dataclass(frozen=True)
 class VocabularyDiffReport:
-    """Summary and formatted text output of comparing two vocabulary graphs."""
+    """Structured result of comparing two vocabulary graphs."""
 
     current_count: int
     previous_count: int
     added: tuple[str, ...]
     dropped: tuple[str, ...]
-    changed_count: int
-    formatted_report: str
+    changed: tuple[TermDiff, ...]
+    namespaces: tuple[tuple[str, str], ...] = ()
 
 
 def select_release_rdf_file(
@@ -181,10 +193,8 @@ def _terms_in_graph(graph: Graph) -> set[str]:
     }
 
 
-def _term_subgraphs(
-    graph: Graph, terms: set[str]
-) -> dict[str, set[tuple[Node, Node, Node]]]:
-    indexed: dict[str, set[tuple[Node, Node, Node]]] = {t: set() for t in terms}
+def _term_subgraphs(graph: Graph, terms: set[str]) -> dict[str, set[Triple]]:
+    indexed: dict[str, set[Triple]] = {t: set() for t in terms}
     for s, p, o in graph:
         if isinstance(s, URIRef):
             subj = SdoUri(s)
@@ -196,58 +206,39 @@ def _term_subgraphs(
     return indexed
 
 
+def _collect_namespaces(
+    previous_graph: Graph, current_graph: Graph
+) -> tuple[tuple[str, str], ...]:
+    merged = Graph(bind_namespaces="none")
+    for source in (previous_graph, current_graph):
+        for prefix, ns_uri in source.namespaces():
+            if prefix:
+                merged.bind(prefix, ns_uri, override=True, replace=True)
+    merged.bind(constants.SCHEMA_PREFIX, SDO, override=True, replace=True)
+    return tuple(sorted((str(p), str(u)) for p, u in merged.namespaces() if p))
+
+
 def _compare_common_terms(
     common: set[str],
     previous_graph: Graph,
     current_graph: Graph,
-    include_lines: bool,
-    show_diffs: bool,
-) -> tuple[int, list[str]]:
-    qname_graph = Graph(bind_namespaces="none")
-    for source in (previous_graph, current_graph):
-        for prefix, ns_uri in source.namespaces():
-            if prefix:
-                qname_graph.bind(prefix, ns_uri, override=True, replace=True)
-    qname_graph.bind(constants.SCHEMA_PREFIX, SDO, override=True, replace=True)
-    # Fallback bindings for prefix-less archive inputs (.nt / .nq).
-    for prefix, ns_uri in Graph().namespaces():
-        qname_graph.bind(prefix, ns_uri, override=False)
-
+) -> tuple[TermDiff, ...]:
     prev_by_term = _term_subgraphs(previous_graph, common)
     curr_by_term = _term_subgraphs(current_graph, common)
 
-    def fmt_pred(pred: Node) -> str:
-        if not isinstance(pred, URIRef):
-            return str(pred)
-        try:
-            prefix, _, local = qname_graph.namespace_manager.compute_qname(
-                pred, generate=False
-            )
-            return f"{prefix}:{local}" if prefix else local
-        except (KeyError, ValueError):
-            return str(pred)
-
-    changed_count = 0
-    lines: list[str] = []
+    changed: list[TermDiff] = []
     for term in sorted(common):
         curr_triples = curr_by_term[term]
         prev_triples = prev_by_term[term]
-        added = curr_triples - prev_triples
-        dropped = prev_triples - curr_triples
+        added = tuple(
+            sorted(curr_triples - prev_triples, key=lambda t: (str(t[1]), str(t[2])))
+        )
+        dropped = tuple(
+            sorted(prev_triples - curr_triples, key=lambda t: (str(t[1]), str(t[2])))
+        )
         if added or dropped:
-            changed_count += 1
-            if include_lines:
-                lines.append(f"   Changed term: {term}")
-                if show_diffs:
-                    for s, p, o in sorted(
-                        added, key=lambda t: (str(t[1]), str(t[2]))
-                    ):
-                        lines.append(f"       New:     {s} {fmt_pred(p)} {o}")
-                    for s, p, o in sorted(
-                        dropped, key=lambda t: (str(t[1]), str(t[2]))
-                    ):
-                        lines.append(f"       Dropped: {s} {fmt_pred(p)} {o}")
-    return changed_count, lines
+            changed.append(TermDiff(term=term, added=added, dropped=dropped))
+    return tuple(changed)
 
 
 @dataclass(frozen=True)
@@ -259,8 +250,6 @@ class CompareVocabularyTask:
     current_spec: str | None
     exclude_layers: Sequence[str]
     include_layers: Sequence[str]
-    show_names: bool
-    show_triples: bool
     progress: ProgressReporter
 
     def run(self) -> VocabularyDiffReport:
@@ -301,27 +290,12 @@ class CompareVocabularyTask:
             dropped = tuple(sorted(prev_terms - cur_terms))
             common = cur_terms & prev_terms
 
-            changed, diff_lines = _compare_common_terms(
+            changed = _compare_common_terms(
                 common=common,
                 previous_graph=previous_graph,
                 current_graph=current_graph,
-                include_lines=self.show_names or self.show_triples,
-                show_diffs=self.show_triples,
             )
-
-            report_lines = [
-                f"Current terms count {len(cur_terms)}",
-                f"Previous terms Count {len(prev_terms)}",
-                "==========   Terms  ================",
-                f"Dropped terms {len(dropped)}",
-            ]
-            if self.show_names:
-                report_lines.extend(f"   Dropped term {t}" for t in dropped)
-            report_lines.append(f"New terms {len(added)}")
-            if self.show_names:
-                report_lines.extend(f"   New term {t}" for t in added)
-            report_lines.append(f"Changed terms {changed}")
-            report_lines.extend(diff_lines)
+            namespaces = _collect_namespaces(previous_graph, current_graph)
             p.advance(1)
 
         return VocabularyDiffReport(
@@ -329,6 +303,6 @@ class CompareVocabularyTask:
             previous_count=len(prev_terms),
             added=added,
             dropped=dropped,
-            changed_count=changed,
-            formatted_report="\n".join(report_lines) + "\n",
+            changed=changed,
+            namespaces=namespaces,
         )
