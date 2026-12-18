@@ -38,7 +38,7 @@ class SchemaExampleCorpusTests(unittest.TestCase):
 
     def testAllExamples(self) -> None:
         for example in self.examples.allExamples():
-            source_filename = example.getMeta("file")
+            source_filename = example.file
             with self.subTest(key=example.getKey(), file=source_filename):
                 if not example.hasJsonld():
                     continue
