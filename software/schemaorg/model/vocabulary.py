@@ -185,3 +185,8 @@ class Vocabulary:
         if not t or not t.isPartOf:
             return "core"
         return SdoUri(t.isPartOf[0]).layer()
+
+    def enumeration_parents(self, term: EnumerationValue) -> Tuple[URIRef, ...]:
+        return tuple(
+            sorted((rt for rt in term.rdf_types if rt in self.enumerations), key=str)
+        )

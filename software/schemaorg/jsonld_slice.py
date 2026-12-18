@@ -99,9 +99,7 @@ class TermJsonLdIndex:
         if view.termType == TermKind.PROPERTY:
             ids = {view.id, *view.termStack.ids}
         elif view.termType == TermKind.ENUMERATIONVALUE:
-            ids = {view.id, *view.termStack.ids}
-            if view.enumerationParent is not None:
-                ids.add(view.enumerationParent.id)
+            ids = {view.id, *view.termStack.ids, *view.enumerationParents.ids}
         elif view.termType in {
             TermKind.TYPE,
             TermKind.DATATYPE,
@@ -127,4 +125,8 @@ class TermJsonLdIndex:
             if len(selected) == 1
             else {"@context": ctx, "@graph": selected}
         )
-        return json.dumps(sort_dict(doc), indent=2)
+        return (
+            json.dumps(sort_dict(doc), indent=2)
+            .replace("</", r"<\/")
+            .replace("<!--", r"\u003c!--")
+        )
