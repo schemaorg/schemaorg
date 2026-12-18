@@ -17457,7 +17457,8 @@ schema:sdDatePublished a rdf:Property ;
     rdfs:label "sdDatePublished" ;
     rdfs:comment "Indicates the date on which the current structured data was generated / published. Typically used alongside [[sdPublisher]]." ;
     schema:domainIncludes schema:CreativeWork ;
-    schema:rangeIncludes schema:Date ;
+    schema:rangeIncludes schema:Date,
+        schema:DateTime ;
     schema:source <https://github.com/schemaorg/schemaorg/issues/1886> .
 
 schema:sdLicense a rdf:Property ;
