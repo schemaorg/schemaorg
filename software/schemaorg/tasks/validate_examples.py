@@ -376,9 +376,13 @@ class ValidateExamplesTask:
                             message, category, filename, lineno, file, line
                         )
 
+                example = self.examples[idx]
                 warnings.showwarning = _capture_recursion
                 try:
-                    res = engine.validate(self.examples[idx])
+                    res = engine.validate(example)
+                except Exception as exc:
+                    exc.add_note(f"While validating example {example.getKey()}")
+                    raise
                 finally:
                     warnings.showwarning = prev_showwarning
                 return (

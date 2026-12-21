@@ -573,12 +573,17 @@ class TestReleaseCli(unittest.TestCase):
             repo = _create_mini_git_repo(repo_dir)
             head_before = repo.run(["rev-parse", "HEAD"]).stdout.strip()
 
+            err = RuntimeError("bad turtle")
+            err.add_note("While validating example eg-boom")
             with mock.patch.object(
-                release_cli, "run_build", side_effect=[0, RuntimeError("bad turtle")]
+                release_cli, "run_build", side_effect=[0, err]
             ):
                 rc, transcript = _run(repo_dir, "1\ns\ny\n")
             self.assertEqual(rc, 1)
             self.assertIn("Release build failed: bad turtle", transcript)
+            self.assertIn("Traceback (most recent call last):", transcript)
+            self.assertIn("RuntimeError: bad turtle", transcript)
+            self.assertIn("While validating example eg-boom", transcript)
             self.assertIn("git checkout --", transcript)
             self.assertEqual(
                 repo.run(["rev-parse", "HEAD"]).stdout.strip(), head_before

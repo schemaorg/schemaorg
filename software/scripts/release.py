@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import traceback
 
 import pyperclip  # type: ignore[import-untyped]
 from rich.console import Console
@@ -554,6 +555,10 @@ def _run_preflight(
             )
         except Exception as exc:
             console.print(f"[bold red]Preflight build failed:[/bold red] {escape(str(exc))}")
+            console.print(
+                traceback.format_exc().rstrip("\n"),
+                markup=False, highlight=False, soft_wrap=True, emoji=False,
+            )
             return 1
     if build_rc:
         console.print(
@@ -761,6 +766,10 @@ def _run_release_body(
             )
     except Exception as exc:
         out.print(f"[bold red]Release build failed:[/bold red] {escape(str(exc))}")
+        out.print(
+            traceback.format_exc().rstrip("\n"),
+            markup=False, highlight=False, soft_wrap=True, emoji=False,
+        )
         _print_recovery_hint(out, process.METADATA_FILES, release_dir_rel)
         return 1
     if build_rc:
