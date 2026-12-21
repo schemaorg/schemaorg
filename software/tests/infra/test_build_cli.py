@@ -205,7 +205,7 @@ class TestBuildCliExecution(unittest.TestCase):
             stale = out_dir / "stale.txt"
             stale.write_text("old", encoding="utf-8")
 
-            opts = build_cli.parse_args(["-o", str(out_dir), "-j", "1"])
+            opts = build_cli.parse_args(["-o", str(out_dir)])
             seq = SEQUENTIAL
             rc = build_cli.run_build(
                 options=opts,
@@ -239,7 +239,7 @@ class TestBuildCliExecution(unittest.TestCase):
             root = Path(tmp) / "repo"
             default_site, tests_dir = _create_mini_repo(root)
 
-            opts = build_cli.parse_args(["--no-tests", "-j", "1"])
+            opts = build_cli.parse_args(["--no-tests"])
             seq = SEQUENTIAL
             rc = build_cli.run_build(
                 options=opts,
@@ -268,7 +268,7 @@ class TestBuildCliExecution(unittest.TestCase):
             # Build schema once into data/releases/next/.
             rc0 = build_cli.run_build(
                 options=build_cli.parse_args(
-                    ["--no-site", "--no-tests", "--no-validate", "-j", "1"]
+                    ["--no-site", "--no-tests", "--no-validate"]
                 ),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -289,8 +289,6 @@ class TestBuildCliExecution(unittest.TestCase):
                     "--no-validate",
                     "--terms",
                     "Thing",
-                    "-j",
-                    "1",
                 ]),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -313,7 +311,7 @@ class TestBuildCliExecution(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "contains input root"):
                 build_cli.run_build(
                     options=build_cli.parse_args(
-                        ["-o", str(root), "--no-tests", "--no-validate", "-j", "1"]
+                        ["-o", str(root), "--no-tests", "--no-validate"]
                     ),
                     input_layout=InputLayout(root),
                     default_site_dir=default_site,
@@ -334,7 +332,7 @@ class TestBuildCliExecution(unittest.TestCase):
             with self.assertLogs("scripts.build", level="ERROR"):
                 rc = build_cli.run_build(
                     options=build_cli.parse_args(
-                        ["--no-schema", "--no-validate", "-j", "1"]
+                        ["--no-schema", "--no-validate"]
                     ),
                     input_layout=InputLayout(root),
                     default_site_dir=default_site,
@@ -355,7 +353,7 @@ class TestBuildCliExecution(unittest.TestCase):
             with self.assertLogs("scripts.build", level="ERROR"):
                 rc = build_cli.run_build(
                     options=build_cli.parse_args(
-                        ["--no-schema", "--no-site", "--no-tests", "-j", "1"]
+                        ["--no-schema", "--no-site", "--no-tests"]
                     ),
                     input_layout=InputLayout(root),
                     default_site_dir=default_site,
@@ -385,7 +383,7 @@ class TestBuildCliExecution(unittest.TestCase):
             schema_all.write_text("<html>historical</html>", encoding="utf-8")
 
             for argv in (
-                ["--version", "30.1", "--no-tests", "--no-validate", "-j", "1"],
+                ["--version", "30.1", "--no-tests", "--no-validate"],
                 [
                     "-o",
                     str(root / "data"),
@@ -394,8 +392,6 @@ class TestBuildCliExecution(unittest.TestCase):
                     "--no-site",
                     "--no-tests",
                     "--no-validate",
-                    "-j",
-                    "1",
                 ],
             ):
                 with self.subTest(argv=argv):
@@ -414,7 +410,7 @@ class TestBuildCliExecution(unittest.TestCase):
             rc = build_cli.run_build(
                 options=build_cli.parse_args([
                     "--version", "30.1", "--no-schema", "--no-tests",
-                    "--no-validate", "-j", "1",
+                    "--no-validate",
                 ]),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -443,7 +439,7 @@ class TestBuildCliExecution(unittest.TestCase):
             rc1 = build_cli.run_build(
                 options=build_cli.parse_args([
                     "-o", str(out_dir), "--no-site", "--no-tests",
-                    "--no-validate", "-j", "1",
+                    "--no-validate",
                 ]),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -458,7 +454,7 @@ class TestBuildCliExecution(unittest.TestCase):
             # Step 2: --no-schema reads -o/releases/next/ and keeps releases/ on Stage 4 clean.
             rc2 = build_cli.run_build(
                 options=build_cli.parse_args([
-                    "-o", str(out_dir), "--no-schema", "--no-tests", "-j", "1",
+                    "-o", str(out_dir), "--no-schema", "--no-tests",
                 ]),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -481,7 +477,7 @@ class TestBuildCliExecution(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inside input root"):
                 build_cli.run_build(
                     options=build_cli.parse_args(
-                        ["-o", str(root / "data"), "--no-tests", "--no-validate", "-j", "1"]
+                        ["-o", str(root / "data"), "--no-tests", "--no-validate"]
                     ),
                     input_layout=InputLayout(root),
                     default_site_dir=default_site,
@@ -497,7 +493,7 @@ class TestBuildCliExecution(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symlink"):
                 build_cli.run_build(
                     options=build_cli.parse_args(
-                        ["-o", str(broken_link), "--no-tests", "--no-validate", "-j", "1"]
+                        ["-o", str(broken_link), "--no-tests", "--no-validate"]
                     ),
                     input_layout=InputLayout(root),
                     default_site_dir=default_site,
@@ -517,7 +513,7 @@ class TestBuildCliExecution(unittest.TestCase):
             with self.assertLogs("scripts.build", level="WARNING") as logs:
                 rc = build_cli.run_build(
                     options=build_cli.parse_args(
-                        ["-o", str(out_dir), "--no-validate", "-j", "1"]
+                        ["-o", str(out_dir), "--no-validate"]
                     ),
                     input_layout=InputLayout(fail_root),
                     default_site_dir=fail_site,
@@ -532,7 +528,7 @@ class TestBuildCliExecution(unittest.TestCase):
             # Fresh -o with --no-schema falls back to checked-in data/releases/next/.
             build_cli.run_build(
                 options=build_cli.parse_args(
-                    ["--no-site", "--no-tests", "--no-validate", "-j", "1"]
+                    ["--no-site", "--no-tests", "--no-validate"]
                 ),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -543,7 +539,7 @@ class TestBuildCliExecution(unittest.TestCase):
             fresh_out = Path(tmp) / "fresh_out"
             rc_fb = build_cli.run_build(
                 options=build_cli.parse_args(
-                    ["-o", str(fresh_out), "--no-schema", "--no-tests", "-j", "1"]
+                    ["-o", str(fresh_out), "--no-schema", "--no-tests"]
                 ),
                 input_layout=InputLayout(root),
                 default_site_dir=default_site,
@@ -561,7 +557,7 @@ class TestBuildCliExecution(unittest.TestCase):
                 rc_val = build_cli.run_build(
                     options=build_cli.parse_args([
                         "-o", str(empty_out),
-                        "--no-schema", "--no-site", "--no-tests", "-j", "1",
+                        "--no-schema", "--no-site", "--no-tests",
                     ]),
                     input_layout=InputLayout(root),
                     default_site_dir=default_site,
@@ -592,7 +588,7 @@ class TestBuildCliExecution(unittest.TestCase):
             buf = io.StringIO()
             console = Console(file=buf, force_terminal=False, width=110)
 
-            opts = build_cli.parse_args(["-o", str(out_dir), "-j", "1"])
+            opts = build_cli.parse_args(["-o", str(out_dir)])
             rc = build_cli.run_build(
                 options=opts,
                 input_layout=InputLayout(root),
@@ -613,6 +609,33 @@ class TestBuildCliExecution(unittest.TestCase):
             self.assertIn("Loading site bundle (next)", rendered)
             self.assertIn("Preparing static site files", rendered)
             self.assertIn("Rendering term pages", rendered)
+
+    def test_run_build_uses_options_jobs_and_rejects_both(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            default_site, tests_dir = _create_mini_repo(root)
+            opts = build_cli.parse_args(
+                ["--no-schema", "--no-site", "--no-tests", "--no-validate", "-j", "3"]
+            )
+            with self.assertRaisesRegex(ValueError, "not both"):
+                build_cli.run_build(
+                    options=opts,
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            with patch.object(build_cli, "TaskExecutor", wraps=build_cli.TaskExecutor) as mock_exec:
+                rc = build_cli.run_build(
+                    options=opts,
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                )
+            self.assertEqual(rc, 0)
+            mock_exec.assert_called_once_with(3)
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ def select_release_rdf_file(
 
 
 def _upgrade_http_sdo_node(node: Node) -> Node:
-    """Upgrade historical http:// schema.org URIs without triggering SdoUri log spam."""
+    """Upgrade historical http:// schema.org URIs before strict SdoUri parsing."""
     if not isinstance(node, URIRef):
         return node
     raw = str(node)

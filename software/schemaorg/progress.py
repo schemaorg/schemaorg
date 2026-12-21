@@ -12,7 +12,11 @@ from rich.console import Console
 from rich.markup import escape
 from rich.progress import TaskID
 
-from schemaorg.rich_ext import ForkSafeProgress
+from schemaorg.rich_ext import (
+    PROGRESS_LOGGER_NAME,
+    ForkSafeProgress,
+    TaskStatus,
+)
 
 
 class TaskProgress(Protocol):
@@ -74,10 +78,14 @@ class _LogTaskProgress:
         logger: logging.Logger,
         description: str,
         log_steps: bool,
+        message_logger: logging.Logger | None = None,
     ) -> None:
         self.logger = logger
         self.description = description
         self.log_steps = log_steps
+        self.message_logger = (
+            message_logger if message_logger is not None else logger
+        )
         self.completed: int = 0
 
     def step(self, label: str) -> None:
@@ -88,15 +96,23 @@ class _LogTaskProgress:
         self.completed += n
 
     def log(self, message: str, level: int) -> None:
-        self.logger.log(level, "%s", message)
+        self.message_logger.log(level, "%s", message)
 
 
 class LogProgressReporter:
     """Logger-backed reporter with start/done/failure timing logs."""
 
-    def __init__(self, logger: logging.Logger, log_steps: bool = False) -> None:
+    def __init__(
+        self,
+        logger: logging.Logger,
+        log_steps: bool = False,
+        message_logger: logging.Logger | None = None,
+    ) -> None:
         self.logger: logging.Logger = logger
         self.log_steps: bool = log_steps
+        self.message_logger: logging.Logger = (
+            message_logger if message_logger is not None else logger
+        )
 
     @contextmanager
     def task(
@@ -105,7 +121,9 @@ class LogProgressReporter:
         total: int | None,
         unit: str,
     ) -> Iterator[TaskProgress]:
-        handle = _LogTaskProgress(self.logger, description, self.log_steps)
+        handle = _LogTaskProgress(
+            self.logger, description, self.log_steps, self.message_logger
+        )
         self.logger.info("Start: %s", description)
         start = time.perf_counter()
         try:
@@ -199,8 +217,6 @@ class RichProgressReporter:
                 escape(description),
                 total=total,
                 unit=escape(unit),
-                step="",
-                status="running",
             )
             handle = _RichTaskProgress(progress, task_id, self.logger)
             failed = False
@@ -221,10 +237,10 @@ class RichProgressReporter:
                         total=handle.completed if total is None else total,
                         completed=handle.completed,
                         step="",
-                        status="done",
+                        status=TaskStatus.DONE,
                     )
                 else:
-                    progress.update(task_id, status="failed")
+                    progress.update(task_id, status=TaskStatus.FAILED)
                 progress.stop_task(task_id)
                 if self._active_tasks > 1:
                     progress.throttled_refresh(force=True)
@@ -234,6 +250,8 @@ def make_progress_reporter(console: Console) -> ProgressReporter:
     """Return Rich bars on interactive TTYs; stream Start/Done logs elsewhere."""
     if console.is_interactive:
         return RichProgressReporter(console=console)
-    progress_log = logging.getLogger("schemaorg.progress")
-    progress_log.setLevel(logging.INFO)
-    return LogProgressReporter(logger=progress_log, log_steps=False)
+    return LogProgressReporter(
+        logger=logging.getLogger(PROGRESS_LOGGER_NAME),
+        log_steps=False,
+        message_logger=logging.getLogger("schemaorg"),
+    )

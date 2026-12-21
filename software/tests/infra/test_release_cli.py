@@ -97,7 +97,6 @@ def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
             clean=False,
             terms=(),
             pages=(),
-            jobs=None,
         ),
         input_layout=release_cli.InputLayout(repo_dir),
         default_site_dir=repo_dir / "software/site",

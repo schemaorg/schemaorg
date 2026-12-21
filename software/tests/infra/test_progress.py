@@ -15,7 +15,7 @@ from schemaorg.progress import (
     RichProgressReporter,
     make_progress_reporter,
 )
-from schemaorg.rich_ext import configure_rich_logging
+from schemaorg.rich_ext import ForkSafeProgress, configure_rich_logging
 
 
 def _make_console() -> tuple[Console, io.StringIO]:
@@ -191,6 +191,8 @@ class TestProgressReporter(unittest.TestCase):
         root = logging.getLogger()
         saved_handlers = list(root.handlers)
         saved_level = root.level
+        prog_log = logging.getLogger("schemaorg.progress")
+        saved_prog_level = prog_log.level
         try:
             console, buf = _make_console()
             configure_rich_logging(console, level=logging.WARNING)
@@ -210,6 +212,7 @@ class TestProgressReporter(unittest.TestCase):
         finally:
             root.handlers = saved_handlers
             root.setLevel(saved_level)
+            prog_log.setLevel(saved_prog_level)
 
     def test_rich_progress_redirects_stdio_only_on_terminals(self) -> None:
         non_tty_buf = io.StringIO()
@@ -310,14 +313,22 @@ class TestProgressReporter(unittest.TestCase):
         try:
             non_tty_buf = io.StringIO()
             non_tty = Console(file=non_tty_buf, force_terminal=False, width=100)
+            prog_log.setLevel(logging.NOTSET)
+            make_progress_reporter(non_tty)
+            self.assertEqual(prog_log.level, logging.NOTSET)
+
             configure_rich_logging(non_tty, level=logging.WARNING)
+            self.assertEqual(prog_log.level, logging.INFO)
             reporter = make_progress_reporter(non_tty)
             self.assertIsInstance(reporter, LogProgressReporter)
             with reporter.task("Stage 1", total=1, unit="files") as p:
                 # Start line must already be flushed mid-task (not buffered until exit).
                 self.assertIn("Start: Stage 1", non_tty_buf.getvalue())
+                p.log("quiet info message", logging.INFO)
                 p.advance(1)
-            self.assertIn("Done: Stage 1 (1/1 files)", non_tty_buf.getvalue())
+            output = non_tty_buf.getvalue()
+            self.assertIn("Done: Stage 1 (1/1 files)", output)
+            self.assertNotIn("quiet info message", output)
 
             dumb = Console(
                 file=io.StringIO(),
@@ -349,6 +360,12 @@ class TestProgressReporter(unittest.TestCase):
         self.assertIn("✓", output)
         self.assertIn("560/560", output)
         self.assertIn("0:00:00", output)
+
+    def test_fork_safe_progress_add_task_defaults_fields(self) -> None:
+        console, buf = _make_console()
+        with ForkSafeProgress(console) as progress:
+            progress.add_task("Bare", total=1)
+        self.assertIn("Bare", buf.getvalue())
 
 
 if __name__ == "__main__":

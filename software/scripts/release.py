@@ -465,7 +465,6 @@ def _full_build_options(version: str) -> BuildOptions:
         clean=True,
         terms=(),
         pages=(),
-        jobs=None,
     )
 
 

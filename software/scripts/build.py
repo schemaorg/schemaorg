@@ -80,7 +80,7 @@ class BuildOptions:
     clean: bool
     terms: tuple[str, ...]
     pages: tuple[str, ...]
-    jobs: int | None
+    jobs: int | None = None
 
 
 @dataclass(frozen=True)
@@ -288,10 +288,14 @@ def run_build(
     default_site_dir: Path,
     tests_dir: Path,
     progress: ProgressReporter,
-    cpu_executor: TaskExecutor,
+    cpu_executor: TaskExecutor | None = None,
     label: str | None = None,
 ) -> int:
     """Execute selected build stages; returns process exit code (0 on success)."""
+    if cpu_executor is None:
+        cpu_executor = TaskExecutor(options.jobs)
+    elif options.jobs is not None:
+        raise ValueError("Pass either options.jobs or cpu_executor, not both")
     version_registry = input_layout.version()
     plan = _resolve_build_plan(
         options, input_layout, version_registry, default_site_dir
@@ -450,14 +454,12 @@ def main(
         sys.stderr.write(f"{exc}\n")
         sys.exit(os.EX_CONFIG)
 
-    cpu_executor = TaskExecutor(options.jobs)
     exit_code = run_build(
         options=options,
         input_layout=input_layout,
         default_site_dir=constants.PROJECT_ROOT / Domain.SITE,
         tests_dir=constants.PROJECT_ROOT / Domain.TESTS,
         progress=make_progress_reporter(console),
-        cpu_executor=cpu_executor,
     )
     if exit_code:
         sys.exit(exit_code)

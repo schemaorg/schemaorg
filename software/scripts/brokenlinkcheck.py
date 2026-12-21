@@ -47,6 +47,13 @@ class BadLink:
         return f"{self.error}: link {self.bad_link} from {self.source}"
 
 
+@dataclass(frozen=True)
+class CrawlResult:
+    broken: tuple[BadLink, ...]
+    errors: tuple[BadLink, ...]
+    searched: frozenset[str]
+
+
 def getLinksFromHTML(html: str) -> Iterator[str]:
     parser = _HrefExtractor()
     parser.feed(html)
@@ -57,22 +64,15 @@ def getLinksFromHTML(html: str) -> Iterator[str]:
 def find_broken_links(
     domain_to_search: str,
     target_url: str,
-    parent_url: str = "",
-    depth: int = 0,
     targetonly: bool = False,
     timeout: float = 10.0,
     session: requests.Session | None = None,
-    searched_links: set[str] | None = None,
-) -> tuple[list[BadLink], list[BadLink]]:
-    if searched_links is None:
-        searched_links = set()
-
+) -> CrawlResult:
+    searched_links: set[str] = set()
     broken_links: list[BadLink] = []
     error_links: list[BadLink] = []
     seen_finals: set[str] = set()
-    pending: deque[tuple[str, str, int]] = deque(
-        [(target_url, parent_url, depth)]
-    )
+    pending: deque[tuple[str, str, int]] = deque([(target_url, "", 0)])
 
     with (
         requests.Session()
@@ -139,7 +139,11 @@ def find_broken_links(
                     BadLink(bad_link=url, source=source, error=f"Error: {exc}")
                 )
 
-    return broken_links, error_links
+    return CrawlResult(
+        broken=tuple(broken_links),
+        errors=tuple(error_links),
+        searched=frozenset(searched_links),
+    )
 
 
 def run_check(
@@ -153,28 +157,26 @@ def run_check(
         )
         return 2
     print(f"Looking for broken links in {target_url}")
-    searched_links: set[str] = set()
-    broken_links, error_links = find_broken_links(
+    result = find_broken_links(
         domain_to_search=parsed.netloc,
         target_url=target_url,
         targetonly=targetonly,
         timeout=timeout,
-        searched_links=searched_links,
     )
     print("\n--- DONE! ---\n")
     print("The following links returned errors:")
-    for link in error_links:
+    for link in result.errors:
         print(f"\t{link}")
 
     print("\nThe following links were broken:")
-    for link in broken_links:
+    for link in result.broken:
         print(f"\t{link}")
 
     print(
-        f"\nLinks Checked: {len(searched_links)}  "
-        f"Broken: {len(broken_links)}  Error: {len(error_links)}"
+        f"\nLinks Checked: {len(result.searched)}  "
+        f"Broken: {len(result.broken)}  Error: {len(result.errors)}"
     )
-    return 1 if (error_links or broken_links) else 0
+    return 1 if (result.errors or result.broken) else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
