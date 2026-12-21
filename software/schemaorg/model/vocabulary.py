@@ -4,7 +4,6 @@
 """Pre-indexed container for the schema.org vocabulary."""
 
 from dataclasses import dataclass, field
-from types import MappingProxyType
 from typing import Dict, FrozenSet, List, Mapping, Optional, Set, Tuple, Union
 
 from rdflib import URIRef
@@ -192,8 +191,8 @@ class Vocabulary:
             sorted((rt for rt in term.rdf_types if rt in self.enumerations), key=str)
         )
 
-    def term_counts(self) -> Mapping[str, int]:
-        """Return immutable term counts by kind."""
+    def term_counts(self) -> Dict[str, int]:
+        """Return term counts by kind."""
         dt_roots = (self.datatypes.keys() & self.types.keys()) - {SDO.DataType}
         dt_classes = {
             u
@@ -207,11 +206,11 @@ class Vocabulary:
         types = len(
             self.types.keys() - self.enumerations - dt_classes - {SDO.DataType}
         )
-        return MappingProxyType({
+        return {
             "Type": types,
             "Property": properties,
             "Datatype": datatypes,
             "Enumeration": enums,
             "Enumerationvalue": enumvals,
             "All": types + properties + datatypes + enums + enumvals,
-        })
+        }

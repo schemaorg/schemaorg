@@ -367,7 +367,6 @@ class TestRenderers(unittest.TestCase):
 
     def testTermCountsWithoutDataType(self) -> None:
         empty = Vocabulary().term_counts()
-        self.assertIsInstance(empty, MappingProxyType)
         self.assertEqual(empty["Type"], 0)
         self.assertEqual(empty["All"], 0)
 
