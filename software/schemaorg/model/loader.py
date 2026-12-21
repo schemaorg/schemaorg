@@ -62,11 +62,16 @@ class VocabularyLoader:
             if dt_uri in types:
                 types[dt_uri] = dt
 
-        # Boolean literals (True, False) have rdf:type schema:Boolean rather than
-        # rdfs:Class; probe each datatype class for direct value instances.
-        for dt_uri in list(datatypes.keys()):
-            if dt_uri == SDO.DataType:
-                continue
+        # Datatype value instances (e.g. True, False) have rdf:type <datatype>
+        # rather than rdfs:Class; probe each datatype and its subclasses.
+        dt_classes = {
+            cls_uri
+            for dt_root in datatypes
+            if dt_root != SDO.DataType
+            for cls_uri in self.graph.transitive_subjects(RDFS.subClassOf, dt_root)
+            if isinstance(cls_uri, URIRef)
+        }
+        for dt_uri in sorted(dt_classes, key=str):
             dt_name = SdoUri(dt_uri).term_name()
             dt_value_cls = cast(
                 Type[DataType],

@@ -408,6 +408,8 @@ class TestRenderers(unittest.TestCase):
                 ':Boolean a :DataType, rdfs:Class ; rdfs:label "Boolean" .\n'
                 ':True a :Boolean ; rdfs:label "True" .\n'
                 ':False a :Boolean ; rdfs:label "False" .\n'
+                ':SubBool a rdfs:Class ; rdfs:subClassOf :Boolean ; rdfs:label "SubBool" .\n'
+                ':Maybe a :SubBool ; rdfs:label "Maybe" .\n'
             ),
             format="turtle",
         )
@@ -417,6 +419,12 @@ class TestRenderers(unittest.TestCase):
         )
         self.assertIn(
             '<owl:NamedIndividual rdf:about="https://schema.org/True">', owl
+        )
+        self.assertIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/Maybe">', owl
+        )
+        self.assertNotIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/SubBool">', owl
         )
 
     def testOwlRendererUsesVocabularyLayerAndExcludesEnumProperties(self) -> None:
