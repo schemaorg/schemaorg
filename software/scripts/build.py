@@ -258,13 +258,11 @@ def _resolve_build_plan(
     if options.site and clear_site:
         validate_clear_target(options.output_dir, input_layout.root_dir)
 
-    unified_out = OutputLayout(
-        options.output_dir, create=options.schema or options.site
-    )
+    unified_out = OutputLayout(options.output_dir)
     _check_not_overwriting_published(unified_out)
     has_staged_release = (
-        options.output_dir / Domain.RELEASE.value / target.number()
-    ).is_dir()
+        Releases(unified_out, version_registry).dir(target).is_dir()
+    )
     validate_only = options.validate and not (options.schema or options.site)
     # Read from -o/releases/<ver>/ if Stage 1 writes it, a prior -o run did, or
     # validation-only explicitly targets -o; otherwise fall back to data/releases/.

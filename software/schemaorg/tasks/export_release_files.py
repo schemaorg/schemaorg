@@ -50,6 +50,7 @@ class Artifact:
         content = self.render() if rendered is None else rendered
         if self.post is not None:
             content = self.post(content)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(content, encoding="utf-8")
 
 

@@ -49,14 +49,13 @@ def validate_schema_namespaces(
     """Assert schema: <-> SCHEMA_URI 1:1 (allowing Turtle's unnamed ':' prefix)."""
     where = f" in {source}" if source is not None else ""
     for prefix, ns_uri in graph.namespaces():
-        sdo = SdoUri(ns_uri)
-        if prefix != constants.SCHEMA_PREFIX and not sdo.is_sdo():
+        try:
+            sdo: SdoUri | None = SdoUri(ns_uri)
+        except ValueError:
+            sdo = None
+        if sdo is not None and prefix != constants.SCHEMA_PREFIX and not sdo.is_sdo():
             continue
-        if (
-            prefix not in ("", constants.SCHEMA_PREFIX)
-            or sdo != _SCHEMA_ROOT
-            or sdo.was_upgraded
-        ):
+        if prefix not in ("", constants.SCHEMA_PREFIX) or sdo != _SCHEMA_ROOT:
             raise ValueError(
                 f"Invalid schema namespace binding '{prefix}:' -> <{ns_uri}>; "
                 f"expected '{constants.SCHEMA_PREFIX}:' <-> <{_SCHEMA_ROOT}>{where}"

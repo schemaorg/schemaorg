@@ -14,7 +14,6 @@ class TestSdoUri(unittest.TestCase):
     def test_schema_org_uri(self) -> None:
         sdo = SdoUri(SDO.Person)
         self.assertTrue(sdo.is_sdo())
-        self.assertFalse(sdo.was_upgraded)
         self.assertEqual(sdo.term_name(), "Person")
         self.assertEqual(sdo.uri, SDO.Person)
         self.assertEqual(str(sdo), "https://schema.org/Person")
@@ -134,30 +133,27 @@ class TestSdoUri(unittest.TestCase):
         self.assertEqual(pending.layer(), "pending")
         self.assertEqual(pending.term_name(), "Foo")
 
-        with self.assertLogs("schemaorg.sdo_uri", level="WARNING"):
-            upgraded = SdoUri(urlparse("http://schema.org/Foo"))
-        self.assertEqual(str(upgraded), str(SdoUri("http://schema.org/Foo")))
-        self.assertEqual(upgraded.uri, SDO.Foo)
+        with self.assertRaisesRegex(ValueError, "Expected https://"):
+            SdoUri(urlparse("http://schema.org/Foo"))
 
         bare = SdoUri(urlparse("Foo"))
         self.assertEqual(str(bare), str(SdoUri("Foo")))
         self.assertEqual(bare.uri, SDO.Foo)
         self.assertEqual(str(SdoUri("Thing")), "https://schema.org/Thing")
 
-    def test_http_schema_org_upgraded_with_warning(self) -> None:
-        with self.assertLogs("schemaorg.sdo_uri", level="WARNING"):
-            upgraded = SdoUri("http://schema.org/Person")
-        self.assertTrue(upgraded.is_sdo())
-        self.assertTrue(upgraded.was_upgraded)
-        self.assertEqual(upgraded.uri, SDO.Person)
-        self.assertEqual(upgraded.term_name(), "Person")
-        self.assertEqual(str(upgraded), "https://schema.org/Person")
+    def test_http_schema_org_rejected(self) -> None:
+        for raw in (
+            "http://schema.org/Person",
+            "http://pending.schema.org",
+            "//schema.org/Person",
+            "//pending.schema.org",
+        ):
+            with self.subTest(raw=raw):
+                with self.assertRaisesRegex(ValueError, "Expected https://"):
+                    SdoUri(raw)
 
-        with self.assertLogs("schemaorg.sdo_uri", level="WARNING"):
-            upgraded_layer = SdoUri("http://pending.schema.org")
-        self.assertTrue(upgraded_layer.is_sdo())
-        self.assertEqual(upgraded_layer.layer(), "pending")
-        self.assertEqual(str(upgraded_layer), "https://pending.schema.org")
+        with self.assertRaisesRegex(ValueError, "Expected URI with scheme"):
+            SdoUri("//example.com/Person")
 
     def test_relative_paths_and_path_property(self) -> None:
         for raw in ("/docs/collab/rNews", "docs/collab/rNews"):

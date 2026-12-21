@@ -177,7 +177,9 @@ class PrepareSiteStaticTask:
                 )
                 p.advance(1)
 
-            self.output_layout.dir(Domain.EMPTY)
+            self.output_layout.dir(Domain.EMPTY).mkdir(
+                parents=True, exist_ok=True
+            )
 
             p.step("copying static docs")
             docs_dest = self.output_layout.dir(Domain.DOCS)
@@ -203,6 +205,7 @@ class PrepareSiteStaticTask:
 
             p.step("copying GCloud configs")
             gcloud_dest = self.output_layout.dir(Domain.GCLOUD)
+            gcloud_dest.mkdir(parents=True, exist_ok=True)
             for path in self.input_layout.files(Domain.GCLOUD, "*.yaml"):
                 if path.name != _HANDLER_TEMPLATE:
                     shutil.copy(path, gcloud_dest)

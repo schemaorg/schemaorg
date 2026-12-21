@@ -228,9 +228,9 @@ class RenderDocsPagesTask:
                 p.step(page)
                 domain, filename = target
                 content = self._render_page(page, renderer, home_pages)
-                self.output_layout.file(domain, filename).write_text(
-                    content, encoding="utf-8"
-                )
+                dest = self.output_layout.file(domain, filename)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(content, encoding="utf-8")
                 written += 1
                 p.advance(1)
 
