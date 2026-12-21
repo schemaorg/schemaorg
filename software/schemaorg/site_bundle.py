@@ -17,6 +17,7 @@ from schemaorg.layout import (
 )
 from schemaorg.model import Vocabulary, VocabularyLoader
 from schemaorg.progress import ProgressReporter
+from schemaorg.sdo_uri import SDO, SdoUri
 from schemaorg.term_view import TermViewCatalog
 from schemaorg.version import VersionItem
 from SchemaExamples.schemaexamples import SchemaExamples
@@ -63,6 +64,10 @@ class SiteBundle:
         ) as p:
             p.step("release graph")
             graph = GraphLoader.load([release_file])
+            # Reject legacy http:// layer URIs (e.g. pre-10.0 releases) before
+            # Stage 2 clears the site directory.
+            for obj in graph.objects(None, SDO.isPartOf):
+                SdoUri(obj)
             p.advance(1)
 
             p.step("vocabulary")

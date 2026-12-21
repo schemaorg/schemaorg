@@ -133,7 +133,8 @@ restarting (do a hard browser refresh if cached).
 - **Published releases:** `versions.json` lists official numbered releases
   (`data/releases/X.Y/`, 35 files each). Pass `--version latest` or
   `--version X.Y` to `build_site` (or `build --no-schema`) to render against a
-  published release instead of `next`.
+  published release (`10.0` and newer; earlier releases predate full `https://`
+  snapshots) instead of `next`.
 
 ## Releases and Cloud Deployment
 

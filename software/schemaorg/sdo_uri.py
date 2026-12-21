@@ -34,7 +34,7 @@ class SdoUri:
             and not self._parsed.netloc
         ):
             self._parsed = urlparse(str(SDO[self._parsed.path.lstrip("/")]))
-        elif not self._parsed.scheme:
+        elif not self._parsed.scheme and not self._parsed.netloc:
             self._parsed = urlparse(
                 urljoin(constants.SCHEMA_URI, self._parsed.geturl())
             )
@@ -43,6 +43,8 @@ class SdoUri:
                 f"Expected {SCHEMA_URL.scheme}:// schema.org URI, "
                 f"got {self._parsed.geturl()}"
             )
+        if not self._parsed.scheme:
+            raise ValueError(f"Expected URI with scheme, got {self._parsed.geturl()}")
 
     @property
     def uri(self) -> URIRef:

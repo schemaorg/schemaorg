@@ -154,6 +154,26 @@ class TestSiteBundle(unittest.TestCase):
         )
         self.assertEqual(bundle.target_version.date(), "2026-09-16")
 
+    def test_from_release_rejects_http_is_part_of_eagerly(self) -> None:
+        releases_out = OutputLayout(self.root / "data")
+        ttl_path = releases_out.file(
+            Domain.RELEASE, "next/schemaorg-all-https.ttl"
+        )
+        ttl_path.parent.mkdir(parents=True, exist_ok=True)
+        ttl_path.write_text(
+            "@prefix : <https://schema.org/> .\n"
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            ":Thing a rdfs:Class ; :isPartOf <http://pending.schema.org> .\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "Expected https://"):
+            SiteBundle.from_release(
+                input_layout=self.layout,
+                releases_layout=releases_out,
+                target_version=self.version.next(),
+                progress=NullProgressReporter(),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -142,10 +142,18 @@ class TestSdoUri(unittest.TestCase):
         self.assertEqual(str(SdoUri("Thing")), "https://schema.org/Thing")
 
     def test_http_schema_org_rejected(self) -> None:
-        for raw in ("http://schema.org/Person", "http://pending.schema.org"):
+        for raw in (
+            "http://schema.org/Person",
+            "http://pending.schema.org",
+            "//schema.org/Person",
+            "//pending.schema.org",
+        ):
             with self.subTest(raw=raw):
                 with self.assertRaisesRegex(ValueError, "Expected https://"):
                     SdoUri(raw)
+
+        with self.assertRaisesRegex(ValueError, "Expected URI with scheme"):
+            SdoUri("//example.com/Person")
 
     def test_relative_paths_and_path_property(self) -> None:
         for raw in ("/docs/collab/rNews", "docs/collab/rNews"):
