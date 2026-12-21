@@ -189,8 +189,7 @@ class OwlRenderer:
             prop.append(
                 _union_element("rdfs:domain", {str(d) for d in term.domainIncludes})
             )
-        if ranges:
-            prop.append(_union_element("rdfs:range", ranges))
+        prop.append(_union_element("rdfs:range", ranges))
 
     def _add_named_individual(
         self,
