@@ -213,7 +213,7 @@ class TermView:
         return self._catalog.parent_paths(self._term)
 
 
-_TView = TypeVar("_TView", bound=TermView | ReferenceView)
+_TView = TypeVar("_TView", bound=TermView | ReferenceView, covariant=True)
 
 
 class TermSeq(tuple[_TView, ...]):
