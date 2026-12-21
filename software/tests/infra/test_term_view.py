@@ -154,6 +154,72 @@ class TestTermViewAndJsonLdSlice(unittest.TestCase):
         assert child is not None
         self.assertEqual([p.ids for p in child.superPaths], [("Thing", "Child")])
 
+    def test_jsonld_escapes_script_close_and_keeps_multi_enum_parents(
+        self,
+    ) -> None:
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ':Thing a rdfs:Class ; rdfs:label "Thing" ; rdfs:comment "Close <!-- <script></script> safely." .\n'
+                ':Intangible a rdfs:Class ; rdfs:label "Intangible" ; rdfs:subClassOf :Thing .\n'
+                ':Enumeration a rdfs:Class ; rdfs:label "Enumeration" ; rdfs:subClassOf :Intangible .\n'
+                ':EnumA a rdfs:Class ; rdfs:label "EnumA" ; rdfs:subClassOf :Enumeration .\n'
+                ':EnumB a rdfs:Class ; rdfs:label "EnumB" ; rdfs:subClassOf :Enumeration .\n'
+                ':DualMember a :EnumA, :EnumB ; rdfs:label "DualMember" .\n'
+                ':RichParent a rdfs:Class ; rdfs:label "RichParent" ; rdfs:subClassOf :Enumeration .\n'
+                ':richProp a rdf:Property ; rdfs:label "richProp" ; :domainIncludes :RichParent .\n'
+                ':RichEnum a rdfs:Class ; rdfs:label "RichEnum" ; rdfs:subClassOf :RichParent .\n'
+                ':DataType a rdfs:Class ; rdfs:label "DataType" ; rdfs:subClassOf rdfs:Class .\n'
+                ':Text a :DataType, rdfs:Class ; rdfs:label "Text" .\n'
+                ':DualBase a rdfs:Class ; rdfs:label "DualBase" ; rdfs:subClassOf :Thing, :Text .\n'
+                ':SubDataType a rdfs:Class ; rdfs:label "SubDataType" ; rdfs:subClassOf :DataType .\n'
+            ),
+            format="turtle",
+        )
+        vocab = VocabularyLoader(g).load()
+        cat = TermViewCatalog.from_graph(g, vocab)
+        idx = TermJsonLdIndex.from_graph(g)
+
+        thing = cat.get("Thing")
+        assert thing is not None
+        raw_payload = idx.render_for(thing)
+        self.assertNotIn("</script>", raw_payload)
+        self.assertNotIn("<!--", raw_payload)
+        self.assertIn(r"<\/script>", raw_payload)
+        self.assertIn(r"\u003c!--", raw_payload)
+        self.assertIn("<!-- <script></script>", json.loads(raw_payload)["rdfs:comment"])
+
+        member = cat.get("DualMember")
+        assert member is not None
+        self.assertEqual(member.enumerationParents.ids, ("EnumA", "EnumB"))
+        self.assertEqual(
+            [p.ids for p in member.superPaths],
+            [
+                ("Thing", "Intangible", "Enumeration", "EnumA", "DualMember"),
+                ("Thing", "Intangible", "Enumeration", "EnumB", "DualMember"),
+            ],
+        )
+        member_ids = {n["@id"] for n in json.loads(idx.render_for(member))["@graph"]}
+        self.assertTrue({"schema:EnumA", "schema:EnumB"}.issubset(member_ids))
+
+        rich_enum = cat.get("RichEnum")
+        assert rich_enum is not None
+        self.assertIn("RichParent", rich_enum.termStack.ids)
+
+        dual_base = cat.get("DualBase")
+        assert dual_base is not None
+        self.assertEqual(
+            [p.ids for p in dual_base.superPaths],
+            [("DataType", "Text", "DualBase"), ("Thing", "DualBase")],
+        )
+
+        sub_dt = cat.get("SubDataType")
+        assert sub_dt is not None
+        self.assertEqual([p.ids for p in sub_dt.superPaths], [("DataType", "SubDataType")])
+
 
 if __name__ == "__main__":
     unittest.main()

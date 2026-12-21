@@ -177,6 +177,26 @@ class TestRenderDocsPagesTask(unittest.TestCase):
             "Custom:0",
         )
 
+    def test_listing_node_uses_term_id_and_skips_retired_branches(self) -> None:
+        ttl = (
+            "@prefix : <https://schema.org/> .\n"
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            ':Thing a rdfs:Class ; rdfs:label "Thing" .\n'
+            ':A_Retired a rdfs:Class ; rdfs:label "Retired Label" ; rdfs:subClassOf :Thing ;\n'
+            "    :isPartOf <https://attic.schema.org> .\n"
+            ':Z_Live a rdfs:Class ; rdfs:label "Live Label" ; rdfs:subClassOf :Thing .\n'
+            ':Child a rdfs:Class ; rdfs:label "Child Label" ; rdfs:subClassOf :A_Retired, :Z_Live .\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            _, bundle, _ = build_site_fixture(Path(tmp), ttl)
+            thing = bundle.catalog.get("Thing")
+            assert thing is not None
+            root = ListingNode.from_term(thing, "Types:", set())
+            self.assertEqual([s.id for s in root.subs], ["Z_Live"])
+            live = root.subs[0]
+            self.assertEqual([s.id for s in live.subs], ["Child"])
+            self.assertFalse(live.subs[0].repeat)
+
 
 if __name__ == "__main__":
     unittest.main()

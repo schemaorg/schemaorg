@@ -88,7 +88,7 @@ class ListingNode:
         cls, term: TermView, title: str, visit_set: set[str]
     ) -> ListingNode:
         node = cls(
-            id=term.label,
+            id=term.id,
             termType=term.termType,
             retired=term.retired,
             pending=term.pending,
@@ -102,7 +102,11 @@ class ListingNode:
         if term.termType == TermKind.ENUMERATION:
             children.extend(sorted(term.enumerationMembers, key=lambda t: t.id))
         children.extend(sorted(term.subs, key=lambda t: t.id))
-        node.subs = [cls.from_term(child, "", visit_set) for child in children]
+        node.subs = [
+            cls.from_term(child, "", visit_set)
+            for child in children
+            if not child.retired
+        ]
         return node
 
 

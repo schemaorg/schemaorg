@@ -333,20 +333,23 @@ class TestRenderers(unittest.TestCase):
         self.assertNotIn("OldThing", ttl)
 
     def testCsvRendererFiltersRetired(self) -> None:
-        renderer = CsvRenderer(self.vocab)
-        all_rows = renderer.types(include_retired=True)
-        current_rows = renderer.types(include_retired=False)
+        all_renderer = CsvRenderer(self.vocab)
+        current_renderer = CsvRenderer(
+            VocabularyLoader(self.current_graph).load()
+        )
+        all_rows = all_renderer.types()
+        current_rows = current_renderer.types()
         retired_row = '"https://schema.org/OldThing","OldThing"'
         self.assertIn(retired_row, all_rows)
         self.assertNotIn(retired_row, current_rows)
         self.assertIn("https://attic.schema.org", all_rows)
 
-        props = renderer.properties(include_retired=True)
+        props = all_renderer.properties()
         self.assertEqual(props.count("\n"), 2)
         self.assertIn('"https://schema.org/name","name"', props)
 
     def testCsvRendererWikilinksDefaultToAbsoluteSchemaUrls(self) -> None:
-        rows = CsvRenderer(self.vocab).types(include_retired=True)
+        rows = CsvRenderer(self.vocab).types()
         self.assertIn(
             '<a class=""localLink"" href=""https://schema.org/Thing"">Thing</a>',
             rows,
@@ -393,6 +396,43 @@ class TestRenderers(unittest.TestCase):
         self.assertIn(
             '<owl:NamedIndividual rdf:about="https://schema.org/True">', owl
         )
+
+    def testTreeAndCsvEdgeCases(self) -> None:
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                "@prefix void: <http://rdfs.org/ns/void#> .\n"
+                ':Thing a rdfs:Class ; rdfs:label "Thing" .\n'
+                ':Enumeration a rdfs:Class ; rdfs:label "Enumeration" ; rdfs:subClassOf :Thing .\n'
+                ':EnumA a rdfs:Class ; rdfs:label "EnumA" ; rdfs:subClassOf :Enumeration .\n'
+                ':EnumB a rdfs:Class ; rdfs:label "EnumB" ; rdfs:subClassOf :Enumeration .\n'
+                ':DualVal a :EnumA, :EnumB ; rdfs:label "DualVal" .\n'
+                ':ForeignChild a rdfs:Class ; rdfs:label "ForeignChild" ; rdfs:subClassOf :Thing, void:Dataset .\n'
+                'void:Dataset a rdfs:Class ; rdfs:label "Dataset" .\n'
+                ':RetiredSub a rdfs:Class ; rdfs:label "RetiredSub" ; rdfs:subClassOf :Thing ; :isPartOf <https://attic.schema.org> .\n'
+                ':retiredProp a rdf:Property ; rdfs:label "retiredProp" ; :domainIncludes :Thing ; :isPartOf <https://attic.schema.org> .\n'
+            ),
+            format="turtle",
+        )
+        vocab = VocabularyLoader(g).load()
+
+        # Tree: foreign superclass URI is kept intact without schema: prefix.
+        tree = json.loads(render_jsonld_tree(vocab))
+        fc = next(c for c in tree["children"] if c["@id"] == "schema:ForeignChild")
+        self.assertIn("http://rdfs.org/ns/void#Dataset", fc["rdfs:subClassOf"])
+        self.assertNotIn("schema:http://rdfs.org/ns/void#Dataset", fc["rdfs:subClassOf"])
+
+        # CSV: current scope omits attic references from live rows and keeps all enum parents.
+        _, current_graph = split_release_graphs(g)
+        current_types = CsvRenderer(
+            VocabularyLoader(current_graph).load()
+        ).types()
+        self.assertNotIn("RetiredSub", current_types)
+        self.assertNotIn("retiredProp", current_types)
+        self.assertIn("https://schema.org/EnumA, https://schema.org/EnumB", current_types)
 
     def testSitemapRendererOmitsLastmodWithoutDate(self) -> None:
         dated = render_sitemap(self.vocab, VersionItem("30.1", "2026-09-16"))

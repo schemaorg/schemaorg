@@ -19,7 +19,11 @@ from schemaorg.model import (
     SchemaTerm,
     Vocabulary,
 )
-from schemaorg.sdo_uri import SdoUri
+from schemaorg.sdo_uri import SDO, SdoUri
+
+_PURE_ENUM_ANCESTORS: frozenset[URIRef] = frozenset(
+    {SDO.Thing, SDO.Intangible, SDO.Enumeration}
+)
 
 
 class TermKind(enum.StrEnum):
@@ -89,9 +93,7 @@ class TermView:
 
     @functools.cached_property
     def _layer(self) -> str:
-        if not self._term.isPartOf:
-            return "core"
-        return SdoUri(self._term.isPartOf[0]).layer()
+        return self._catalog.vocab.layer(self._term.uri)
 
     @property
     def pending(self) -> bool:
@@ -195,23 +197,27 @@ class TermView:
         return self._catalog.get(self._term.inverseOf[0])
 
     @functools.cached_property
-    def enumerationParent(self) -> TermView | None:
+    def enumerationParents(self) -> TermSeq:
         if not isinstance(self._term, EnumerationValue):
-            return None
-        enums = self._catalog.vocab.enumerations
-        for rt in self._term.rdf_types:
-            if rt in enums:
-                return self._catalog.get(rt)
-        return None
+            return TermSeq()
+        return self._catalog.views(
+            self._catalog.vocab.enumeration_parents(self._term)
+        )
 
     @functools.cached_property
     def termStack(self) -> TermSeq:
-        # Pure enumerations omit inherited Thing properties on term pages.
+        ancestors = self._catalog.vocab.ancestors.get(self._term.uri, ())
+        # Pure enumerations omit inherited Thing/Enumeration properties on term pages,
+        # unless they or an intermediate ancestor declare properties.
         if self.termType == TermKind.ENUMERATION and not self.properties:
-            return TermSeq()
-        return self._catalog.views(
-            self._catalog.vocab.ancestors.get(self._term.uri, ())
-        )
+            declared = self._catalog.vocab.declared_properties
+            if not any(
+                declared.get(anc)
+                for anc in ancestors
+                if anc not in _PURE_ENUM_ANCESTORS
+            ):
+                return TermSeq()
+        return self._catalog.views(ancestors)
 
     @functools.cached_property
     def superPaths(self) -> tuple[TermSeq, ...]:
@@ -300,12 +306,10 @@ class TermViewCatalog:
                 SdoUri(u).term_name() for u in getattr(cur, "supers", ())
             )
             if isinstance(cur, EnumerationValue):
-                for rt in cur.rdf_types:
-                    if rt in self.vocab.enumerations:
-                        ep_id = SdoUri(rt).term_name()
-                        if ep_id not in sup_ids:
-                            sup_ids.append(ep_id)
-                        break
+                for rt in self.vocab.enumeration_parents(cur):
+                    ep_id = SdoUri(rt).term_name()
+                    if ep_id not in sup_ids:
+                        sup_ids.append(ep_id)
             parents = [
                 parent
                 for sid in sup_ids
@@ -325,18 +329,17 @@ class TermViewCatalog:
         walk(term, pstacks[0])
 
         tt = self.kind_of(term)
-        inserts: list[str] = []
-        if tt == TermKind.PROPERTY:
-            inserts = ["Property", "Thing"]
-        elif tt == TermKind.DATATYPE and term.id != "DataType":
-            inserts = ["DataType"]
-        elif tt == TermKind.TYPE:
-            base = self.vocab.term(pstacks[0][0])
-            if base is not None and self.kind_of(base) == TermKind.DATATYPE:
+        for s in pstacks:
+            inserts: list[str] = []
+            if tt == TermKind.PROPERTY:
+                inserts = ["Property", "Thing"]
+            elif tt == TermKind.DATATYPE and s[0] != "DataType":
                 inserts = ["DataType"]
-
-        for ins in inserts:
-            for s in pstacks:
+            elif tt == TermKind.TYPE and s[0] != "DataType":
+                base = self.vocab.term(s[0])
+                if base is not None and self.kind_of(base) == TermKind.DATATYPE:
+                    inserts = ["DataType"]
+            for ins in inserts:
                 s.insert(0, ins)
 
         return tuple(TermSeq(s) for s in pstacks)

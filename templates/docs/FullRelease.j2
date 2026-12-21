@@ -93,7 +93,7 @@ that are useful for publishers and consumers of schema.org data.
             {% endif %}
             <p>{{term.comment|safe}}</p>
             {% if term.termType == "Enumerationvalue" %}
-                <br/>Member of Enumeration: {{ Link(term.enumerationParent) }}
+                <br/>Member of Enumeration: {% for p in term.enumerationParents %}{{ Link(p) }}{% if not loop.last %}, {% endif %}{% endfor %}
                 <br/>
             {% else %}
                 <br/>Properties used on this type:

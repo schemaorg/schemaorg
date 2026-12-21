@@ -66,7 +66,7 @@
   <!-- Description of term -->
     <div class="description">{{term.comment|safe}}</div>
         {% if term.termType == "Enumerationvalue" %}
-       <br/> A member value for enumeration type: {{sdotermlink(term.enumerationParent)}}
+       <br/> A member value for enumeration type: {% for p in term.enumerationParents %}{{sdotermlink(p)}}{% if not loop.last %}, {% endif %}{% endfor %}
     {% endif %}
     {% for sup in term.supers %}
         {% if sup.termType == "Reference" %}

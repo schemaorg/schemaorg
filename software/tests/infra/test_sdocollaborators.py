@@ -59,6 +59,25 @@ class SdoCollaboratorTest(unittest.TestCase):
             self.assertEqual(registry.term_uris("TestOrg"), (term.uri,))
             self.assertEqual(registry.for_term(term), (coll,))
 
+    def test_multiline_and_paragraph_markdown_preserved(self) -> None:
+        desc = (
+            "---\n"
+            "title: Multi Line\n"
+            "--- DescriptionText.md\n"
+            "Line one\n"
+            "line two.\n"
+            "\n"
+            "Second paragraph.\n"
+            "--- AcknowledgementText.md\n"
+            "Thanks to\n"
+            "everyone.\n"
+        )
+        collab = Collaborator(ref="Multi", desc=desc)
+        self.assertIn("Line one\nline two.", collab.description)
+        self.assertIn("<br/><br/>", collab.description)
+        self.assertIn("Second paragraph.", collab.description)
+        self.assertIn("Thanks to\neveryone.", collab.acknowledgement)
+
 
 if __name__ == "__main__":
     unittest.main()

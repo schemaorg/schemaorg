@@ -50,7 +50,6 @@ PROPERTY_FIELDS: tuple[str, ...] = (
     "supersededBy",
     "isPartOf",
 )
-_ATTIC_URI: str = str(SdoUri.for_layer("attic"))
 
 
 def uriwrap(thing: Any) -> str:
@@ -88,7 +87,7 @@ class CsvRenderer:
         self.vocab = vocab
 
     def _base_row(self, term: SchemaTerm) -> Row:
-        layer = SdoUri(term.isPartOf[0]).layer() if term.isPartOf else "core"
+        layer = self.vocab.layer(term.uri)
         comment = (
             markdown.Markdown.parse(
                 term.comment, wpre=constants.SCHEMA_URI
@@ -101,9 +100,7 @@ class CsvRenderer:
             "label": term.label or "",
             "comment": comment,
             "supersedes": uriwrap(self.vocab.supersedes.get(term.uri, ())),
-            "supersededBy": uriwrap(
-                term.supersededBy[0] if term.supersededBy else ""
-            ),
+            "supersededBy": uriwrap(term.supersededBy),
             "isPartOf": "" if layer == "core" else str(SdoUri.for_layer(layer)),
         }
 
@@ -115,7 +112,7 @@ class CsvRenderer:
             "subproperties": uriwrap(self.vocab.subs.get(term.uri, ())),
             "domainIncludes": uriwrap(term.domainIncludes),
             "rangeIncludes": uriwrap(term.rangeIncludes),
-            "inverseOf": uriwrap(term.inverseOf[0] if term.inverseOf else ""),
+            "inverseOf": uriwrap(term.inverseOf),
         }
 
     def _type_row(self, term: SchemaType | EnumerationValue) -> Row:
@@ -127,12 +124,7 @@ class CsvRenderer:
             "subTypes": uriwrap(vocab.subs.get(term.uri, ())),
         }
         if isinstance(term, EnumerationValue):
-            enum_parent = min(
-                (rt for rt in term.rdf_types if rt in vocab.enumerations),
-                key=str,
-                default="",
-            )
-            row["enumerationtype"] = uriwrap(enum_parent)
+            row["enumerationtype"] = uriwrap(vocab.enumeration_parents(term))
         else:
             row["properties"] = uriwrap(vocab.all_properties.get(term.uri, ()))
         return row
@@ -154,16 +146,8 @@ class CsvRenderer:
             tuple(sorted(propdata, key=by_id)),
         )
 
-    @staticmethod
-    def _select(rows: Sequence[Row], include_retired: bool) -> Sequence[Row]:
-        if include_retired:
-            return rows
-        return [r for r in rows if r["isPartOf"] != _ATTIC_URI]
+    def types(self) -> str:
+        return _to_csv(self._rows[0], TYPE_FIELDS)
 
-    def types(self, include_retired: bool) -> str:
-        return _to_csv(self._select(self._rows[0], include_retired), TYPE_FIELDS)
-
-    def properties(self, include_retired: bool) -> str:
-        return _to_csv(
-            self._select(self._rows[1], include_retired), PROPERTY_FIELDS
-        )
+    def properties(self) -> str:
+        return _to_csv(self._rows[1], PROPERTY_FIELDS)
