@@ -16,9 +16,11 @@ class Domain(StrEnum):
     PUBLIC_STATS = "data/public_stats"
     ROOT = ""
 
-    # GCloud deployment configurations
+    # Software directories
     GCLOUD = "software/gcloud"
     GCLOUD_SITE = "gcloud"
+    SITE = "software/site"
+    TESTS = "software/tests"
 
     # Generated output directories
     DOCS_COLLAB = "docs/collab"

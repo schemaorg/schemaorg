@@ -101,7 +101,7 @@ def create_mini_repo(
             "<html>{{ title|default('') }}</html>", encoding="utf-8"
         )
 
-    tests_dir = root / "software/tests"
+    tests_dir = root / Domain.TESTS
     tests_dir.mkdir(parents=True)
     body = "self.assertTrue(True)" if test_passes else "self.fail('boom')"
     mod_name = f"test_mini_{'pass' if test_passes else 'fail'}_{abs(hash(root))}"
@@ -111,7 +111,7 @@ def create_mini_repo(
         f"    def test_one(self):\n        {body}\n",
         encoding="utf-8",
     )
-    return root / "software/site", tests_dir
+    return root / Domain.SITE, tests_dir
 
 
 def build_site_fixture(
