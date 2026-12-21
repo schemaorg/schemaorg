@@ -434,8 +434,9 @@ class TestRenderers(unittest.TestCase):
                 ':Text a :DataType, rdfs:Class ; rdfs:label "Text" .\n'
                 ':PronounceableText a rdfs:Class ; rdfs:label "PronounceableText" ; rdfs:subClassOf :Text .\n'
                 ':textValue a rdf:Property ; rdfs:label "textValue" ; :domainIncludes :PronounceableText ; :rangeIncludes :Text .\n'
+                ':ViaForeign a rdfs:Class ; rdfs:label "ViaForeign" .\n'
                 ':ForeignChild a rdfs:Class ; rdfs:label "ForeignChild" ; rdfs:subClassOf :Thing, void:Dataset .\n'
-                'void:Dataset a rdfs:Class ; rdfs:label "Dataset" .\n'
+                'void:Dataset a rdfs:Class ; rdfs:label "Dataset" ; rdfs:subClassOf :ViaForeign .\n'
             ),
             format="turtle",
         )
@@ -450,12 +451,25 @@ class TestRenderers(unittest.TestCase):
         shex = json.loads(shapes.shex())
         shex_by_id = {s["id"]: s for s in shex["shapes"]}
         self.assertFalse(any("void" in sid for sid in shex_by_id))
-        fc_extends = shex_by_id["http://schema.org/validation#ValidSchemaForeignChild"]["shapeExpr"]["extends"]
-        self.assertEqual(fc_extends, ["http://schema.org/validation#ValidSchemaThing"])
+        fc_obj = shex_by_id["http://schema.org/validation#ValidSchemaForeignChild"]["shapeExpr"]
+        self.assertEqual(fc_obj["extends"], ["http://schema.org/validation#ValidSchemaThing"])
+        self.assertEqual(
+            fc_obj["expression"]["valueExpr"]["values"],
+            ["http://schema.org/ForeignChild", "http://schema.org/Thing"],
+        )
         pt_decl = shex_by_id["http://schema.org/validation#ValidSchemaPronounceableText"]
         self.assertEqual(pt_decl["shapeExpr"]["type"], "ShapeOr")
         pt_obj = next(e for e in pt_decl["shapeExpr"]["shapeExprs"] if e["type"] == "Shape")
         self.assertNotIn("extends", pt_obj)
+        pt_type_tc = next(
+            tc
+            for tc in pt_obj["expression"]["expressions"]
+            if tc["predicate"] == str(rdflib.RDF.type)
+        )
+        self.assertEqual(
+            pt_type_tc["valueExpr"]["values"],
+            ["http://schema.org/PronounceableText"],
+        )
 
     def testTreeAndCsvEdgeCases(self) -> None:
         g = rdflib.Graph(bind_namespaces="none")

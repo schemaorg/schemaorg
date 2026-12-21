@@ -166,9 +166,24 @@ class ShapesRenderer:
                 node["valueExpr"] = {"type": "ShapeOr", "shapeExprs": prop_range}
             return node
 
+        ext_parents = {
+            k: [x for x in v if x in SCHEMA and x not in datatypes]
+            for k, v in subclass_of.items()
+        }
+
+        def ext_ancestors(term: URIRef) -> set[URIRef]:
+            seen: set[URIRef] = set()
+            stack = list(ext_parents.get(term, ()))
+            while stack:
+                cur = stack.pop()
+                if cur != term and cur not in seen:
+                    seen.add(cur)
+                    stack.extend(ext_parents.get(cur, ()))
+            return seen
+
         def _object_shape(shape: URIRef) -> dict[str, Any]:
             props = domain_includes.get(shape, ())
-            allowed_types = sorted([*self._ancestors(shape), shape], key=str)
+            allowed_types = sorted([*ext_ancestors(shape), shape], key=str)
             type_expr: dict[str, Any] = {
                 "type": "TripleConstraint",
                 "predicate": RDF.type,
@@ -190,11 +205,7 @@ class ShapesRenderer:
                 "extra": [RDF.type],
             }
             if parents := sorted(
-                (
-                    _shape_uri(x)
-                    for x in subclass_of.get(shape, ())
-                    if x in SCHEMA and x not in datatypes
-                ),
+                (_shape_uri(x) for x in ext_parents.get(shape, ())),
                 key=str,
             ):
                 expr["extends"] = parents
