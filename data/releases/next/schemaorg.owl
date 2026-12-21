@@ -139,6 +139,12 @@ See also &lt;a href="https://blog.schema.org/2014/04/16/announcing-schema-org-ac
 		<rdfs:subClassOf rdf:resource="https://schema.org/Article" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/AdvertiserContentArticle" />
 	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/AgentSkill">
+		<rdfs:comment xml:lang="en">A packaged set of instructions, optionally with scripts, reference material and other resources, that an AI agent can load to perform a kind of task, for example as defined by the &lt;a href="https://agentskills.io/specification"&gt;Agent Skills specification&lt;/a&gt;. The &lt;a class="localLink" href="/description"&gt;description&lt;/a&gt; says what the skill does and when to use it; the instructions themselves can be given with &lt;a class="localLink" href="/text"&gt;text&lt;/a&gt;, and bundled files with &lt;a class="localLink" href="/hasPart"&gt;hasPart&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">AgentSkill</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/AgentSkill" />
+	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/AggregateOffer">
 		<rdfs:comment xml:lang="en">When a single product is associated with multiple offers (for example, the same pair of shoes is offered by different merchants), then AggregateOffer can be used.&lt;br/&gt;&lt;br/&gt;
 
@@ -2621,6 +2627,7 @@ See also the &lt;a href="/docs/hotels.html"&gt;dedicated document on the use of 
 		<rdfs:comment xml:lang="en">A tool used (but not consumed) when performing instructions for how to achieve a result.</rdfs:comment>
 		<rdfs:label xml:lang="en">HowToTool</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/HowToItem" />
+		<rdfs:subClassOf rdf:resource="https://schema.org/Tool" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/HowToTool" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/HyperToc">
@@ -3847,6 +3854,12 @@ Usage guidelines:&lt;br/&gt;&lt;br/&gt;
 		<rdfs:label xml:lang="en">NutritionInformation</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/StructuredValue" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/NutritionInformation" />
+	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/OKFDocument">
+		<rdfs:comment xml:lang="en">A concept document in the &lt;a href="https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md"&gt;Open Knowledge Format&lt;/a&gt; (OKF): a document that records curated knowledge about a thing or idea, such as a dataset, a table, an API, a metric or a business process, written to be read by both people and AI agents. The OKF concept type is given with &lt;a class="localLink" href="/additionalType"&gt;additionalType&lt;/a&gt; and the thing described with &lt;a class="localLink" href="/about"&gt;about&lt;/a&gt;. The document typically states what it &lt;a class="localLink" href="/isBasedOn"&gt;isBasedOn&lt;/a&gt;, who wrote and who checked it (&lt;a class="localLink" href="/author"&gt;author&lt;/a&gt;, &lt;a class="localLink" href="/verification"&gt;verification&lt;/a&gt;), and how long it remains current (&lt;a class="localLink" href="/expires"&gt;expires&lt;/a&gt;). The OKF bundle it belongs to can be given with &lt;a class="localLink" href="/isPartOf"&gt;isPartOf&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">OKFDocument</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/OKFDocument" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/Observation">
 		<rdfs:comment xml:lang="en">Instances of the class &lt;a class="localLink" href="/Observation"&gt;Observation&lt;/a&gt; are used to specify observations about an entity at a particular time. The principal properties of an &lt;a class="localLink" href="/Observation"&gt;Observation&lt;/a&gt; are &lt;a class="localLink" href="/observationAbout"&gt;observationAbout&lt;/a&gt;, &lt;a class="localLink" href="/measuredProperty"&gt;measuredProperty&lt;/a&gt;, &lt;a class="localLink" href="/statType"&gt;statType&lt;/a&gt;, [[value] and &lt;a class="localLink" href="/observationDate"&gt;observationDate&lt;/a&gt;  and &lt;a class="localLink" href="/measuredProperty"&gt;measuredProperty&lt;/a&gt;. Some but not all Observations represent a &lt;a class="localLink" href="/QuantitativeValue"&gt;QuantitativeValue&lt;/a&gt;. Quantitative observations can be about a &lt;a class="localLink" href="/StatisticalVariable"&gt;StatisticalVariable&lt;/a&gt;, which is an abstract specification about which we can make observations that are grounded at a particular location and time.&lt;br/&gt;&lt;br/&gt;
@@ -5344,6 +5357,13 @@ Related actions:&lt;br/&gt;&lt;br/&gt;
 		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/SoftwareSourceCode" />
 	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/SoftwareTool">
+		<rdfs:comment xml:lang="en">A named operation that software, such as an AI agent, can invoke with structured input to obtain a result or cause an effect. Examples include a tool exposed by a &lt;a href="https://modelcontextprotocol.io/"&gt;Model Context Protocol&lt;/a&gt; server or by a web page, a function in an API, or a sanctioned computation such as a parameterized query. Its input and output are described with &lt;a class="localLink" href="/inputSchema"&gt;inputSchema&lt;/a&gt; and &lt;a class="localLink" href="/outputSchema"&gt;outputSchema&lt;/a&gt;; its code, when published, can be given with &lt;a class="localLink" href="/hasPart"&gt;hasPart&lt;/a&gt; as &lt;a class="localLink" href="/SoftwareSourceCode"&gt;SoftwareSourceCode&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">SoftwareTool</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork" />
+		<rdfs:subClassOf rdf:resource="https://schema.org/Tool" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/SoftwareTool" />
+	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/SolveMathAction">
 		<rdfs:comment xml:lang="en">The action that takes in a math expression and directs users to a page potentially capable of solving/simplifying that expression.</rdfs:comment>
 		<rdfs:label xml:lang="en">SolveMathAction</rdfs:label>
@@ -5767,6 +5787,12 @@ Note: This type is for information about actual reservations, e.g. in confirmati
 		<rdfs:label xml:lang="en">TireShop</rdfs:label>
 		<rdfs:subClassOf rdf:resource="https://schema.org/Store" />
 		<rdfs:isDefinedBy rdf:resource="https://schema.org/TireShop" />
+	</owl:Class>
+	<owl:Class rdf:about="https://schema.org/Tool">
+		<rdfs:comment xml:lang="en">An object, device or piece of software used (but not consumed) to perform a task or action, for example a pen, a hammer, or an operation offered by a web service. A tool can be the &lt;a class="localLink" href="/instrument"&gt;instrument&lt;/a&gt; of an &lt;a class="localLink" href="/Action"&gt;Action&lt;/a&gt; or a &lt;a class="localLink" href="/tool"&gt;tool&lt;/a&gt; used in a &lt;a class="localLink" href="/HowTo"&gt;HowTo&lt;/a&gt;.</rdfs:comment>
+		<rdfs:label xml:lang="en">Tool</rdfs:label>
+		<rdfs:subClassOf rdf:resource="https://schema.org/Thing" />
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/Tool" />
 	</owl:Class>
 	<owl:Class rdf:about="https://schema.org/TouristAttraction">
 		<rdfs:comment xml:lang="en">A tourist attraction.  In principle any Thing can be a &lt;a class="localLink" href="/TouristAttraction"&gt;TouristAttraction&lt;/a&gt;, from a &lt;a class="localLink" href="/Mountain"&gt;Mountain&lt;/a&gt; and &lt;a class="localLink" href="/LandmarksOrHistoricalBuildings"&gt;LandmarksOrHistoricalBuildings&lt;/a&gt; to a &lt;a class="localLink" href="/LocalBusiness"&gt;LocalBusiness&lt;/a&gt;.  This Type can be used on its own to describe a general &lt;a class="localLink" href="/TouristAttraction"&gt;TouristAttraction&lt;/a&gt;, or be used as an &lt;a class="localLink" href="/additionalType"&gt;additionalType&lt;/a&gt; to add tourist attraction properties to any other type.  (See examples below)</rdfs:comment>
@@ -7512,6 +7538,7 @@ Note: Publishers should be aware that applications designed to use specific sche
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
@@ -9315,6 +9342,7 @@ ASINs are most commonly encoded as text strings, but the [asin] property support
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
@@ -9660,6 +9688,31 @@ ASINs are most commonly encoded as text strings, but the [asin] property support
 			</owl:Class>
 		</rdfs:range>
 	</owl:DatatypeProperty>
+	<owl:ObjectProperty rdf:about="https://schema.org/availableTool">
+		<rdfs:comment xml:lang="en">A &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; that this service, application, website or web page makes available for invocation, for example a tool exposed by a Model Context Protocol server, or by a web page to agents acting in a browser.</rdfs:comment>
+		<rdfs:label xml:lang="en">availableTool</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/availableTool" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Service" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
+					<owl:Class rdf:about="https://schema.org/WebPage" />
+					<owl:Class rdf:about="https://schema.org/WebSite" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
+					<owl:Class rdf:about="https://schema.org/Text" />
+					<owl:Class rdf:about="https://schema.org/URL" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:ObjectProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/award">
 		<rdfs:comment xml:lang="en">An award won by or for this item.</rdfs:comment>
 		<rdfs:label xml:lang="en">award</rdfs:label>
@@ -13576,6 +13629,7 @@ In the case of products, the country of origin of the product. The exact interpr
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
 					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
@@ -18053,6 +18107,7 @@ Typical unit code(s): CMQ for cubic centimeter, LTR for liters, INQ for cubic in
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
+					<owl:Class rdf:about="https://schema.org/WebAPI" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -22458,6 +22513,27 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 			</owl:Class>
 		</rdfs:range>
 	</owl:ObjectProperty>
+	<owl:ObjectProperty rdf:about="https://schema.org/inputSchema">
+		<rdfs:comment xml:lang="en">A &lt;a href="https://json-schema.org/"&gt;JSON Schema&lt;/a&gt; describing the input accepted by a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt;, given inline as text or by URL.</rdfs:comment>
+		<rdfs:label xml:lang="en">inputSchema</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/inputSchema" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/Text" />
+					<owl:Class rdf:about="https://schema.org/URL" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:ObjectProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/insertion">
 		<rdfs:comment xml:lang="en">The place of attachment of a muscle, or what the muscle moves.</rdfs:comment>
 		<rdfs:label xml:lang="en">insertion</rdfs:label>
@@ -22928,6 +23004,25 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 			</owl:Class>
 		</rdfs:range>
 	</owl:ObjectProperty>
+	<owl:DatatypeProperty rdf:about="https://schema.org/isDestructive">
+		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; may delete or overwrite existing data, as opposed to only adding to it.</rdfs:comment>
+		<rdfs:label xml:lang="en">isDestructive</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isDestructive" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Boolean" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:DatatypeProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/isEncodedByBioChemEntity">
 		<rdfs:comment xml:lang="en">Another BioChemEntity encoding by this one.</rdfs:comment>
 		<rdfs:label xml:lang="en">isEncodedByBioChemEntity</rdfs:label>
@@ -22980,6 +23075,25 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/Order" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Boolean" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:DatatypeProperty>
+	<owl:DatatypeProperty rdf:about="https://schema.org/isIdempotent">
+		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; repeatedly with the same input has no effect beyond that of the first invocation.</rdfs:comment>
+		<rdfs:label xml:lang="en">isIdempotent</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isIdempotent" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -23079,6 +23193,25 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 			</owl:Class>
 		</rdfs:range>
 	</owl:ObjectProperty>
+	<owl:DatatypeProperty rdf:about="https://schema.org/isOpenWorld">
+		<rdfs:comment xml:lang="en">Indicates whether a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; interacts with an open set of external entities, such as the Web, rather than a closed, well-defined domain.</rdfs:comment>
+		<rdfs:label xml:lang="en">isOpenWorld</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isOpenWorld" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Boolean" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:DatatypeProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/isPartOf">
 		<rdfs:comment xml:lang="en">Indicates an item, &lt;a class="localLink" href="/Product"&gt;Product&lt;/a&gt;, or &lt;a class="localLink" href="/CreativeWork"&gt;CreativeWork&lt;/a&gt; that this item, &lt;a class="localLink" href="/Product"&gt;Product&lt;/a&gt;, or &lt;a class="localLink" href="/CreativeWork"&gt;CreativeWork&lt;/a&gt; (in some sense) is part of, such as a member of a coordinated set or collection.</rdfs:comment>
 		<rdfs:label xml:lang="en">isPartOf</rdfs:label>
@@ -23158,6 +23291,25 @@ See also &lt;a class="localLink" href="/eligibleRegion"&gt;eligibleRegion&lt;/a&
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/DietarySupplement" />
 					<owl:Class rdf:about="https://schema.org/Drug" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Boolean" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:DatatypeProperty>
+	<owl:DatatypeProperty rdf:about="https://schema.org/isReadOnly">
+		<rdfs:comment xml:lang="en">Indicates whether invoking a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt; leaves its environment unchanged.</rdfs:comment>
+		<rdfs:label xml:lang="en">isReadOnly</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/isReadOnly" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -24045,6 +24197,7 @@ Note: The order of elements in your mark-up is not sufficient for indicating the
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Place" />
 					<owl:Class rdf:about="https://schema.org/Product" />
+					<owl:Class rdf:about="https://schema.org/Service" />
 				</owl:unionOf>
 			</owl:Class>
 		</rdfs:domain>
@@ -28849,6 +29002,27 @@ Note: for historical reasons, any textual label and formal code provided as a li
 			</owl:Class>
 		</rdfs:range>
 	</owl:ObjectProperty>
+	<owl:ObjectProperty rdf:about="https://schema.org/outputSchema">
+		<rdfs:comment xml:lang="en">A &lt;a href="https://json-schema.org/"&gt;JSON Schema&lt;/a&gt; describing the output returned by a &lt;a class="localLink" href="/SoftwareTool"&gt;SoftwareTool&lt;/a&gt;, given inline as text or by URL.</rdfs:comment>
+		<rdfs:label xml:lang="en">outputSchema</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/outputSchema" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/SoftwareTool" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/Text" />
+					<owl:Class rdf:about="https://schema.org/URL" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:ObjectProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/overdosage">
 		<rdfs:comment xml:lang="en">Any information related to overdose on a drug, including signs or symptoms, treatments, contact information for emergency response.</rdfs:comment>
 		<rdfs:label xml:lang="en">overdosage</rdfs:label>
@@ -33407,6 +33581,28 @@ Usage guidelines:&lt;br/&gt;&lt;br/&gt;
 			</owl:Class>
 		</rdfs:range>
 	</owl:DatatypeProperty>
+	<owl:ObjectProperty rdf:about="https://schema.org/representativeQuery">
+		<rdfs:comment xml:lang="en">An example of a natural-language request or question that this item can satisfy, such as a question a dataset answers or a task a tool or service performs. Used by search engines and AI agents to match requests to resources. Repeat the property for multiple examples.</rdfs:comment>
+		<rdfs:label xml:lang="en">representativeQuery</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/representativeQuery" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/CreativeWork" />
+					<owl:Class rdf:about="https://schema.org/Service" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/Text" />
+					<owl:Class rdf:about="https://schema.org/URL" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:ObjectProperty>
 	<owl:ObjectProperty rdf:about="https://schema.org/requiredCollateral">
 		<rdfs:comment xml:lang="en">Assets required to secure loan or credit repayments. It may take form of third party pledge, goods, financial instruments (cash, securities, etc.)</rdfs:comment>
 		<rdfs:label xml:lang="en">requiredCollateral</rdfs:label>
@@ -36001,6 +36197,7 @@ Typical unit code(s): C62 for persons.</rdfs:comment>
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/AgentSkill" />
 					<owl:Class rdf:about="https://schema.org/SoftwareApplication" />
 				</owl:unionOf>
 			</owl:Class>
@@ -38471,6 +38668,7 @@ Typical unit code(s): KGM for kilogram, LBR for pound&lt;br/&gt;&lt;br/&gt;
 		<rdfs:domain>
 			<owl:Class>
 				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/AgentSkill" />
 					<owl:Class rdf:about="https://schema.org/HowTo" />
 					<owl:Class rdf:about="https://schema.org/HowToDirection" />
 				</owl:unionOf>
@@ -38482,6 +38680,7 @@ Typical unit code(s): KGM for kilogram, LBR for pound&lt;br/&gt;&lt;br/&gt;
 					<owl:Class rdf:about="https://schema.org/HowToTool" />
 					<owl:Class rdf:about="https://schema.org/Role" />
 					<owl:Class rdf:about="https://schema.org/Text" />
+					<owl:Class rdf:about="https://schema.org/Tool" />
 					<owl:Class rdf:about="https://schema.org/URL" />
 				</owl:unionOf>
 			</owl:Class>
@@ -40285,6 +40484,28 @@ Typical unit code(s): C62 for persons.</rdfs:comment>
 				<owl:unionOf rdf:parseType="Collection">
 					<owl:Class rdf:about="https://schema.org/Organization" />
 					<owl:Class rdf:about="https://schema.org/Person" />
+					<owl:Class rdf:about="https://schema.org/Role" />
+					<owl:Class rdf:about="https://schema.org/Text" />
+					<owl:Class rdf:about="https://schema.org/URL" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:range>
+	</owl:ObjectProperty>
+	<owl:ObjectProperty rdf:about="https://schema.org/verification">
+		<rdfs:comment xml:lang="en">A check of this creative work's content against its sources or subject, recording who or what performed the check (as the &lt;a class="localLink" href="/agent"&gt;agent&lt;/a&gt;) and when (as the &lt;a class="localLink" href="/endTime"&gt;endTime&lt;/a&gt;).</rdfs:comment>
+		<rdfs:label xml:lang="en">verification</rdfs:label>
+		<rdfs:isDefinedBy rdf:resource="https://pending.schema.org/verification" />
+		<rdfs:domain>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/CreativeWork" />
+				</owl:unionOf>
+			</owl:Class>
+		</rdfs:domain>
+		<rdfs:range>
+			<owl:Class>
+				<owl:unionOf rdf:parseType="Collection">
+					<owl:Class rdf:about="https://schema.org/CheckAction" />
 					<owl:Class rdf:about="https://schema.org/Role" />
 					<owl:Class rdf:about="https://schema.org/Text" />
 					<owl:Class rdf:about="https://schema.org/URL" />
