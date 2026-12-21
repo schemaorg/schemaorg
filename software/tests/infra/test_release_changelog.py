@@ -15,7 +15,7 @@ from schemaorg.release.changelog import (
     render_default_row,
 )
 from schemaorg.release.git_repo import GitRepo
-from schemaorg.tasks.compare_vocabulary import VocabularyDiffReport
+from schemaorg.tasks.compare_vocabulary import TermDiff, VocabularyDiffReport
 
 
 class TestReleaseChangelog(unittest.TestCase):
@@ -179,8 +179,9 @@ class TestReleaseChangelog(unittest.TestCase):
             previous_count=3028,
             added=("https://schema.org/JainDiet",),
             dropped=(),
-            changed_count=1,
-            formatted_report="\n".join(f"line {i}" for i in range(130)),
+            changed=tuple(
+                TermDiff(f"https://schema.org/Term{i}") for i in range(130)
+            ),
         )
         data = ChangelogData(
             previous_version="30.1",
@@ -199,7 +200,7 @@ class TestReleaseChangelog(unittest.TestCase):
         self.assertIn("Vocabulary Term Diff", brief)
         self.assertIn("https://schema.org/JainDiet", brief)
         # Vocab diff is not truncated.
-        self.assertIn("line 129", brief_lines)
+        self.assertIn("  - https://schema.org/Term129", brief_lines)
         self.assertIn("## Instructions", brief)
         # All data files appear untruncated on their own line before Note / next bullet.
         self.assertIn(f"  Files: {', '.join(seven_files)}", brief_lines)

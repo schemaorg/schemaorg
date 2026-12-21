@@ -249,7 +249,7 @@ def _render_release_summary(
     diff = data.vocab_diff
     vocab_line = (
         f"+{len(diff.added)} added, -{len(diff.dropped)} dropped, "
-        f"{diff.changed_count} changed"
+        f"{len(diff.changed)} changed"
         if diff is not None
         else "skipped"
     )

@@ -8,12 +8,73 @@ from collections.abc import Sequence
 import logging
 import sys
 
+from rdflib import Graph, URIRef
+from rdflib.term import Node
+
 from schemaorg import constants
 from schemaorg.layout import InputLayout
 from schemaorg.progress import LogProgressReporter
-from schemaorg.tasks.compare_vocabulary import CompareVocabularyTask
+from schemaorg.tasks.compare_vocabulary import (
+    CompareVocabularyTask,
+    VocabularyDiffReport,
+)
 
 log: logging.Logger = logging.getLogger(__name__)
+
+
+def _format_predicate(qname_graph: Graph, pred: Node) -> str:
+    if not isinstance(pred, URIRef):
+        return str(pred)
+    try:
+        prefix, _, local = qname_graph.namespace_manager.compute_qname(
+            pred, generate=False
+        )
+        return f"{prefix}:{local}" if prefix else local
+    except (KeyError, ValueError):
+        return str(pred)
+
+
+def format_diff_report(
+    report: VocabularyDiffReport,
+    *,
+    show_names: bool = False,
+    show_triples: bool = False,
+) -> str:
+    """Render a VocabularyDiffReport as CLI text."""
+    lines = [
+        f"Current terms count {report.current_count}",
+        f"Previous terms Count {report.previous_count}",
+        "==========   Terms  ================",
+        f"Dropped terms {len(report.dropped)}",
+    ]
+    if show_names:
+        lines.extend(f"   Dropped term {t}" for t in report.dropped)
+    lines.append(f"New terms {len(report.added)}")
+    if show_names:
+        lines.extend(f"   New term {t}" for t in report.added)
+    lines.append(f"Changed terms {len(report.changed)}")
+
+    if show_names or show_triples:
+        qname_graph: Graph | None = None
+        if show_triples:
+            qname_graph = Graph(bind_namespaces="none")
+            for prefix, ns_uri in report.namespaces:
+                qname_graph.bind(prefix, ns_uri, override=True, replace=True)
+            # Fallback bindings for prefix-less archive inputs (.nt / .nq).
+            for fb_prefix, fb_uri in Graph().namespaces():
+                qname_graph.bind(fb_prefix, fb_uri, override=False)
+        for entry in report.changed:
+            lines.append(f"   Changed term: {entry.term}")
+            if qname_graph is not None:
+                for s, p, o in entry.added:
+                    lines.append(
+                        f"       New:     {s} {_format_predicate(qname_graph, p)} {o}"
+                    )
+                for s, p, o in entry.dropped:
+                    lines.append(
+                        f"       Dropped: {s} {_format_predicate(qname_graph, p)} {o}"
+                    )
+    return "\n".join(lines) + "\n"
 
 
 def _parse_bool_arg(value: str | bool) -> bool:
@@ -83,11 +144,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         current_spec=args.current,
         exclude_layers=args.exclude,
         include_layers=args.include,
-        show_names=args.names,
-        show_triples=args.triples,
         progress=LogProgressReporter(logger=log, log_steps=False),
     ).run()
-    sys.stdout.write(report.formatted_report)
+    sys.stdout.write(
+        format_diff_report(
+            report, show_names=args.names, show_triples=args.triples
+        )
+    )
 
 
 if __name__ == "__main__":
