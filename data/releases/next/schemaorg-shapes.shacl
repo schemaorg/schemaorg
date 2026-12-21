@@ -8266,7 +8266,7 @@
             sh:path schema:reviews ],
         [ sh:or ( [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
             sh:path schema:schemaVersion ],
-        [ sh:or ( [ sh:node :ValidSchemaDate ] [ sh:node :ValidSchemaText ] ) ;
+        [ sh:or ( [ sh:node :ValidSchemaDate ] [ sh:node :ValidSchemaDateTime ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:sdDatePublished ],
         [ sh:or ( [ sh:node :ValidSchemaCreativeWork ] [ sh:node :ValidSchemaText ] [ sh:node :ValidSchemaURL ] ) ;
             sh:path schema:sdLicense ],
