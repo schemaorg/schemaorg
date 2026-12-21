@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 import warnings
 
 from pyshacl.errors import ShapeRecursionWarning  # type: ignore[import-untyped]
@@ -114,9 +115,19 @@ class ValidateExampleTests(unittest.TestCase):
         self.assertTrue(result.conforms, "vacuously true, not inspected")
 
     def testMalformedInputIsReportedNotRaised(self) -> None:
-        result = self.validate("malformed", "{ this is not json")
-        self.assertIsNotNone(result.error)
-        self.assertFalse(result.conforms)
+        for payload in ("{ this is not json", '{"@context": 123}'):
+            with self.subTest(payload=payload):
+                result = self.validate("malformed", payload)
+                self.assertIsNotNone(result.error)
+                self.assertFalse(result.conforms)
+
+    def testInternalValidatorErrorPropagates(self) -> None:
+        with patch(
+            "schemaorg.tasks.validate_examples.Validator.run",
+            side_effect=RuntimeError("pyshacl boom"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "pyshacl boom"):
+                self.validate("good", self.GOOD)
 
     def testNameIsCarriedThrough(self) -> None:
         self.assertEqual(self.validate("some-key", self.GOOD).name, "some-key")
@@ -441,6 +452,28 @@ class ValidateExampleTests(unittest.TestCase):
             and str(w.message) == "other-warning"
         ]
         self.assertEqual(len(user_warnings), 1)
+
+    def testInternalValidatorErrorIncludesExampleKeyNote(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            releases, version = self._write_temp_releases(Path(tmp))
+            boom_example = FakeExample(
+                "eg-boom",
+                '{"@context": "http://schema.org/", "@type": "Person", "name": "A"}',
+            )
+            with (
+                patch(
+                    "schemaorg.tasks.validate_examples.Validator.run",
+                    side_effect=RuntimeError("pyshacl boom"),
+                ),
+                self.assertRaises(RuntimeError) as ctx,
+            ):
+                ValidateExamplesTask(
+                    releases=releases,
+                    version=version.next(),
+                    examples=(boom_example,),
+                    progress=NullProgressReporter(),
+                ).run()
+        self.assertIn("While validating example eg-boom", ctx.exception.__notes__)
 
 
 if __name__ == "__main__":

@@ -68,13 +68,12 @@ class _TestLogHandler(logging.Handler):
     def __init__(
         self,
         test_id: str,
-        buffer: io.StringIO,
         passthrough: list[logging.Handler],
         passthrough_level: int,
     ) -> None:
         super().__init__()
         self._test_id: str = test_id
-        self._buffer: io.StringIO = buffer
+        self._buffer: io.StringIO = io.StringIO()
         self._passthrough: list[logging.Handler] = passthrough
         self._passthrough_level: int = passthrough_level
         self._formatter: logging.Formatter = logging.Formatter(
@@ -90,6 +89,39 @@ class _TestLogHandler(logging.Handler):
             for handler in self._passthrough:
                 handler.handle(tagged)
 
+    def clear(self) -> None:
+        self._buffer = io.StringIO()
+
+    def take(self) -> str:
+        logs = self._buffer.getvalue()
+        self._buffer = io.StringIO()
+        return logs
+
+
+class _TestLogCapture:
+    """Owns the active root-logger swap and handler for one running test."""
+
+    def __init__(self, test_id: str) -> None:
+        self._root: logging.Logger = logging.getLogger()
+        self._saved_handlers: list[logging.Handler] = list(self._root.handlers)
+        self._saved_level: int = self._root.level
+        capture_level = min(self._saved_level, logging.INFO)
+        passthrough = self._saved_handlers or (
+            [logging.lastResort] if logging.lastResort is not None else []
+        )
+        self.handler: _TestLogHandler = _TestLogHandler(
+            test_id=test_id,
+            passthrough=passthrough,
+            passthrough_level=max(logging.WARNING, self._saved_level),
+        )
+        self.handler.setLevel(capture_level)
+        self._root.setLevel(capture_level)
+        self._root.handlers = [self.handler]
+
+    def stop(self) -> None:
+        self._root.handlers = self._saved_handlers
+        self._root.setLevel(self._saved_level)
+
 
 class _CollectingTestResult(unittest.TestResult):
     """Collects picklable outcomes and tags WARNING+ logs with test ID."""
@@ -97,53 +129,37 @@ class _CollectingTestResult(unittest.TestResult):
     def __init__(self) -> None:
         super().__init__()
         self.test_ids: list[str] = []
-        self._log_buffer: io.StringIO = io.StringIO()
-        self._saved_root_handlers: list[logging.Handler] = []
-        self._saved_root_level: int = logging.WARNING
+        self._active_capture: _TestLogCapture | None = None
 
     def startTest(self, test: unittest.TestCase) -> None:
         super().startTest(test)
         test_id = test.id()
         self.test_ids.append(test_id)
-        self._log_buffer = io.StringIO()
-        root = logging.getLogger()
-        self._saved_root_handlers = list(root.handlers)
-        self._saved_root_level = root.level
-        capture_level = min(self._saved_root_level, logging.INFO)
-        passthrough = self._saved_root_handlers or (
-            [logging.lastResort] if logging.lastResort is not None else []
-        )
-        handler = _TestLogHandler(
-            test_id=test_id,
-            buffer=self._log_buffer,
-            passthrough=passthrough,
-            passthrough_level=max(logging.WARNING, self._saved_root_level),
-        )
-        handler.setLevel(capture_level)
-        root.setLevel(capture_level)
-        root.handlers = [handler]
+        if self._active_capture is not None:
+            self._active_capture.stop()
+        self._active_capture = _TestLogCapture(test_id)
 
     def stopTest(self, test: unittest.TestCase) -> None:
-        root = logging.getLogger()
-        root.handlers = self._saved_root_handlers
-        root.setLevel(self._saved_root_level)
-        self._log_buffer = io.StringIO()
+        if self._active_capture is not None:
+            self._active_capture.stop()
+            self._active_capture = None
         super().stopTest(test)
 
     def _clear_log_buffer(self) -> None:
-        self._log_buffer.seek(0)
-        self._log_buffer.truncate(0)
+        if self._active_capture is not None:
+            self._active_capture.handler.clear()
 
     def _append_captured_logs(
         self, entries: list[tuple[unittest.TestCase, str]]
     ) -> None:
-        logs = self._log_buffer.getvalue()
+        if self._active_capture is None:
+            return
+        logs = self._active_capture.handler.take()
         if logs and entries:
             case, tb = entries[-1]
             if not logs.endswith("\n"):
                 logs += "\n"
             entries[-1] = (case, f"{tb}\nCaptured logs:\n{logs}")
-        self._clear_log_buffer()
 
     def addError(self, test: unittest.TestCase, err: Any) -> None:
         super().addError(test, err)
@@ -153,20 +169,23 @@ class _CollectingTestResult(unittest.TestResult):
         super().addFailure(test, err)
         self._append_captured_logs(self.failures)
 
+    def addSkip(self, test: unittest.TestCase, reason: str) -> None:
+        super().addSkip(test, reason)
+        self._clear_log_buffer()
+
     def addSubTest(
         self,
         test: unittest.TestCase,
         subtest: unittest.TestCase,
         err: Any,
     ) -> None:
+        failures_before = len(self.failures)
+        errors_before = len(self.errors)
         super().addSubTest(test, subtest, err)
-        if err is not None:
-            target = (
-                self.failures
-                if issubclass(err[0], test.failureException)
-                else self.errors
-            )
-            self._append_captured_logs(target)
+        if len(self.failures) > failures_before:
+            self._append_captured_logs(self.failures)
+        elif len(self.errors) > errors_before:
+            self._append_captured_logs(self.errors)
         else:
             self._clear_log_buffer()
 
