@@ -184,7 +184,7 @@ class Vocabulary:
         t = self.term(uri)
         if not t or not t.isPartOf:
             return "core"
-        return SdoUri(t.isPartOf[0]).layer()
+        return SdoUri(t.isPartOf[0]).layer() or "core"
 
     def enumeration_parents(self, term: EnumerationValue) -> Tuple[URIRef, ...]:
         return tuple(

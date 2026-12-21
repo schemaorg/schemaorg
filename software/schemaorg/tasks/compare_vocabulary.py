@@ -166,7 +166,7 @@ def _filter_layers(
     for s, p, o in graph:
         if isinstance(p, URIRef) and SdoUri(p).uri == SDO.isPartOf:
             layer = SdoUri(o).layer()
-            if layer != "core":
+            if layer is not None and layer != "core":
                 layers_by_subject.setdefault(s, set()).add(layer)
 
     filtered = Graph(bind_namespaces="none")

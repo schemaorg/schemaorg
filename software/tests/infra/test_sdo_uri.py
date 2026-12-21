@@ -24,6 +24,7 @@ class TestSdoUri(unittest.TestCase):
         self.assertFalse(wrapped.is_sdo())
         self.assertEqual(str(wrapped), str(bnode))
         self.assertEqual(wrapped.term_name(), str(bnode))
+        self.assertIsNone(wrapped.layer())
         self.assertFalse(wrapped.is_retired())
         with self.assertRaises(ValueError):
             _ = wrapped.uri
@@ -39,6 +40,7 @@ class TestSdoUri(unittest.TestCase):
             self.assertFalse(wrapped.is_sdo())
             self.assertEqual(str(wrapped), raw)
             self.assertEqual(wrapped.term_name(), raw)
+            self.assertIsNone(wrapped.layer())
             self.assertFalse(wrapped.is_retired())
             with self.assertRaises(ValueError):
                 _ = wrapped.uri
@@ -48,11 +50,13 @@ class TestSdoUri(unittest.TestCase):
     def test_external_uri_preserved(self) -> None:
         ext = SdoUri("http://xmlns.com/foaf/0.1/Person")
         self.assertFalse(ext.is_sdo())
+        self.assertIsNone(ext.layer())
         self.assertEqual(ext.uri, URIRef("http://xmlns.com/foaf/0.1/Person"))
         self.assertEqual(str(ext), "http://xmlns.com/foaf/0.1/Person")
 
         file_uri = SdoUri("file:///tmp/comics.rdfa")
         self.assertFalse(file_uri.is_sdo())
+        self.assertIsNone(file_uri.layer())
         self.assertEqual(str(file_uri), "file:///tmp/comics.rdfa")
 
     def test_bare_term_name(self) -> None:

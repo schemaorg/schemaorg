@@ -69,7 +69,9 @@ class SdoUri:
             return self._parsed.path.removeprefix("/")
         return self._parsed.geturl()
 
-    def layer(self) -> str:
+    def layer(self) -> str | None:
+        if not self.is_sdo():
+            return None
         host = self._parsed.hostname or ""
         suffix = f".{SCHEMA_URL.hostname}"
         if host.endswith(suffix):
