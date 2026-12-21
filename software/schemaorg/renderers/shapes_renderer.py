@@ -15,11 +15,10 @@ from rdflib.term import Node
 
 from schemaorg import constants
 from schemaorg.renderers.postprocess import graph_layers, protocol_swap
-from schemaorg.sdo_uri import SCHEMA_URL
+from schemaorg.sdo_uri import SDO_HTTP as SCHEMA
 from util.sort_dict import sort_dict
 
 # Shapes target the http://schema.org/ namespace to match @vocab in JSON-LD context.
-SCHEMA: Namespace = Namespace(SCHEMA_URL._replace(scheme="http").geturl())
 BASE: Namespace = Namespace(f"{SCHEMA}validation#")
 SHACL: Namespace = Namespace("http://www.w3.org/ns/shacl#")
 PREFIX: str = "ValidSchema"
@@ -100,7 +99,7 @@ class ShapesRenderer:
             (
                 s
                 for s in source.subjects(RDF.type, RDFS.Class)
-                if isinstance(s, URIRef)
+                if isinstance(s, URIRef) and s in SCHEMA
             ),
             key=str,
         )
@@ -135,6 +134,18 @@ class ShapesRenderer:
             self._ancestor_cache[shape] = sorted(seen, key=str)
         return self._ancestor_cache[shape]
 
+    def _structured_datatype_subs(
+        self,
+    ) -> tuple[set[URIRef], dict[URIRef, list[URIRef]]]:
+        _, datatypes, domain_includes, _, _ = self._index
+        structured = {s for s in datatypes if domain_includes.get(s)}
+        subs: dict[URIRef, list[URIRef]] = defaultdict(list)
+        for sub in sorted(structured, key=str):
+            for anc in self._ancestors(sub):
+                if anc in datatypes:
+                    subs[anc].append(sub)
+        return structured, subs
+
     def shex(self) -> str:
         shapes, datatypes, domain_includes, range_includes, subclass_of = self._index
 
@@ -146,7 +157,7 @@ class ShapesRenderer:
                 "max": -1,
             }
             prop_range = sorted(
-                (_shape_uri(x) for x in range_includes.get(prop, ())),
+                (_shape_uri(x) for x in range_includes.get(prop, ()) if x in SCHEMA),
                 key=str,
             )
             if len(prop_range) == 1:
@@ -155,40 +166,73 @@ class ShapesRenderer:
                 node["valueExpr"] = {"type": "ShapeOr", "shapeExprs": prop_range}
             return node
 
+        ext_parents = {
+            k: [x for x in v if x in SCHEMA and x not in datatypes]
+            for k, v in subclass_of.items()
+        }
+
+        def ext_ancestors(term: URIRef) -> set[URIRef]:
+            seen: set[URIRef] = set()
+            stack = list(ext_parents.get(term, ()))
+            while stack:
+                cur = stack.pop()
+                if cur != term and cur not in seen:
+                    seen.add(cur)
+                    stack.extend(ext_parents.get(cur, ()))
+            return seen
+
+        def _object_shape(shape: URIRef) -> dict[str, Any]:
+            props = domain_includes.get(shape, ())
+            allowed_types = sorted([*ext_ancestors(shape), shape], key=str)
+            type_expr: dict[str, Any] = {
+                "type": "TripleConstraint",
+                "predicate": RDF.type,
+                "valueExpr": {"type": "NodeConstraint", "values": allowed_types},
+            }
+            expr: dict[str, Any] = {
+                "type": "Shape",
+                "expression": (
+                    {
+                        "type": "EachOf",
+                        "expressions": [
+                            type_expr,
+                            *(shex_prop(p) for p in props),
+                        ],
+                    }
+                    if props
+                    else type_expr
+                ),
+                "extra": [RDF.type],
+            }
+            if parents := sorted(
+                (_shape_uri(x) for x in ext_parents.get(shape, ())),
+                key=str,
+            ):
+                expr["extends"] = parents
+            return expr
+
+        structured_datatypes, structured_subs = self._structured_datatype_subs()
+
         def shex_shape(shape: URIRef) -> dict[str, Any]:
             if shape in datatypes:
-                expr: dict[str, Any] = {
+                lit_expr: dict[str, Any] = {
                     "type": "NodeConstraint",
                     "nodeKind": "literal",
                 }
+                if shape in structured_datatypes:
+                    expr: dict[str, Any] = {
+                        "type": "ShapeOr",
+                        "shapeExprs": [lit_expr, _object_shape(shape)],
+                    }
+                elif subs := structured_subs.get(shape):
+                    expr = {
+                        "type": "ShapeOr",
+                        "shapeExprs": [lit_expr, *(_shape_uri(s) for s in subs)],
+                    }
+                else:
+                    expr = lit_expr
             else:
-                props = domain_includes.get(shape, ())
-                allowed_types = sorted([*self._ancestors(shape), shape], key=str)
-                type_expr: dict[str, Any] = {
-                    "type": "TripleConstraint",
-                    "predicate": RDF.type,
-                    "valueExpr": {"type": "NodeConstraint", "values": allowed_types},
-                }
-                expr = {
-                    "type": "Shape",
-                    "expression": (
-                        {
-                            "type": "EachOf",
-                            "expressions": [
-                                type_expr,
-                                *(shex_prop(p) for p in props),
-                            ],
-                        }
-                        if props
-                        else type_expr
-                    ),
-                    "extra": [RDF.type],
-                }
-                if parents := sorted(
-                    (_shape_uri(x) for x in subclass_of.get(shape, ())),
-                    key=str,
-                ):
-                    expr["extends"] = parents
+                expr = _object_shape(shape)
 
             return {"type": "ShapeDecl", "id": _shape_uri(shape), "shapeExpr": expr}
 
@@ -205,23 +249,43 @@ class ShapesRenderer:
         dest.bind("schema", SCHEMA)
         dest.bind("", BASE)
 
+        _, structured_subs = self._structured_datatype_subs()
+
         for shape in shapes:
             node = _shape_uri(shape)
             dest.add((node, RDF.type, SHACL.NodeShape))
             dest.add((node, SHACL.targetClass, shape))
-            if shape in datatypes:
-                dest.add((node, SHACL.nodeKind, SHACL.IRIOrLiteral))
+            props = domain_includes.get(shape, ())
+            if shape in datatypes and not props:
+                if subs := structured_subs.get(shape):
+                    or_node = _bnode("or", shape, SHACL.nodeKind)
+                    or_collection = Collection(dest, or_node)
+                    dest.add((node, SHACL["or"], or_node))
+                    lit_node = _bnode("t", shape, SHACL.nodeKind, SHACL.IRIOrLiteral)
+                    dest.add((lit_node, SHACL.nodeKind, SHACL.IRIOrLiteral))
+                    or_collection.append(lit_node)
+                    for sub in subs:
+                        sub_node = _bnode("t", shape, SHACL.nodeKind, sub)
+                        dest.add((sub_node, SHACL["class"], sub))
+                        or_collection.append(sub_node)
+                else:
+                    dest.add((node, SHACL.nodeKind, SHACL.IRIOrLiteral))
                 continue
 
-            dest.add((node, SHACL.nodeKind, SHACL.BlankNodeOrIRI))
-            for prop in domain_includes.get(shape, ()):
+            if shape not in datatypes:
+                dest.add((node, SHACL.nodeKind, SHACL.BlankNodeOrIRI))
+            for prop in props:
                 prop_node = _bnode("prop", shape, prop)
                 dest.add((node, SHACL.property, prop_node))
                 dest.add((prop_node, SHACL.path, prop))
                 # Schema.org allows Text on every property ("Role or Text" pattern).
                 prop_range = sorted(
                     {
-                        *(_shape_uri(x) for x in range_includes.get(prop, ())),
+                        *(
+                            _shape_uri(x)
+                            for x in range_includes.get(prop, ())
+                            if x in SCHEMA
+                        ),
                         valid_text,
                     },
                     key=str,

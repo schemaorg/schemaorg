@@ -1,38 +1,7 @@
 @prefix : <http://schema.org/validation#> .
-@prefix bibo: <http://purl.org/ontology/bibo/> .
-@prefix cmns-cls: <https://www.omg.org/spec/Commons/Classifiers/> .
-@prefix cmns-col: <https://www.omg.org/spec/Commons/Collections/> .
-@prefix cmns-dt: <https://www.omg.org/spec/Commons/DatesAndTimes/> .
-@prefix cmns-ge: <https://www.omg.org/spec/Commons/GeopoliticalEntities/> .
-@prefix cmns-loc: <https://www.omg.org/spec/Commons/Locations/> .
-@prefix dcat: <http://www.w3.org/ns/dcat#> .
-@prefix dctype: <http://purl.org/dc/dcmitype/> .
-@prefix fibo-be-corp-corp: <https://spec.edmcouncil.org/fibo/ontology/BE/Corporations/Corporations/> .
-@prefix fibo-be-le-cb: <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/CorporateBodies/> .
-@prefix fibo-be-nfp-nfp: <https://spec.edmcouncil.org/fibo/ontology/BE/NotForProfitOrganizations/NotForProfitOrganizations/> .
-@prefix fibo-fbc-pas-fpas: <https://spec.edmcouncil.org/fibo/ontology/FBC/ProductsAndServices/FinancialProductsAndServices/> .
-@prefix fibo-fnd-agr-ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> .
-@prefix fibo-fnd-arr-doc: <https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Documents/> .
-@prefix fibo-fnd-dt-oc: <https://spec.edmcouncil.org/fibo/ontology/FND/DatesAndTimes/Occurrences/> .
-@prefix fibo-fnd-org-org: <https://spec.edmcouncil.org/fibo/ontology/FND/Organizations/Organizations/> .
-@prefix fibo-fnd-pas-pas: <https://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/> .
-@prefix fibo-fnd-plc-adr: <https://spec.edmcouncil.org/fibo/ontology/FND/Places/Addresses/> .
-@prefix fibo-fnd-plc-loc: <https://spec.edmcouncil.org/fibo/ontology/FND/Places/Locations/> .
-@prefix fibo-pay-ps-ps: <https://spec.edmcouncil.org/fibo/ontology/PAY/PaymentServices/PaymentServices/> .
-@prefix foaf: <http://xmlns.com/foaf/0.1/> .
-@prefix gs1: <https://ref.gs1.org/voc/> .
-@prefix hydra: <http://www.w3.org/ns/hydra/core#> .
-@prefix lcc-cr: <https://www.omg.org/spec/LCC/Countries/CountryRepresentation/> .
-@prefix lrmoo: <http://iflastandards.info/ns/lrm/lrmoo/> .
-@prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix sarif: <http://sarif.info/> .
 @prefix schema: <http://schema.org/> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
-@prefix snomed: <http://purl.bioontology.org/ontology/SNOMEDCT/> .
-@prefix unece: <http://unece.org/vocab#> .
-@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
-@prefix void: <http://rdfs.org/ns/void#> .
 
 :ValidSchema3DModel a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -2589,7 +2558,14 @@
     sh:targetClass schema:Project .
 
 :ValidSchemaPronounceableText a sh:NodeShape ;
-    sh:nodeKind sh:IRIOrLiteral ;
+    sh:property [ sh:or ( [ sh:node :ValidSchemaLanguage ] [ sh:node :ValidSchemaText ] ) ;
+            sh:path schema:inLanguage ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:phoneticText ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:speechToTextMarkup ],
+        [ sh:node :ValidSchemaText ;
+            sh:path schema:textValue ] ;
     sh:targetClass schema:PronounceableText .
 
 :ValidSchemaPropertyValueSpecification a sh:NodeShape ;
@@ -3737,306 +3713,6 @@
 :ValidSchemaZoo a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:targetClass schema:Zoo .
-
-<http://schema.org/validation#ValidSchemahttp://iflastandards.info/ns/lrm/lrmoo/F31_Performance> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass lrmoo:F31_Performance .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/105590001> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:105590001 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/116154003> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:116154003 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/277132007> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:277132007 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/387713003> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:387713003 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/410942007> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:410942007 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/50731006> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:50731006 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/51114001> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:51114001 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.bioontology.org/ontology/SNOMEDCT/63653004> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass snomed:63653004 .
-
-<http://schema.org/validation#ValidSchemahttp://purl.org/dc/dcmitype/Dataset> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dctype:Dataset .
-
-<http://schema.org/validation#ValidSchemahttp://purl.org/dc/dcmitype/Event> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dctype:Event .
-
-<http://schema.org/validation#ValidSchemahttp://purl.org/dc/dcmitype/Image> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dctype:Image .
-
-<http://schema.org/validation#ValidSchemahttp://purl.org/dc/dcmitype/Text> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dctype:Text .
-
-<http://schema.org/validation#ValidSchemahttp://purl.org/ontology/bibo/Issue> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass bibo:Issue .
-
-<http://schema.org/validation#ValidSchemahttp://purl.org/ontology/bibo/Periodical> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass bibo:Periodical .
-
-<http://schema.org/validation#ValidSchemahttp://rdfs.org/ns/void#Dataset> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass void:Dataset .
-
-<http://schema.org/validation#ValidSchemahttp://sarif.info/Result> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass sarif:Result .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#BrandName> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:BrandName .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#Country> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:Country .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#ElectronicDocument> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:ElectronicDocument .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#FinancialCard> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:FinancialCard .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#GeographicalCoordinate> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:GeographicalCoordinate .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#Invoice> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:Invoice .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#LineTradeAgreement> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:LineTradeAgreement .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#Offer> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:Offer .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#Order> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:Order .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#PaymentMeans> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:PaymentMeans .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#RequestForQuotation> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:RequestForQuotation .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#SpecifiedCertificate> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:SpecifiedCertificate .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#SpecifiedTradeProduct> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:SpecifiedTradeProduct .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#TradeAddress> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:TradeAddress .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#TradeProduct> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:TradeProduct .
-
-<http://schema.org/validation#ValidSchemahttp://unece.org/vocab#TransportMethod> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass unece:TransportMethod .
-
-<http://schema.org/validation#ValidSchemahttp://www.w3.org/2006/vcard/ns#VCard> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass vcard:VCard .
-
-<http://schema.org/validation#ValidSchemahttp://www.w3.org/ns/dcat#Catalog> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dcat:Catalog .
-
-<http://schema.org/validation#ValidSchemahttp://www.w3.org/ns/dcat#Dataset> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dcat:Dataset .
-
-<http://schema.org/validation#ValidSchemahttp://www.w3.org/ns/dcat#Distribution> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass dcat:Distribution .
-
-<http://schema.org/validation#ValidSchemahttp://www.w3.org/ns/hydra/core#Error> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass hydra:Error .
-
-<http://schema.org/validation#ValidSchemahttp://www.w3.org/ns/prov#InstantaneousEvent> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass prov:InstantaneousEvent .
-
-<http://schema.org/validation#ValidSchemahttp://xmlns.com/foaf/0.1/Person> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass foaf:Person .
-
-<http://schema.org/validation#ValidSchemahttps://ref.gs1.org/voc/CertificationDetails> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass gs1:CertificationDetails .
-
-<http://schema.org/validation#ValidSchemahttps://ref.gs1.org/voc/ContactPoint> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass gs1:ContactPoint .
-
-<http://schema.org/validation#ValidSchemahttps://ref.gs1.org/voc/Country> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass gs1:Country .
-
-<http://schema.org/validation#ValidSchemahttps://ref.gs1.org/voc/Organization> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass gs1:Organization .
-
-<http://schema.org/validation#ValidSchemahttps://ref.gs1.org/voc/PostalAddress> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass gs1:PostalAddress .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/BE/Corporations/Corporations/Corporation> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-be-corp-corp:Corporation .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/CorporateBodies/CooperativeSociety> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-be-le-cb:CooperativeSociety .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/BE/NotForProfitOrganizations/NotForProfitOrganizations/NonGovernmentalOrganization> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-be-nfp-nfp:NonGovernmentalOrganization .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FBC/ProductsAndServices/FinancialProductsAndServices/BankAccount> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fbc-pas-fpas:BankAccount .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FBC/ProductsAndServices/FinancialProductsAndServices/PaymentMechanism> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fbc-pas-fpas:PaymentMechanism .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/MutualContractualAgreement> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-agr-ctr:MutualContractualAgreement .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Documents/Certificate> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-arr-doc:Certificate .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Documents/Document> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-arr-doc:Document .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Documents/LegalDocument> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-arr-doc:LegalDocument .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/DatesAndTimes/Occurrences/Occurrence> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-dt-oc:Occurrence .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Organizations/Organizations/ContactPoint> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-org-org:ContactPoint .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Organizations/Organizations/Organization> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-org-org:Organization .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Places/Addresses/PostalAddress> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-plc-adr:PostalAddress .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/Places/Locations/Municipality> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-plc-loc:Municipality .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/Offer> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-pas-pas:Offer .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/Price> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-pas-pas:Price .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/Product> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-fnd-pas-pas:Product .
-
-<http://schema.org/validation#ValidSchemahttps://spec.edmcouncil.org/fibo/ontology/PAY/PaymentServices/PaymentServices/PaymentService> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass fibo-pay-ps-ps:PaymentService .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/Classifiers/Classifier> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-cls:Classifier .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/Collections/Collection> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-col:Collection .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/DatesAndTimes/Date> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-dt:Date .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/DatesAndTimes/DateTime> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-dt:DateTime .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/DatesAndTimes/Duration> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-dt:Duration .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/GeopoliticalEntities/GeopoliticalEntity> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-ge:GeopoliticalEntity .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/GeopoliticalEntities/Subdivision> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-ge:Subdivision .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/Locations/Address> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-loc:Address .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/Locations/GeographicCoordinate> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-loc:GeographicCoordinate .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/Commons/Locations/Location> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass cmns-loc:Location .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/LCC/Countries/CountryRepresentation/Continent> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass lcc-cr:Continent .
-
-<http://schema.org/validation#ValidSchemahttps://www.omg.org/spec/LCC/Countries/CountryRepresentation/Country> a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass lcc-cr:Country .
 
 :ValidSchemaAccommodation a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -7660,10 +7336,6 @@
     sh:nodeKind sh:IRIOrLiteral ;
     sh:targetClass schema:Distance .
 
-:ValidSchemaLanguage a sh:NodeShape ;
-    sh:nodeKind sh:BlankNodeOrIRI ;
-    sh:targetClass schema:Language .
-
 :ValidSchemaGeoShape a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
     sh:property [ sh:or ( [ sh:node :ValidSchemaCountry ] [ sh:node :ValidSchemaText ] ) ;
@@ -7707,6 +7379,10 @@
         [ sh:or ( [ sh:node :ValidSchemaGeospatialGeometry ] [ sh:node :ValidSchemaPlace ] [ sh:node :ValidSchemaText ] ) ;
             sh:path schema:geoWithin ] ;
     sh:targetClass schema:GeospatialGeometry .
+
+:ValidSchemaLanguage a sh:NodeShape ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:targetClass schema:Language .
 
 :ValidSchemaEvent a sh:NodeShape ;
     sh:nodeKind sh:BlankNodeOrIRI ;
@@ -8763,6 +8439,6 @@
     sh:targetClass schema:URL .
 
 :ValidSchemaText a sh:NodeShape ;
-    sh:nodeKind sh:IRIOrLiteral ;
+    sh:or ( [ sh:nodeKind sh:IRIOrLiteral ] [ sh:class schema:PronounceableText ] ) ;
     sh:targetClass schema:Text .
 

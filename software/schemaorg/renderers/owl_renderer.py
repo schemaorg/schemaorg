@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 from xml.etree import ElementTree
@@ -200,7 +201,6 @@ class OwlRenderer:
         children: list[ElementTree.Element] = []
         domains: set[str] = set()
         ranges: list[str] = []
-        datatype_only = True
         ext: str | None = None
 
         for p, o in self._sorted_predicate_objects(uri):
@@ -242,13 +242,12 @@ class OwlRenderer:
                 domains.add(str(o))
             elif p == SDO.rangeIncludes:
                 ranges.append(str(o))
-                if str(o) not in DATATYPES:
-                    datatype_only = False
             elif p == SDO.isPartOf:
                 ext = str(o)
 
         children.append(_defined_by(uri, ext))
 
+        datatype_only = bool(ranges) and all(r in DATATYPES for r in ranges)
         if not datatype_only:
             ranges.extend(r for r in sorted(DEFAULTRANGES) if r not in ranges)
         if domains:
@@ -261,19 +260,26 @@ class OwlRenderer:
         prop.extend(children)
 
     def _add_enums(self, dom: ElementTree.Element) -> None:
-        pairs = sorted({
-            (str(enum), str(parent))
-            for parent in self.graph.subjects(RDFS.subClassOf, SDO.Enumeration)
-            for enum in self.graph.subjects(RDFS.subClassOf, parent)
-        })
-        for enum_uri, parent_uri in pairs:
-            self._add_named_individual(dom, enum_uri, parent=parent_uri)
+        enum_classes = {
+            SDO.Enumeration,
+            *self.graph.transitive_subjects(RDFS.subClassOf, SDO.Enumeration),
+        }
+        parents_by_ind: dict[str, set[str]] = defaultdict(set)
+        for enum_cls in enum_classes:
+            for ind in self.graph.subjects(RDF.type, enum_cls):
+                if not SdoUri(ind).is_sdo() or (ind, RDF.type, RDFS.Class) in self.graph:
+                    continue
+                parents_by_ind[str(ind)].add(str(enum_cls))
+        for ind_uri in sorted(parents_by_ind):
+            self._add_named_individual(
+                dom, ind_uri, rdf_types=sorted(parents_by_ind[ind_uri])
+            )
 
     def _add_named_individual(
         self,
         dom: ElementTree.Element,
         individual: str,
-        parent: str | None = None,
+        rdf_types: Iterable[str] = (),
     ) -> None:
         typ = ElementTree.SubElement(
             dom, "owl:NamedIndividual", {"rdf:about": individual}
@@ -294,7 +300,7 @@ class OwlRenderer:
                 ext = str(o)
 
         typ.append(_defined_by(individual, ext))
-        if parent:
+        for parent in rdf_types:
             ElementTree.SubElement(
-                typ, "rdfs:subClassOf", {"rdf:resource": parent}
+                typ, "rdf:type", {"rdf:resource": parent}
             )
