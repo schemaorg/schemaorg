@@ -7,7 +7,7 @@ import shlex
 
 
 def _quote_message(message: str) -> str:
-    if any(ch in message for ch in ('"', "$", "`", "\\", "\n")):
+    if any(ch in message for ch in '"$`\\\n!'):
         return shlex.quote(message)
     return f'"{message}"'
 
@@ -18,8 +18,13 @@ class GitTutor:
     @staticmethod
     def commit(files: Sequence[str], message: str) -> tuple[str, str]:
         """Return human-readable git add / git commit commands for files."""
+        if not files:
+            raise ValueError("files must not be empty")
         paths = " ".join(shlex.quote(path) for path in files)
-        return (f"git add {paths}", f"git commit -m {_quote_message(message)}")
+        return (
+            f"git add -- {paths}",
+            f"git commit -m {_quote_message(message)} --only -- {paths}",
+        )
 
     @staticmethod
     def push_branch(branch: str, remote: str = "origin") -> str:
@@ -44,6 +49,8 @@ class GitTutor:
         files: Sequence[str], extra_unstage: Sequence[str] = ()
     ) -> str:
         """Return human-readable git reset && git checkout command."""
+        if not files:
+            raise ValueError("files must not be empty")
         unstage = " ".join(shlex.quote(path) for path in (*files, *extra_unstage))
         checkout = " ".join(shlex.quote(path) for path in files)
         return f"git reset --quiet HEAD -- {unstage} && git checkout -- {checkout}"
@@ -71,7 +78,7 @@ class GitTutor:
         )
         if remote:
             cmd += (
-                f" && git push {shlex.quote(remote)} "
-                f"--delete {shlex.quote(branch)}"
+                f" && git push --delete -- {shlex.quote(remote)} "
+                f"{shlex.quote(f'refs/heads/{branch}')}"
             )
         return cmd
