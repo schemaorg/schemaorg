@@ -156,9 +156,11 @@ def build_site_fixture(
         (data_dir / "examples.txt").write_text(examples_txt, encoding="utf-8")
 
     if stats_json is not None:
-        stats_dir = input_layout.dir(Domain.PUBLIC_STATS) / "commoncrawl"
+        stats_dir = (
+            input_layout.dir(Domain.PUBLIC_STATS) / "commoncrawl/2026/09"
+        )
         stats_dir.mkdir(parents=True, exist_ok=True)
-        (stats_dir / "stats_2026_09.json").write_text(
+        (stats_dir / "data_2026_09.json").write_text(
             json.dumps(stats_json), encoding="utf-8"
         )
 

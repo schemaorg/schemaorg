@@ -112,8 +112,8 @@ def _build_mini_git_repo(repo_dir: Path) -> GitRepo:
     repo.run(["add", "software/note.txt"])
     repo.run(["commit", "-m", "Improve build script (#5002)"])
 
-    (repo_dir / "data/public_stats/google").mkdir(parents=True)
-    (repo_dir / "data/public_stats/google/2026_11.json").write_text(
+    (repo_dir / "data/public_stats/google/2026/11").mkdir(parents=True)
+    (repo_dir / "data/public_stats/google/2026/11/data_2026_11.json").write_text(
         '[{"Name": "https://schema.org/Widget", "Domain Bucket": "< 1K"}]\n',
         encoding="utf-8",
     )
