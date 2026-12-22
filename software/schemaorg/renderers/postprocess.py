@@ -17,9 +17,10 @@ def graph_layers(graph: rdflib.Graph) -> frozenset[str]:
     return frozenset({
         "core",
         *(
-            SdoUri(o).layer()
+            layer
             for o in graph.objects(None, SDO.isPartOf)
-            if isinstance(o, rdflib.URIRef) and SdoUri(o).is_sdo()
+            if isinstance(o, rdflib.URIRef)
+            and (layer := SdoUri(o).layer()) is not None
         ),
     })
 
