@@ -83,6 +83,35 @@ class GitRepo:
         """Return the current local branch name, or None when HEAD is detached."""
         return self._stdout_or_none(["symbolic-ref", "--short", "HEAD"])
 
+    def remote_url(self, remote: str = "origin") -> str | None:
+        """Return the configured URL for remote, or None if remote does not exist."""
+        return self._stdout_or_none(["remote", "get-url", "--", remote])
+
+    def local_branches(self, pattern: str | None = None) -> tuple[str, ...]:
+        """Return sorted local branch names matching optional glob pattern."""
+        ref_pattern = f"refs/heads/{pattern}" if pattern else "refs/heads"
+        out = self.run(
+            ["for-each-ref", "--format=%(refname:short)", ref_pattern]
+        ).stdout
+        return tuple(line for line in out.splitlines() if line)
+
+    def local_tags(self, pattern: str | None = None) -> tuple[str, ...]:
+        """Return sorted local tag names matching optional glob pattern."""
+        args = ["tag", "--list"]
+        if pattern is not None:
+            args.extend(["--", pattern])
+        out = self.run(args).stdout
+        return tuple(line for line in out.splitlines() if line)
+
+    def has_cherry_pick_head(self) -> bool:
+        """Return True when a cherry-pick is currently in progress."""
+        return (
+            self._stdout_or_none(
+                ["rev-parse", "--verify", "--quiet", "CHERRY_PICK_HEAD"]
+            )
+            is not None
+        )
+
     def dirty_tracked_files(self) -> list[str]:
         """Return git status porcelain lines for modified tracked files."""
         proc = self.run(["status", "--porcelain", "--untracked-files=no"])
