@@ -1,16 +1,18 @@
 from __future__ import annotations
 
+from functools import partial
 import json
 import logging
 from pathlib import Path
 import tempfile
+from types import MappingProxyType
 import unittest
 from unittest.mock import patch
 
 import rdflib
 from schemaorg.graph_loader import split_release_graphs
 from schemaorg.layout import Domain, InputLayout, OutputLayout, Releases, Scope
-from schemaorg.model import SDO, VocabularyLoader
+from schemaorg.model import SDO, Vocabulary, VocabularyLoader
 from schemaorg.progress import LogProgressReporter, NullProgressReporter
 from schemaorg.renderers import (
     CountsRenderer,
@@ -31,6 +33,7 @@ from schemaorg.site_bundle import SiteBundle
 from schemaorg.tasks.export_release_files import (
     Artifact,
     ExportReleaseFilesTask,
+    _warm_shared_renderers,
     plan_release_unscoped,
     plan_scoped,
     write_artifacts,
@@ -357,19 +360,38 @@ class TestRenderers(unittest.TestCase):
 
     def testCountsRenderer(self) -> None:
         renderer = CountsRenderer(self.vocab, VersionItem("30.1", "2026-09-16"))
+        self.assertIsInstance(renderer.counts, MappingProxyType)
         self.assertEqual(renderer.counts["Property"], 1)
         self.assertEqual(renderer.counts["schemaorgversion"], "30.1")
         self.assertIn(renderer.json(), renderer.jsonp())
 
+    def testTermCountsWithoutDataType(self) -> None:
+        empty = Vocabulary().term_counts()
+        self.assertEqual(empty["Type"], 0)
+        self.assertEqual(empty["All"], 0)
+
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ":Thing a rdfs:Class .\n"
+            ),
+            format="turtle",
+        )
+        single = VocabularyLoader(g).load().term_counts()
+        self.assertEqual(single["Type"], 1)
+        self.assertEqual(single["All"], 1)
+
     def testOwlRendererHandlesNextWithoutDate(self) -> None:
         dated = OwlRenderer(
-            self.all_graph, VersionItem("30.1", "2026-09-16")
+            self.vocab, VersionItem("30.1", "2026-09-16")
         ).render()
         self.assertIn("released: 2026-09-16", dated)
         self.assertIn("dcterms:modified", dated)
         self.assertIn('href="/Thing"', dated)
 
-        unreleased = OwlRenderer(self.all_graph, VersionItem("next")).render()
+        unreleased = OwlRenderer(self.vocab, VersionItem("next")).render()
         self.assertIn("Generated from Schema.org version: next", unreleased)
         self.assertNotIn("released:", unreleased)
         self.assertNotIn("None", unreleased)
@@ -386,15 +408,47 @@ class TestRenderers(unittest.TestCase):
                 ':Boolean a :DataType, rdfs:Class ; rdfs:label "Boolean" .\n'
                 ':True a :Boolean ; rdfs:label "True" .\n'
                 ':False a :Boolean ; rdfs:label "False" .\n'
+                ':SubBool a rdfs:Class ; rdfs:subClassOf :Boolean ; rdfs:label "SubBool" .\n'
+                ':Maybe a :SubBool ; rdfs:label "Maybe" .\n'
             ),
             format="turtle",
         )
-        owl = OwlRenderer(g, VersionItem("next")).render()
+        owl = OwlRenderer(VocabularyLoader(g).load(), VersionItem("next")).render()
         self.assertIn(
             '<owl:NamedIndividual rdf:about="https://schema.org/False">', owl
         )
         self.assertIn(
             '<owl:NamedIndividual rdf:about="https://schema.org/True">', owl
+        )
+        self.assertIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/Maybe">', owl
+        )
+        self.assertNotIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/SubBool">', owl
+        )
+
+    def testOwlRendererUsesVocabularyLayerAndExcludesEnumProperties(self) -> None:
+        g = rdflib.Graph(bind_namespaces="none")
+        g.parse(
+            data=(
+                "@prefix : <https://schema.org/> .\n"
+                "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                ":Enumeration a rdfs:Class .\n"
+                ":EnumA a rdfs:Class ; rdfs:subClassOf :Enumeration .\n"
+                ":RetiredPending a rdfs:Class ; "
+                ":isPartOf <https://attic.schema.org>, <https://pending.schema.org> .\n"
+                ":propEnum a rdf:Property, :EnumA .\n"
+            ),
+            format="turtle",
+        )
+        owl = OwlRenderer(VocabularyLoader(g).load(), VersionItem("next")).render()
+        self.assertIn(
+            '<rdfs:isDefinedBy rdf:resource="https://attic.schema.org/RetiredPending" />',
+            owl,
+        )
+        self.assertNotIn(
+            '<owl:NamedIndividual rdf:about="https://schema.org/propEnum">', owl
         )
 
     def testOwlEnumsAndRangelessProperty(self) -> None:
@@ -414,7 +468,7 @@ class TestRenderers(unittest.TestCase):
             ),
             format="turtle",
         )
-        owl = OwlRenderer(g, VersionItem("next")).render()
+        owl = OwlRenderer(VocabularyLoader(g).load(), VersionItem("next")).render()
         self.assertIn('<owl:NamedIndividual rdf:about="https://schema.org/DualVal">', owl)
         self.assertIn('<rdf:type rdf:resource="https://schema.org/EnumA" />', owl)
         self.assertIn('<rdf:type rdf:resource="https://schema.org/EnumB" />', owl)
@@ -862,6 +916,44 @@ class TestPlan(unittest.TestCase):
                     progress=NullProgressReporter(),
                 ).run()
             self.assertFalse((missing_site / "docs").exists())
+
+    def testWarmPopulatesRendererCachesAndSkipsSingleUseRenderers(self) -> None:
+        graph = _fixture_graph()
+        vocab = VocabularyLoader(graph).load()
+        rdf = RdfRenderer(graph)
+        csv = CsvRenderer(vocab)
+        shapes = ShapesRenderer(graph)
+
+        rdf.warm()
+        csv.warm()
+        shapes.warm()
+        self.assertIn("canonical", rdf.__dict__)
+        self.assertIn("_rows", csv.__dict__)
+        self.assertIn("http_graph", shapes.__dict__)
+        self.assertIn("_index", shapes.__dict__)
+        self.assertTrue(shapes._ancestor_cache)
+
+        class _Recorder:
+            def __init__(self) -> None:
+                self.warmed = 0
+
+            def warm(self) -> None:
+                self.warmed += 1
+
+            def render(self, fmt: str = "") -> str:
+                return fmt
+
+        shared = _Recorder()
+        single = _Recorder()
+        dummy = Path("unused")
+        same_partial = partial(single.render, "ttl")
+        _warm_shared_renderers([
+            [Artifact("a", dummy, shared.render)],
+            [Artifact("b", dummy, partial(shared.render, "x"))],
+            [Artifact("c", dummy, same_partial), Artifact("d", dummy, same_partial)],
+        ])
+        self.assertEqual(shared.warmed, 1)
+        self.assertEqual(single.warmed, 0)
 
 
 if __name__ == "__main__":

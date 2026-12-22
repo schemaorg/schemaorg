@@ -29,7 +29,7 @@
   <!-- Breadcrumb display of term inheritance -->
     <div class="superPaths" itemscope itemtype="https://schema.org/BreadcrumbList">
     {% for superPath in term.superPaths %}
-        {% for super in superPath.ids %}
+        {% for super in superPath %}
             {% if term.termType == "Property" %}
                 {% if not loop.first %}
                     {% if loop.index == 2 %} &gt; {% elif loop.index == 3 %} :: {% else %} : {% endif %}

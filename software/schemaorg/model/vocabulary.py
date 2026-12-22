@@ -190,3 +190,27 @@ class Vocabulary:
         return tuple(
             sorted((rt for rt in term.rdf_types if rt in self.enumerations), key=str)
         )
+
+    def term_counts(self) -> Dict[str, int]:
+        """Return term counts by kind."""
+        dt_roots = (self.datatypes.keys() & self.types.keys()) - {SDO.DataType}
+        dt_classes = {
+            u
+            for u in self.types
+            if u in dt_roots or not dt_roots.isdisjoint(self.ancestors.get(u, ()))
+        }
+        properties = len(self.properties)
+        enums = len(self.enumerations)
+        enumvals = len(self.enum_values)
+        datatypes = len(dt_classes) + len(self.datatypes.keys() - self.types.keys())
+        types = len(
+            self.types.keys() - self.enumerations - dt_classes - {SDO.DataType}
+        )
+        return {
+            "Type": types,
+            "Property": properties,
+            "Datatype": datatypes,
+            "Enumeration": enums,
+            "Enumerationvalue": enumvals,
+            "All": types + properties + datatypes + enums + enumvals,
+        }

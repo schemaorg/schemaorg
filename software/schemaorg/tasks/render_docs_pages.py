@@ -12,7 +12,6 @@ from typing import Any
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, OutputLayout
 from schemaorg.progress import ProgressReporter
-from schemaorg.renderers import CountsRenderer
 from schemaorg.site_bundle import SiteBundle
 from schemaorg.tasks.export_term_list import format_term_lines
 from schemaorg.template_renderer import TemplateRenderer
@@ -138,10 +137,9 @@ class RenderDocsPagesTask:
         target = self.bundle.target_version
 
         if page == "Schemas":
-            counts = CountsRenderer(cat.vocab, target).counts
             return renderer.render(
                 "docs/Schemas.j2",
-                {"title": "Schemas", "termcounts": counts},
+                {"title": "Schemas", "termcounts": cat.vocab.term_counts()},
             )
         if page == "Full":
             listings = [

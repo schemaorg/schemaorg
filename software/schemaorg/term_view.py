@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 import enum
 import functools
-from typing import Any
+from typing import TypeVar
 
 import rdflib
 from rdflib import URIRef
@@ -35,17 +35,6 @@ class TermKind(enum.StrEnum):
     ENUMERATION = "Enumeration"
     ENUMERATIONVALUE = "Enumerationvalue"
     REFERENCE = "Reference"
-
-
-class TermSeq(tuple[Any, ...]):
-    """Tuple of TermView/ReferenceView items exposing a convenience .ids tuple."""
-
-    def __new__(cls, items: Iterable[Any] = ()) -> TermSeq:
-        return super().__new__(cls, items)
-
-    @property
-    def ids(self) -> tuple[str, ...]:
-        return tuple(x.id if hasattr(x, "id") else str(x) for x in self)
 
 
 @dataclass(frozen=True)
@@ -133,7 +122,7 @@ class TermView:
         return self._catalog.collaborators.for_term(self._term)
 
     @functools.cached_property
-    def supers(self) -> TermSeq:
+    def supers(self) -> TermSeq[TermView | ReferenceView]:
         raw = sorted(
             getattr(self._term, "supers", ()),
             key=lambda u: SdoUri(u).term_name(),
@@ -141,13 +130,13 @@ class TermView:
         return self._catalog.views_or_refs(raw)
 
     @functools.cached_property
-    def subs(self) -> TermSeq:
+    def subs(self) -> TermSeq[TermView]:
         return self._catalog.views(
             self._catalog.vocab.subs.get(self._term.uri, ())
         )
 
     @functools.cached_property
-    def equivalents(self) -> TermSeq:
+    def equivalents(self) -> TermSeq[TermView | ReferenceView]:
         raw = sorted(
             getattr(self._term, "equivalents", ()),
             key=lambda u: self._catalog.prefixed_id(str(u)),
@@ -155,37 +144,37 @@ class TermView:
         return self._catalog.views_or_refs(raw)
 
     @functools.cached_property
-    def properties(self) -> TermSeq:
+    def properties(self) -> TermSeq[TermView]:
         return self._catalog.views(
             self._catalog.vocab.declared_properties.get(self._term.uri, ())
         )
 
     @functools.cached_property
-    def allproperties(self) -> TermSeq:
+    def allproperties(self) -> TermSeq[TermView]:
         return self._catalog.views(
             self._catalog.vocab.all_properties.get(self._term.uri, ())
         )
 
     @functools.cached_property
-    def expectedTypeFor(self) -> TermSeq:
+    def expectedTypeFor(self) -> TermSeq[TermView]:
         return self._catalog.views(
             self._catalog.vocab.expected_type_for.get(self._term.uri, ())
         )
 
     @functools.cached_property
-    def enumerationMembers(self) -> TermSeq:
+    def enumerationMembers(self) -> TermSeq[TermView]:
         return self._catalog.views(
             self._catalog.vocab.enumeration_members.get(self._term.uri, ())
         )
 
     @functools.cached_property
-    def domainIncludes(self) -> TermSeq:
+    def domainIncludes(self) -> TermSeq[TermView]:
         if not isinstance(self._term, SchemaProperty):
             return TermSeq()
         return self._catalog.views(self._term.domainIncludes)
 
     @functools.cached_property
-    def rangeIncludes(self) -> TermSeq:
+    def rangeIncludes(self) -> TermSeq[TermView]:
         if not isinstance(self._term, SchemaProperty):
             return TermSeq()
         return self._catalog.views(self._term.rangeIncludes)
@@ -197,7 +186,7 @@ class TermView:
         return self._catalog.get(self._term.inverseOf[0])
 
     @functools.cached_property
-    def enumerationParents(self) -> TermSeq:
+    def enumerationParents(self) -> TermSeq[TermView]:
         if not isinstance(self._term, EnumerationValue):
             return TermSeq()
         return self._catalog.views(
@@ -205,7 +194,7 @@ class TermView:
         )
 
     @functools.cached_property
-    def termStack(self) -> TermSeq:
+    def termStack(self) -> TermSeq[TermView]:
         ancestors = self._catalog.vocab.ancestors.get(self._term.uri, ())
         # Pure enumerations omit inherited Thing/Enumeration properties on term pages,
         # unless they or an intermediate ancestor declare properties.
@@ -220,8 +209,22 @@ class TermView:
         return self._catalog.views(ancestors)
 
     @functools.cached_property
-    def superPaths(self) -> tuple[TermSeq, ...]:
+    def superPaths(self) -> tuple[tuple[str, ...], ...]:
         return self._catalog.parent_paths(self._term)
+
+
+_TView = TypeVar("_TView", bound=TermView | ReferenceView, covariant=True)
+
+
+class TermSeq(tuple[_TView, ...]):
+    """Tuple of TermView/ReferenceView items exposing a convenience .ids tuple."""
+
+    def __new__(cls, items: Iterable[_TView] = ()) -> TermSeq[_TView]:
+        return super().__new__(cls, items)
+
+    @property
+    def ids(self) -> tuple[str, ...]:
+        return tuple(x.id for x in self)
 
 
 class TermViewCatalog:
@@ -274,12 +277,14 @@ class TermViewCatalog:
             return views
         return [v for v in views if self.vocab.layer(v._term.uri) == layer]
 
-    def views(self, uris: Iterable[URIRef]) -> TermSeq:
+    def views(self, uris: Iterable[URIRef]) -> TermSeq[TermView]:
         return TermSeq(
             v for u in uris if (v := self._views.get(u)) is not None
         )
 
-    def views_or_refs(self, uris: Iterable[URIRef]) -> TermSeq:
+    def views_or_refs(
+        self, uris: Iterable[URIRef]
+    ) -> TermSeq[TermView | ReferenceView]:
         items: list[TermView | ReferenceView] = []
         for u in uris:
             if (view := self._views.get(u)) is not None:
@@ -297,7 +302,7 @@ class TermViewCatalog:
                     return f"{prefix}:{local}"
         return uri
 
-    def parent_paths(self, term: SchemaTerm) -> tuple[TermSeq, ...]:
+    def parent_paths(self, term: SchemaTerm) -> tuple[tuple[str, ...], ...]:
         pstacks: list[list[str]] = [[]]
 
         def walk(cur: SchemaTerm, cstack: list[str]) -> None:
@@ -342,4 +347,4 @@ class TermViewCatalog:
             for ins in inserts:
                 s.insert(0, ins)
 
-        return tuple(TermSeq(s) for s in pstacks)
+        return tuple(tuple(s) for s in pstacks)

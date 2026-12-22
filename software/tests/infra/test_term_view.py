@@ -65,15 +65,15 @@ class TestTermViewAndJsonLdSlice(unittest.TestCase):
         )
 
         self.assertEqual(
-            self._view("Integer").superPaths[0].ids,
+            self._view("Integer").superPaths[0],
             ("DataType", "Number", "Integer"),
         )
         self.assertEqual(
-            self._view("name").superPaths[0].ids,
+            self._view("name").superPaths[0],
             ("Thing", "Property", "name"),
         )
         self.assertEqual(
-            self._view("Monday").superPaths[0].ids,
+            self._view("Monday").superPaths[0],
             ("Thing", "Intangible", "Enumeration", "DayOfWeek", "Monday"),
         )
 
@@ -152,7 +152,7 @@ class TestTermViewAndJsonLdSlice(unittest.TestCase):
         cat = TermViewCatalog.from_graph(g, VocabularyLoader(g).load())
         child = cat.get("Child")
         assert child is not None
-        self.assertEqual([p.ids for p in child.superPaths], [("Thing", "Child")])
+        self.assertEqual(child.superPaths, (("Thing", "Child"),))
 
     def test_jsonld_escapes_script_close_and_keeps_multi_enum_parents(
         self,
@@ -196,11 +196,11 @@ class TestTermViewAndJsonLdSlice(unittest.TestCase):
         assert member is not None
         self.assertEqual(member.enumerationParents.ids, ("EnumA", "EnumB"))
         self.assertEqual(
-            [p.ids for p in member.superPaths],
-            [
+            member.superPaths,
+            (
                 ("Thing", "Intangible", "Enumeration", "EnumA", "DualMember"),
                 ("Thing", "Intangible", "Enumeration", "EnumB", "DualMember"),
-            ],
+            ),
         )
         member_ids = {n["@id"] for n in json.loads(idx.render_for(member))["@graph"]}
         self.assertTrue({"schema:EnumA", "schema:EnumB"}.issubset(member_ids))
@@ -212,13 +212,13 @@ class TestTermViewAndJsonLdSlice(unittest.TestCase):
         dual_base = cat.get("DualBase")
         assert dual_base is not None
         self.assertEqual(
-            [p.ids for p in dual_base.superPaths],
-            [("DataType", "Text", "DualBase"), ("Thing", "DualBase")],
+            dual_base.superPaths,
+            (("DataType", "Text", "DualBase"), ("Thing", "DualBase")),
         )
 
         sub_dt = cat.get("SubDataType")
         assert sub_dt is not None
-        self.assertEqual([p.ids for p in sub_dt.superPaths], [("DataType", "SubDataType")])
+        self.assertEqual(sub_dt.superPaths, (("DataType", "SubDataType"),))
 
 
 if __name__ == "__main__":
