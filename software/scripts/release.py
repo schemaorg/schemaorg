@@ -339,14 +339,14 @@ def _commit_and_push_branch(
         return 1, False
     mutated_dir.clear()
     if Confirm.ask(Text("Push main to origin?"), console=console):
-        push_proc = repo.push_branch("main")
-        if push_proc.returncode != 0:
+        try:
+            repo.push_branch("main")
+        except RuntimeError as exc:
             console.print(
                 "[bold yellow]Warning: git push failed "
                 "(local commit is preserved; no tag created):[/bold yellow]"
             )
-            if push_proc.stderr:
-                console.print(push_proc.stderr.strip(), markup=False)
+            console.print(str(exc), markup=False)
             return 1, False
         return 0, True
     console.print(
@@ -392,14 +392,14 @@ def _tag_and_push_release(
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git tag failed:[/bold red] {escape(str(exc))}")
         return 1
-    push_proc = repo.push_tag(tag_name)
-    if push_proc.returncode != 0:
+    try:
+        repo.push_tag(tag_name)
+    except RuntimeError as exc:
         console.print(
             f"[bold yellow]Warning: pushing tag {tag_name} failed "
             "(local tag is preserved):[/bold yellow]"
         )
-        if push_proc.stderr:
-            console.print(push_proc.stderr.strip(), markup=False)
+        console.print(str(exc), markup=False)
         return 1
     console.print(f"[bold green]Published tag {tag_name} to origin.[/bold green]")
     return 0

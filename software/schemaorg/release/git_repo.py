@@ -207,14 +207,10 @@ class GitRepo:
 
     def push_branch(
         self, branch: str = "HEAD", remote: str = "origin"
-    ) -> subprocess.CompletedProcess[str]:
-        """Push branch (default HEAD) to remote without raising on non-zero exit."""
-        return self.run(["push", "--", remote, branch], check=False)
+    ) -> None:
+        """Push branch (default HEAD) to remote, raising RuntimeError on failure."""
+        self.run(["push", "--", remote, branch])
 
-    def push_tag(
-        self, tag_name: str, remote: str = "origin"
-    ) -> subprocess.CompletedProcess[str]:
-        """Push refs/tags/<tag_name> to remote without raising on non-zero exit."""
-        return self.run(
-            ["push", "--", remote, f"refs/tags/{tag_name}"], check=False
-        )
+    def push_tag(self, tag_name: str, remote: str = "origin") -> None:
+        """Push refs/tags/<tag_name> to remote, raising RuntimeError on failure."""
+        self.run(["push", "--", remote, f"refs/tags/{tag_name}"])

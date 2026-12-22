@@ -174,8 +174,8 @@ class TestGitRepo(unittest.TestCase):
                 return subprocess.run(cmd, **kwargs)
 
             push_repo = GitRepo(root, run_cmd=push_runner)
-            self.assertEqual(push_repo.push_branch().returncode, 0)
-            self.assertEqual(push_repo.push_tag("v2.0").returncode, 0)
+            self.assertIsNone(push_repo.push_branch())
+            self.assertIsNone(push_repo.push_tag("v2.0"))
             self.assertEqual(
                 pushed,
                 [
@@ -183,6 +183,23 @@ class TestGitRepo(unittest.TestCase):
                     ["git", "push", "--", "origin", "refs/tags/v2.0"],
                 ],
             )
+
+            def failing_push_runner(
+                cmd: list[str], **kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if cmd[:2] == ["git", "push"]:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, stdout="", stderr="rejected"
+                    )
+                return subprocess.run(cmd, **kwargs)
+
+            fail_repo = GitRepo(root, run_cmd=failing_push_runner)
+            with self.assertRaises(RuntimeError) as branch_err:
+                fail_repo.push_branch("main")
+            self.assertIn("rejected", str(branch_err.exception))
+            with self.assertRaises(RuntimeError) as tag_err:
+                fail_repo.push_tag("v2.0")
+            self.assertIn("rejected", str(tag_err.exception))
 
     def test_state_queries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
