@@ -53,7 +53,7 @@ from schemaorg.release.changelog import (
     render_changelog_brief,
     render_default_row,
 )
-from schemaorg.release.git_repo import CmdRunner
+from schemaorg.release.git_repo import CmdRunner, GitRepo
 from schemaorg.release.metadata import (
     METADATA_FILES,
     apply_metadata,
@@ -302,13 +302,14 @@ def _render_release_summary(
 
 
 def _commit_and_push_branch(
+    repo: GitRepo,
     process: ReleaseProcess,
     new_version: str,
-    git_files: Sequence[str],
     release_dir_rel: str,
     console: Console,
     mutated_dir: list[str],
 ) -> tuple[int, bool]:
+    git_files = (*METADATA_FILES, release_dir_rel)
     console.print()
     console.print(
         Panel(
@@ -324,14 +325,14 @@ def _commit_and_push_branch(
         _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
         return 0, False
     try:
-        process.commit_release(new_version)
+        repo.commit_files(git_files, f"Release {new_version}")
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git step failed:[/bold red] {escape(str(exc))}")
         _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
         return 1, False
     mutated_dir.clear()
-    if Confirm.ask(Text("Push main to origin?"), console=console):
-        push_proc = process.push_branch("main")
+    if Confirm.ask(Text(f"Push main to {process.remote}?"), console=console):
+        push_proc = repo.push_branch("main", remote=process.remote)
         if push_proc.returncode != 0:
             console.print(
                 "[bold yellow]Warning: git push failed "
@@ -342,27 +343,31 @@ def _commit_and_push_branch(
             return 1, False
         return 0, True
     console.print(
-        "[yellow]Local commit created; push later with:[/yellow] git push origin main\n"
+        f"[yellow]Local commit created; push later with:[/yellow] git push {process.remote} main\n"
         "[yellow]Stopping before production deploy and tagging.[/yellow]"
     )
     return 0, False
 
 
-def _print_tag_hint(console: Console, new_version: str, tag_name: str) -> None:
+def _print_tag_hint(
+    console: Console, process: ReleaseProcess, new_version: str
+) -> None:
+    tag_name = process.tag_name(new_version)
     console.print(
         "[yellow]Publish the post-release tag later with:[/yellow]\n"
         f'  git tag -a {tag_name} -m "Release {new_version}" && '
-        f"git push origin refs/tags/{tag_name}",
+        f"git push {process.remote} refs/tags/{tag_name}",
         soft_wrap=True,
     )
 
 
 def _tag_and_push_release(
+    repo: GitRepo,
     process: ReleaseProcess,
     new_version: str,
-    tag_name: str,
     console: Console,
 ) -> int:
+    tag_name = process.tag_name(new_version)
     console.print()
     console.print(
         Panel(
@@ -375,14 +380,14 @@ def _tag_and_push_release(
         Text(f"Create and push tag {tag_name} (triggers GitHub Release)?"),
         console=console,
     ):
-        _print_tag_hint(console, new_version, tag_name)
+        _print_tag_hint(console, process, new_version)
         return 0
     try:
-        process.tag_release(new_version)
+        repo.create_tag(tag_name, f"Release {new_version}")
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git tag failed:[/bold red] {escape(str(exc))}")
         return 1
-    push_proc = process.push_tag(new_version)
+    push_proc = repo.push_tag(tag_name, remote=process.remote)
     if push_proc.returncode != 0:
         console.print(
             f"[bold yellow]Warning: pushing tag {tag_name} failed "
@@ -391,7 +396,9 @@ def _tag_and_push_release(
         if push_proc.stderr:
             console.print(push_proc.stderr.strip(), markup=False)
         return 1
-    console.print(f"[bold green]Published tag {tag_name} to origin.[/bold green]")
+    console.print(
+        f"[bold green]Published tag {tag_name} to {escape(process.remote)}.[/bold green]"
+    )
     return 0
 
 
@@ -475,6 +482,7 @@ def _full_build_options(version: str) -> BuildOptions:
 
 
 def _run_preflight(
+    repo: GitRepo,
     process: ReleaseProcess,
     *,
     repo_root: Path,
@@ -491,10 +499,10 @@ def _run_preflight(
         process.input_layout.relative_file(process.input_layout.dir(Domain.RELEASE))
         / NEXT_VERSION
     ).as_posix()
-    dirty = process.repo.dirty_tracked_files()
+    dirty = repo.dirty_tracked_files()
     untracked_releases = sorted({
         *process.untracked_release_dirs(),
-        *process.repo.untracked_paths(next_rel),
+        *repo.untracked_paths(next_rel),
     })
     if dirty or untracked_releases:
         console.print("[bold red]Aborting: working tree is not clean.[/bold red]")
@@ -519,7 +527,7 @@ def _run_preflight(
         return 1
 
     if release_mode:
-        branch = process.repo.current_branch()
+        branch = repo.current_branch()
         if branch != "main":
             where = f"branch {branch!r}" if branch else "a detached HEAD"
             console.print(
@@ -596,10 +604,12 @@ def run_release(
             f"{escape(staging_target.project)} as staging.[/bold red]"
         )
         return 1
+    repo = GitRepo(repo_root, run_cmd=run_cmd)
+    process = ReleaseProcess(repo)
     state: list[str] = []  # Holds release_dir_rel while uncommitted edits exist.
     try:
         return _run_release_body(
-            repo_root, dry_run, release_date, progress, cpu_executor,
+            repo, process, repo_root, dry_run, release_date, progress, cpu_executor,
             out, editor_fn, clipboard_fn, run_cmd, release_mode,
             staging_target, state,
         )
@@ -616,6 +626,8 @@ def run_release(
 
 
 def _run_release_body(
+    repo: GitRepo,
+    process: ReleaseProcess,
     repo_root: Path,
     dry_run: bool,
     release_date: str,
@@ -629,9 +641,8 @@ def _run_release_body(
     staging_target: gcloud_deploy.AppEngineTarget,
     mutated_dir: list[str],
 ) -> int:
-    process = ReleaseProcess(repo_root, run_cmd=run_cmd)
-
     preflight_rc = _run_preflight(
+        repo,
         process,
         repo_root=repo_root,
         dry_run=dry_run,
@@ -656,7 +667,7 @@ def _run_release_body(
 
     try:
         changelog_data, skipped_note = prepare_changelog(
-            process.repo, process.input_layout, new_version, release_date, progress
+            repo, process.input_layout, new_version, release_date, progress
         )
     except RuntimeError as exc:
         out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]", soft_wrap=True)
@@ -670,7 +681,7 @@ def _run_release_body(
     changes = changelog_data.changes
     brief_text = render_changelog_brief(changelog_data)
     release_dir_rel = process.release_dir_rel(new_version)
-    git_files = process.release_files(new_version)
+    git_files = (*METADATA_FILES, release_dir_rel)
     with tempfile.TemporaryDirectory(prefix=f"sdo-release-{new_version}-") as tmp:
         work_dir = Path(tmp)
         brief_path = work_dir / "brief.md"
@@ -790,7 +801,7 @@ def _run_release_body(
 
     if release_mode:
         git_rc, pushed = _commit_and_push_branch(
-            process, new_version, git_files, release_dir_rel, out, mutated_dir
+            repo, process, new_version, release_dir_rel, out, mutated_dir
         )
         if git_rc or not pushed:
             return git_rc
@@ -843,10 +854,10 @@ def _run_release_body(
         out.print(
             f"[yellow]Holding post-release tag {tag_name} until production is live.[/yellow]"
         )
-        _print_tag_hint(out, new_version, tag_name)
+        _print_tag_hint(out, process, new_version)
         return 0
 
-    return _tag_and_push_release(process, new_version, tag_name, out)
+    return _tag_and_push_release(repo, process, new_version, out)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
