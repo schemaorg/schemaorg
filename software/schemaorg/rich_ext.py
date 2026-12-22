@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 import logging
 import time
+from typing import Any
 
 from rich.console import Console, RenderableType
 from rich.logging import RichHandler
@@ -13,13 +15,23 @@ from rich.progress import (
     Progress,
     SpinnerColumn,
     Task,
+    TaskID,
     TextColumn,
     TimeElapsedColumn,
 )
 from rich.table import Column
 from rich.text import Text
 
+PROGRESS_LOGGER_NAME: str = "schemaorg.progress"
 _REFRESH_INTERVAL_SECONDS: float = 1.0 / 25.0
+
+
+class TaskStatus(StrEnum):
+    """Lifecycle state rendered by TaskStatusColumn."""
+
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
 
 
 def configure_rich_logging(
@@ -39,6 +51,7 @@ def configure_rich_logging(
         ],
         force=True,
     )
+    logging.getLogger(PROGRESS_LOGGER_NAME).setLevel(logging.INFO)
 
 
 class TaskStatusColumn(SpinnerColumn):
@@ -48,10 +61,10 @@ class TaskStatusColumn(SpinnerColumn):
     """
 
     def render(self, task: Task) -> RenderableType:
-        status = task.fields.get("status", "running")
-        if status == "done":
+        status = task.fields.get("status", TaskStatus.RUNNING)
+        if status == TaskStatus.DONE:
             return Text("✓", style="green")
-        if status == "failed":
+        if status == TaskStatus.FAILED:
             return Text("✗", style="red")
         return super().render(task)
 
@@ -97,6 +110,31 @@ class ForkSafeProgress(Progress):
             redirect_stdout=console.is_terminal,
             redirect_stderr=console.is_terminal,
             expand=True,
+        )
+
+    def add_task(
+        self,
+        description: str,
+        start: bool = True,
+        total: float | None = 100.0,
+        completed: int = 0,
+        visible: bool = True,
+        *,
+        unit: str = "",
+        step: str = "",
+        status: TaskStatus = TaskStatus.RUNNING,
+        **fields: Any,
+    ) -> TaskID:
+        return super().add_task(
+            description,
+            start=start,
+            total=total,
+            completed=completed,
+            visible=visible,
+            unit=unit,
+            step=step,
+            status=status,
+            **fields,
         )
 
     def start(self) -> None:
