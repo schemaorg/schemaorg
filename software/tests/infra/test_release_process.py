@@ -7,7 +7,6 @@ import tempfile
 from typing import Any
 import unittest
 
-from schemaorg.progress import NullProgressReporter
 from schemaorg.release.git_repo import GitRepo
 from schemaorg.release.process import ReleaseProcess, update_pyproject_version
 
@@ -167,15 +166,6 @@ class TestReleaseProcess(unittest.TestCase):
             (rel_dir / "leftover.ttl").unlink()
             rel_dir.rmdir()
 
-            data, note = proc.prepare_changelog(
-                "30.2", "2026-11-20", NullProgressReporter()
-            )
-            self.assertIsNone(note)
-            self.assertEqual(len(data.changes.schema_commits), 1)
-            self.assertIsNotNone(data.vocab_diff)
-            assert data.vocab_diff is not None
-            self.assertIn("https://schema.org/Widget", data.vocab_diff.added)
-
             proc.apply_metadata("30.2", "2026-11-20", "<tr><td>30.2</td></tr>")
             rel_dir.mkdir(parents=True)
             (rel_dir / "schemaorg-all-https.ttl").write_text(_MINI_TTL, encoding="utf-8")
@@ -201,9 +191,7 @@ class TestReleaseProcess(unittest.TestCase):
                 pushed[-1], ["git", "push", "--", "origin", "refs/tags/v30.2"]
             )
 
-    def test_apply_metadata_validates_before_writing_and_missing_prev_release(
-        self,
-    ) -> None:
+    def test_apply_metadata_validates_before_writing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _init_repo(root)
@@ -225,14 +213,6 @@ class TestReleaseProcess(unittest.TestCase):
                 orig_pyproject,
             )
             self.assertEqual(proc.releases.current().number(), "30.1")
-
-            # Missing previous release TTL yields vocab_diff=None with a skipped note.
-            (root / "data/releases/30.1/schemaorg-all-https.ttl").unlink()
-            data, note = proc.prepare_changelog(
-                "30.2", "2026-11-20", NullProgressReporter()
-            )
-            self.assertIsNone(data.vocab_diff)
-            self.assertIsNotNone(note)
 
 
 if __name__ == "__main__":

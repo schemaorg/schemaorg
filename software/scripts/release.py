@@ -49,6 +49,7 @@ from schemaorg.progress import ProgressReporter, make_progress_reporter
 from schemaorg.release.changelog import (
     ChangelogData,
     ReleaseChanges,
+    prepare_changelog,
     render_changelog_brief,
     render_default_row,
 )
@@ -650,8 +651,8 @@ def _run_release_body(
         return 1
 
     try:
-        changelog_data, skipped_note = process.prepare_changelog(
-            new_version, release_date, progress
+        changelog_data, skipped_note = prepare_changelog(
+            process.repo, process.input_layout, new_version, release_date, progress
         )
     except RuntimeError as exc:
         out.print(f"[bold red]Aborting: {escape(str(exc))}.[/bold red]", soft_wrap=True)

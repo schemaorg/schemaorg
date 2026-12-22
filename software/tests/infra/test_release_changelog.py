@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
+from schemaorg.layout import InputLayout
+from schemaorg.progress import NullProgressReporter
 from schemaorg.release.changelog import (
     ChangelogData,
     CommitChange,
@@ -11,6 +14,7 @@ from schemaorg.release.changelog import (
     classify_commit,
     collect_changes,
     find_baseline,
+    prepare_changelog,
     render_changelog_brief,
     render_default_row,
 )
@@ -223,6 +227,58 @@ class TestReleaseChangelog(unittest.TestCase):
         self.assertNotIn("PR #None", row)
         # HTML template must autoescape untrusted commit subjects.
         self.assertIn("Add JainDiet &amp; &lt;tag&gt;", row)
+
+    def test_prepare_changelog_vocab_diff_and_missing_previous_release(self) -> None:
+        mini_ttl = (
+            "@prefix : <https://schema.org/> .\n"
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            ':Thing a rdfs:Class ; rdfs:label "Thing" .\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = GitRepo(root)
+            repo.run(["init", "-b", "main"])
+            repo.run(["config", "user.email", "test@example.com"])
+            repo.run(["config", "user.name", "Tester"])
+            (root / "versions.json").write_text(
+                json.dumps(
+                    {"schemaversion": "30.1", "releaseLog": {"30.1": "2026-09-16"}}
+                ),
+                encoding="utf-8",
+            )
+            (root / "data/releases/30.1").mkdir(parents=True)
+            (root / "data/releases/30.1/schemaorg-all-https.ttl").write_text(
+                mini_ttl, encoding="utf-8"
+            )
+            (root / "data/schema.ttl").write_text(mini_ttl, encoding="utf-8")
+            repo.run(["add", "."])
+            repo.run(["commit", "-m", "Release 30.1"])
+            repo.run(["tag", "-a", "v30.1", "-m", "Release 30.1"])
+
+            (root / "data/schema.ttl").write_text(
+                mini_ttl + ':Widget a rdfs:Class ; rdfs:label "Widget" .\n',
+                encoding="utf-8",
+            )
+            repo.run(["add", "data/schema.ttl"])
+            repo.run(["commit", "-m", "Add Widget (#5001)"])
+
+            layout = InputLayout(root)
+            data, note = prepare_changelog(
+                repo, layout, "30.2", "2026-11-20", NullProgressReporter()
+            )
+            self.assertIsNone(note)
+            self.assertEqual(len(data.changes.schema_commits), 1)
+            self.assertIsNotNone(data.vocab_diff)
+            assert data.vocab_diff is not None
+            self.assertIn("https://schema.org/Widget", data.vocab_diff.added)
+
+            # Missing previous release TTL yields vocab_diff=None with a skipped note.
+            (root / "data/releases/30.1/schemaorg-all-https.ttl").unlink()
+            data2, note2 = prepare_changelog(
+                repo, layout, "30.2", "2026-11-20", NullProgressReporter()
+            )
+            self.assertIsNone(data2.vocab_diff)
+            self.assertIsNotNone(note2)
 
 
 if __name__ == "__main__":

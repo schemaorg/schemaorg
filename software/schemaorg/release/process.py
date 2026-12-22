@@ -9,18 +9,8 @@ import subprocess
 
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, NEXT_VERSION, Releases
-from schemaorg.progress import ProgressReporter
-from schemaorg.release.changelog import (
-    ChangelogData,
-    collect_changes,
-    find_baseline,
-)
 from schemaorg.release.git_repo import CmdRunner, GitRepo
 from schemaorg.release.releases_html import insert_release_row_text
-from schemaorg.tasks.compare_vocabulary import (
-    CompareVocabularyTask,
-    VocabularyDiffReport,
-)
 from schemaorg.version import Version
 
 _PYPROJECT_REL: str = "software/pyproject.toml"
@@ -142,40 +132,6 @@ class ReleaseProcess:
                 f"release directory {rel} already exists on disk "
                 f"(leftover from an earlier run? Clear with: rm -rf {rel})"
             )
-
-    def prepare_changelog(
-        self,
-        new_version: str,
-        release_date: str,
-        progress: ProgressReporter,
-    ) -> tuple[ChangelogData, str | None]:
-        """Collect commits and vocabulary diff since the previous published release."""
-        previous = self.releases.current().number()
-        changes = collect_changes(self.repo, find_baseline(self.repo, previous))
-        # Prefer checked-in 'next' release graph so external URI stubs match previous release.
-        current_spec = "next" if self.releases.file().is_file() else "source"
-        vocab_diff: VocabularyDiffReport | None = None
-        skipped_note: str | None = None
-        try:
-            vocab_diff = CompareVocabularyTask(
-                input_layout=self.input_layout,
-                previous_spec=previous,
-                current_spec=current_spec,
-                exclude_layers=(),
-                include_layers=(),
-                progress=progress,
-            ).run()
-        except FileNotFoundError as exc:
-            skipped_note = str(exc)
-
-        data = ChangelogData(
-            previous_version=previous,
-            next_version=new_version,
-            release_date=release_date,
-            changes=changes,
-            vocab_diff=vocab_diff,
-        )
-        return data, skipped_note
 
     def apply_metadata(
         self, new_version: str, release_date: str, curated_row: str
