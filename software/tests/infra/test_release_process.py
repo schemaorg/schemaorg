@@ -124,6 +124,7 @@ class TestReleaseProcess(unittest.TestCase):
             apply_metadata(
                 proc.input_layout, "30.2", "2026-11-20", "<tr><td>30.2</td></tr>"
             )
+            self.assertEqual(proc.releases.current().number(), "30.2")
             rel_dir.mkdir(parents=True)
             (rel_dir / "schemaorg-all-https.ttl").write_text(
                 _MINI_TTL, encoding="utf-8"

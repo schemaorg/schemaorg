@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from functools import cached_property
-
 from schemaorg.layout import Domain, InputLayout, NEXT_VERSION, Releases
 from schemaorg.release.git_repo import GitRepo
 
@@ -11,12 +9,11 @@ from schemaorg.release.git_repo import GitRepo
 class ReleaseProcess:
     """Non-UI release workflow operating on a Schema.org Git checkout."""
 
-    def __init__(self, repo: GitRepo, *, remote: str = "origin") -> None:
+    def __init__(self, repo: GitRepo) -> None:
         self._repo: GitRepo = repo
         self.input_layout: InputLayout = InputLayout(repo.root)
-        self.remote: str = remote
 
-    @cached_property
+    @property
     def releases(self) -> Releases:
         return Releases(self.input_layout)
 

@@ -303,7 +303,6 @@ def _render_release_summary(
 
 def _commit_and_push_branch(
     repo: GitRepo,
-    process: ReleaseProcess,
     new_version: str,
     release_dir_rel: str,
     console: Console,
@@ -331,8 +330,8 @@ def _commit_and_push_branch(
         _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
         return 1, False
     mutated_dir.clear()
-    if Confirm.ask(Text(f"Push main to {process.remote}?"), console=console):
-        push_proc = repo.push_branch("main", remote=process.remote)
+    if Confirm.ask(Text("Push main to origin?"), console=console):
+        push_proc = repo.push_branch("main")
         if push_proc.returncode != 0:
             console.print(
                 "[bold yellow]Warning: git push failed "
@@ -343,31 +342,27 @@ def _commit_and_push_branch(
             return 1, False
         return 0, True
     console.print(
-        f"[yellow]Local commit created; push later with:[/yellow] git push {process.remote} main\n"
+        "[yellow]Local commit created; push later with:[/yellow] git push origin main\n"
         "[yellow]Stopping before production deploy and tagging.[/yellow]"
     )
     return 0, False
 
 
-def _print_tag_hint(
-    console: Console, process: ReleaseProcess, new_version: str
-) -> None:
-    tag_name = process.tag_name(new_version)
+def _print_tag_hint(console: Console, new_version: str, tag_name: str) -> None:
     console.print(
         "[yellow]Publish the post-release tag later with:[/yellow]\n"
         f'  git tag -a {tag_name} -m "Release {new_version}" && '
-        f"git push {process.remote} refs/tags/{tag_name}",
+        f"git push origin refs/tags/{tag_name}",
         soft_wrap=True,
     )
 
 
 def _tag_and_push_release(
     repo: GitRepo,
-    process: ReleaseProcess,
     new_version: str,
+    tag_name: str,
     console: Console,
 ) -> int:
-    tag_name = process.tag_name(new_version)
     console.print()
     console.print(
         Panel(
@@ -380,14 +375,14 @@ def _tag_and_push_release(
         Text(f"Create and push tag {tag_name} (triggers GitHub Release)?"),
         console=console,
     ):
-        _print_tag_hint(console, process, new_version)
+        _print_tag_hint(console, new_version, tag_name)
         return 0
     try:
         repo.create_tag(tag_name, f"Release {new_version}")
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git tag failed:[/bold red] {escape(str(exc))}")
         return 1
-    push_proc = repo.push_tag(tag_name, remote=process.remote)
+    push_proc = repo.push_tag(tag_name)
     if push_proc.returncode != 0:
         console.print(
             f"[bold yellow]Warning: pushing tag {tag_name} failed "
@@ -396,9 +391,7 @@ def _tag_and_push_release(
         if push_proc.stderr:
             console.print(push_proc.stderr.strip(), markup=False)
         return 1
-    console.print(
-        f"[bold green]Published tag {tag_name} to {escape(process.remote)}.[/bold green]"
-    )
+    console.print(f"[bold green]Published tag {tag_name} to origin.[/bold green]")
     return 0
 
 
@@ -801,7 +794,7 @@ def _run_release_body(
 
     if release_mode:
         git_rc, pushed = _commit_and_push_branch(
-            repo, process, new_version, release_dir_rel, out, mutated_dir
+            repo, new_version, release_dir_rel, out, mutated_dir
         )
         if git_rc or not pushed:
             return git_rc
@@ -854,10 +847,10 @@ def _run_release_body(
         out.print(
             f"[yellow]Holding post-release tag {tag_name} until production is live.[/yellow]"
         )
-        _print_tag_hint(out, process, new_version)
+        _print_tag_hint(out, new_version, tag_name)
         return 0
 
-    return _tag_and_push_release(repo, process, new_version, out)
+    return _tag_and_push_release(repo, new_version, tag_name, out)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
