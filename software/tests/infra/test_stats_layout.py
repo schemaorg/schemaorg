@@ -20,6 +20,7 @@ class TestStatsLayout(unittest.TestCase):
 
     def test_providers_nonexistent_dir(self) -> None:
         self.assertEqual(self.layout.providers(), [])
+        self.assertEqual(self.layout.get_stats(), [])
 
     def test_providers_discovery(self) -> None:
         self.stats_dir.mkdir(parents=True, exist_ok=True)
@@ -51,12 +52,13 @@ class TestStatsLayout(unittest.TestCase):
         provider_dir.mkdir(parents=True, exist_ok=True)
         f1 = provider_dir / "stats_2025_12.json"
         f2 = provider_dir / "stats_2026_01.json"
+        f_bare = provider_dir / "2026_03.json"
+        f_data = provider_dir / "data_2026_04.json"
         f_summary = provider_dir / "summary_2026_01.json"
         f_invalid = provider_dir / "random.json"
-        f1.touch()
-        f2.touch()
-        f_summary.touch()
-        f_invalid.touch()
+        f_extra_digits = provider_dir / "12345_67.json"
+        for f in (f1, f2, f_bare, f_data, f_summary, f_invalid, f_extra_digits):
+            f.touch()
 
         epochs = self.layout.epochs("google")
         self.assertEqual(
@@ -64,8 +66,29 @@ class TestStatsLayout(unittest.TestCase):
             {
                 datetime.datetime(2025, 12, 1): f1,
                 datetime.datetime(2026, 1, 1): f2,
+                datetime.datetime(2026, 3, 1): f_bare,
+                datetime.datetime(2026, 4, 1): f_data,
             },
         )
+
+    def test_epochs_rejects_invalid_and_duplicate(self) -> None:
+        provider_dir = self.stats_dir / "google"
+        provider_dir.mkdir(parents=True, exist_ok=True)
+        bad = provider_dir / "2026_13.json"
+        bad.touch()
+        with self.assertRaisesRegex(
+            ValueError, r"Invalid epoch '2026_13'.*2026_13\.json"
+        ):
+            self.layout.epochs("google")
+        bad.unlink()
+
+        (provider_dir / "2026_11.json").touch()
+        (provider_dir / "data_2026_11.json").touch()
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Duplicate epoch 2026_11.*2026_11\.json.*data_2026_11\.json",
+        ):
+            self.layout.epochs("google")
 
     def test_read_json_and_csv(self) -> None:
         provider_dir = self.stats_dir / "google"
@@ -104,9 +127,6 @@ class TestStatsLayout(unittest.TestCase):
             encoding="utf-8",
         )
 
-        empty_dir = self.stats_dir / "empty"
-        empty_dir.mkdir(parents=True, exist_ok=True)
-
         stats = self.layout.get_stats()
         self.assertEqual(len(stats), 1)
         self.assertIsInstance(stats[0], StatsProvider)
@@ -122,7 +142,55 @@ class TestStatsLayout(unittest.TestCase):
             {"Thing": "high", "Event": "medium"},
         )
 
-        self.assertEqual(self.layout.get_stats(providers=["empty"]), [])
+        empty_dir = self.stats_dir / "empty"
+        empty_dir.mkdir(parents=True, exist_ok=True)
+        self.assertEqual(
+            [sp.provider_id for sp in self.layout.get_stats(providers=["google"])],
+            ["google"],
+        )
+        with self.assertRaisesRegex(ValueError, "No JSON epochs found.*'empty'"):
+            self.layout.get_stats()
+        with self.assertRaisesRegex(ValueError, "No JSON epochs found.*'empty'"):
+            self.layout.get_stats(providers=["empty"])
+
+    def test_get_stats_rejects_empty_base_dir(self) -> None:
+        self.stats_dir.mkdir(parents=True, exist_ok=True)
+        with self.assertRaisesRegex(ValueError, "No stats providers found"):
+            self.layout.get_stats()
+
+    def test_get_stats_rejects_invalid_payload(self) -> None:
+        google_dir = self.stats_dir / "google"
+        google_dir.mkdir(parents=True, exist_ok=True)
+        payload_path = google_dir / "2026_01.json"
+
+        missing_field = "non-empty 'Name' and 'Domain Bucket'"
+        cases = (
+            ("not json", "Invalid JSON"),
+            ("{}", "non-empty JSON array"),
+            ("[]", "non-empty JSON array"),
+            ('["bad"]', "must be an object"),
+            ('[{"Domain Bucket": "< 1K"}]', missing_field),
+            ('[{"Name": "   ", "Domain Bucket": "< 1K"}]', missing_field),
+            ('[{"Name": 123, "Domain Bucket": "< 1K"}]', missing_field),
+            ('[{"Name": "Thing", "Domain Bucket": ""}]', missing_field),
+            (
+                json.dumps(
+                    [
+                        {"Name": "caf\u00e9", "Domain Bucket": "< 1K"},
+                        {"Name": "cafe\u0301", "Domain Bucket": "10M+"},
+                    ]
+                ),
+                "Duplicate Name",
+            ),
+        )
+        for body, expected in cases:
+            payload_path.write_text(body, encoding="utf-8")
+            with self.subTest(expected=expected, body=body[:24]):
+                with self.assertRaises(ValueError) as cm:
+                    self.layout.get_stats()
+                msg = str(cm.exception)
+                self.assertIn(expected, msg)
+                self.assertIn("2026_01.json", msg)
 
 
 if __name__ == "__main__":
