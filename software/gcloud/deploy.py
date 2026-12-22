@@ -103,6 +103,15 @@ TARGETS: dict[str, AppEngineTarget] = {
 
 
 _KNOWN_PROJECTS: frozenset[str] = frozenset(t.project for t in TARGETS.values())
+_OFFICIAL_REPO_RE: re.Pattern[str] = re.compile(
+    r"(?:^|[@/:])github\.com[:/]schemaorg/schemaorg(?:\.git)?/?$",
+    re.IGNORECASE,
+)
+
+
+def is_official_repo_url(url: str | None) -> bool:
+    """Return True when a Git remote URL points to schemaorg/schemaorg."""
+    return bool(url and _OFFICIAL_REPO_RE.search(url.strip()))
 
 
 def _run_gcloud(

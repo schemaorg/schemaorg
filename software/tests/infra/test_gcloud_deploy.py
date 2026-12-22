@@ -23,6 +23,7 @@ from gcloud.deploy import (
     deploy,
     deploy_interactive,
     describe_deploy,
+    is_official_repo_url,
     parse_args,
     preflight,
     preflight_interactive,
@@ -1071,6 +1072,24 @@ class TestGcloudDeploy(unittest.TestCase):
             )
         self.assertFalse((site_dir / "other.yaml").exists())
         self.assertFalse((site_dir / "releases").exists())
+
+    def test_is_official_repo_url(self) -> None:
+        for url in (
+            "https://github.com/schemaorg/schemaorg",
+            "https://github.com/schemaorg/schemaorg.git",
+            "https://user@github.com/schemaorg/schemaorg.git",
+            "git@github.com:schemaorg/schemaorg.git",
+            "ssh://git@github.com/SchemaOrg/SchemaOrg.git",
+        ):
+            self.assertTrue(is_official_repo_url(url), url)
+        for url in (
+            None,
+            "",
+            "https://github.com/fleury/schemaorg.git",
+            "https://github.com/schemaorg/schemaorg-fork.git",
+            "https://evil-github.com/schemaorg/schemaorg.git",
+        ):
+            self.assertFalse(is_official_repo_url(url), repr(url))
 
 
 if __name__ == "__main__":
