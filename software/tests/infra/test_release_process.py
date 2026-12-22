@@ -8,7 +8,8 @@ from typing import Any
 import unittest
 
 from schemaorg.release.git_repo import GitRepo
-from schemaorg.release.process import ReleaseProcess, update_pyproject_version
+from schemaorg.release.metadata import METADATA_FILES, apply_metadata
+from schemaorg.release.process import ReleaseProcess
 
 _MINI_TTL = """
 @prefix : <https://schema.org/> .
@@ -57,39 +58,7 @@ def _init_repo(root: Path) -> GitRepo:
 
 
 class TestReleaseProcess(unittest.TestCase):
-    def test_update_pyproject_version(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            pyproject = Path(tmp) / "pyproject.toml"
-            pyproject.write_text(
-                '[build-system]\nrequires = ["setuptools"]\n\n'
-                '[project]\nname = "schemaorg"\nversion = "30.1"\n'
-                'dependencies = ["rdflib>=7.0"]\n',
-                encoding="utf-8",
-            )
-            update_pyproject_version(pyproject, "30.2")
-            self.assertIn(
-                'version = "30.2"\n', pyproject.read_text(encoding="utf-8")
-            )
-
-            # Preserves single quotes, inline comments, and ignores array-of-tables headers.
-            pyproject.write_text(
-                "[project]  # metadata\n"
-                "name = 'schemaorg'\n"
-                "version = '30.1'  # bumped by release\n"
-                "[[tool.extra]]\n"
-                "version = '0.0'\n",
-                encoding="utf-8",
-            )
-            update_pyproject_version(pyproject, "30.2")
-            updated = pyproject.read_text(encoding="utf-8")
-            self.assertIn("version = '30.2'  # bumped by release\n", updated)
-            self.assertIn("version = '0.0'\n", updated)
-
-            pyproject.write_text("[tool.other]\nversion = '1.0'\n", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                update_pyproject_version(pyproject, "30.2")
-
-    def test_preconditions_changelog_metadata_commit_push_and_tag(self) -> None:
+    def test_preconditions_commit_push_and_tag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = _init_repo(root)
@@ -109,7 +78,7 @@ class TestReleaseProcess(unittest.TestCase):
             self.assertEqual(proc.release_dir_rel("30.2"), "data/releases/30.2")
             self.assertEqual(
                 proc.release_files("30.2"),
-                (*ReleaseProcess.METADATA_FILES, "data/releases/30.2"),
+                (*METADATA_FILES, "data/releases/30.2"),
             )
             proc.check_target_available("30.2")
 
@@ -166,7 +135,9 @@ class TestReleaseProcess(unittest.TestCase):
             (rel_dir / "leftover.ttl").unlink()
             rel_dir.rmdir()
 
-            proc.apply_metadata("30.2", "2026-11-20", "<tr><td>30.2</td></tr>")
+            apply_metadata(
+                proc.input_layout, "30.2", "2026-11-20", "<tr><td>30.2</td></tr>"
+            )
             rel_dir.mkdir(parents=True)
             (rel_dir / "schemaorg-all-https.ttl").write_text(_MINI_TTL, encoding="utf-8")
 
@@ -190,29 +161,6 @@ class TestReleaseProcess(unittest.TestCase):
             self.assertEqual(
                 pushed[-1], ["git", "push", "--", "origin", "refs/tags/v30.2"]
             )
-
-    def test_apply_metadata_validates_before_writing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _init_repo(root)
-            proc = ReleaseProcess(root)
-            orig_versions = (root / "versions.json").read_text(encoding="utf-8")
-            orig_pyproject = (root / "software/pyproject.toml").read_text(
-                encoding="utf-8"
-            )
-
-            # Broken releases.html must fail before mutating versions.json or pyproject.toml.
-            (root / "docs/releases.html").write_text("<table></table>\n", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                proc.apply_metadata("30.2", "2026-11-20", "<tr><td>30.2</td></tr>")
-            self.assertEqual(
-                (root / "versions.json").read_text(encoding="utf-8"), orig_versions
-            )
-            self.assertEqual(
-                (root / "software/pyproject.toml").read_text(encoding="utf-8"),
-                orig_pyproject,
-            )
-            self.assertEqual(proc.releases.current().number(), "30.1")
 
 
 if __name__ == "__main__":

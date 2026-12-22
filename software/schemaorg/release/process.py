@@ -1,62 +1,18 @@
-"""Release lifecycle domain: preconditions, changelog prep, metadata writes, and git release."""
+"""Release lifecycle domain: preconditions and git release helpers."""
 
 from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-import re
 import subprocess
 
-from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, NEXT_VERSION, Releases
 from schemaorg.release.git_repo import CmdRunner, GitRepo
-from schemaorg.release.releases_html import insert_release_row_text
-from schemaorg.version import Version
-
-_PYPROJECT_REL: str = "software/pyproject.toml"
-_RELEASES_HTML_REL: str = f"{Domain.DOCS}/releases.html"
-_TOML_SECTION_RE: re.Pattern[str] = re.compile(
-    r"^\s*(\[{1,2})\s*([A-Za-z0-9_.-]+)\s*\]{1,2}\s*(?:#.*)?$"
-)
-_PYPROJECT_VERSION_RE: re.Pattern[str] = re.compile(
-    r'^(\s*version\s*=\s*)(["\'])[^"\']*\2(\s*(?:#.*)?(?:\r?\n)?)$'
-)
-
-
-def _replace_pyproject_version(
-    text: str, new_version: str, source: Path | str
-) -> str:
-    """Return pyproject.toml text with [project] version replaced."""
-    lines = text.splitlines(keepends=True)
-    in_project = False
-    for idx, line in enumerate(lines):
-        section = _TOML_SECTION_RE.match(line)
-        if section is not None:
-            in_project = section.group(1) == "[" and section.group(2) == "project"
-            continue
-        if in_project and (match := _PYPROJECT_VERSION_RE.match(line)) is not None:
-            quote = match.group(2)
-            lines[idx] = f"{match.group(1)}{quote}{new_version}{quote}{match.group(3)}"
-            return "".join(lines)
-    raise ValueError(f"Could not find [project] version field in {source}")
-
-
-def update_pyproject_version(pyproject_path: Path, new_version: str) -> None:
-    """Update the [project] version field in software/pyproject.toml in place."""
-    updated = _replace_pyproject_version(
-        pyproject_path.read_text(encoding="utf-8"), new_version, pyproject_path
-    )
-    pyproject_path.write_text(updated, encoding="utf-8")
+from schemaorg.release.metadata import METADATA_FILES
 
 
 class ReleaseProcess:
     """Non-UI release workflow operating on a Schema.org Git checkout."""
-
-    METADATA_FILES: tuple[str, ...] = (
-        constants.VERSIONS_FILE,
-        _PYPROJECT_REL,
-        _RELEASES_HTML_REL,
-    )
 
     def __init__(
         self,
@@ -69,10 +25,6 @@ class ReleaseProcess:
     @cached_property
     def releases(self) -> Releases:
         return Releases(self.input_layout)
-
-    @property
-    def version_registry(self) -> Version:
-        return self.releases.version
 
     @staticmethod
     def tag_name(new_version: str) -> str:
@@ -88,7 +40,7 @@ class ReleaseProcess:
         ).as_posix()
 
     def release_files(self, new_version: str) -> tuple[str, ...]:
-        return (*self.METADATA_FILES, self.release_dir_rel(new_version))
+        return (*METADATA_FILES, self.release_dir_rel(new_version))
 
     def untracked_release_dirs(self) -> list[str]:
         """Return untracked release paths and dirs under data/releases/ (excluding next)."""
@@ -132,27 +84,6 @@ class ReleaseProcess:
                 f"release directory {rel} already exists on disk "
                 f"(leftover from an earlier run? Clear with: rm -rf {rel})"
             )
-
-    def apply_metadata(
-        self, new_version: str, release_date: str, curated_row: str
-    ) -> None:
-        """Update versions.json, software/pyproject.toml, and docs/releases.html."""
-        pyproject_path = self.input_layout.root_dir / _PYPROJECT_REL
-        releases_html_path = self.input_layout.root_dir / _RELEASES_HTML_REL
-        # Validate and render text edits before mutating versions.json.
-        updated_pyproject = _replace_pyproject_version(
-            pyproject_path.read_text(encoding="utf-8"),
-            new_version,
-            pyproject_path,
-        )
-        updated_html = insert_release_row_text(
-            releases_html_path.read_text(encoding="utf-8"),
-            curated_row,
-            source=releases_html_path,
-        )
-        self.version_registry.add_version(new_version, release_date)
-        pyproject_path.write_text(updated_pyproject, encoding="utf-8")
-        releases_html_path.write_text(updated_html, encoding="utf-8")
 
     def commit_release(self, new_version: str) -> None:
         """Commit release files locally on the current branch (without tagging)."""

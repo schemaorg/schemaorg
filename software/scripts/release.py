@@ -54,8 +54,12 @@ from schemaorg.release.changelog import (
     render_default_row,
 )
 from schemaorg.release.git_repo import CmdRunner
+from schemaorg.release.metadata import (
+    METADATA_FILES,
+    apply_metadata,
+    validate_release_row,
+)
 from schemaorg.release.process import ReleaseProcess
-from schemaorg.release.releases_html import validate_release_row
 from schemaorg.rich_ext import configure_rich_logging
 from schemaorg.version import VersionItem
 from scripts.build import BuildOptions, run_build
@@ -277,7 +281,7 @@ def _render_release_summary(
         "Will update",
         "\n".join(
             f'- {path} (version = "{ver}")' if path.endswith("pyproject.toml") else f"- {path}"
-            for path in ReleaseProcess.METADATA_FILES
+            for path in METADATA_FILES
         ),
     )
     table.add_row(
@@ -317,13 +321,13 @@ def _commit_and_push_branch(
         console.print(
             "[yellow]Skipped git commit; stopping before push, deploy, and tagging.[/yellow]"
         )
-        _print_recovery_hint(console, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
         return 0, False
     try:
         process.commit_release(new_version)
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git step failed:[/bold red] {escape(str(exc))}")
-        _print_recovery_hint(console, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
         return 1, False
     mutated_dir.clear()
     if Confirm.ask(Text("Push main to origin?"), console=console):
@@ -602,12 +606,12 @@ def run_release(
     except EOFError:
         out.print("\n[yellow]Aborted (end of input).[/yellow]")
         if state:
-            _print_recovery_hint(out, ReleaseProcess.METADATA_FILES, state[0])
+            _print_recovery_hint(out, METADATA_FILES, state[0])
         return 1
     except KeyboardInterrupt:
         out.print("\n[yellow]Aborted (interrupted).[/yellow]")
         if state:
-            _print_recovery_hint(out, ReleaseProcess.METADATA_FILES, state[0])
+            _print_recovery_hint(out, METADATA_FILES, state[0])
         return 130
 
 
@@ -754,7 +758,7 @@ def _run_release_body(
 
     mutated_dir.append(release_dir_rel)
     try:
-        process.apply_metadata(new_version, release_date, curated_row)
+        apply_metadata(process.input_layout, new_version, release_date, curated_row)
         with _suppress_warnings():
             build_rc = run_build(
                 options=_full_build_options(new_version),
@@ -771,13 +775,13 @@ def _run_release_body(
             traceback.format_exc().rstrip("\n"),
             markup=False, highlight=False, soft_wrap=True, emoji=False,
         )
-        _print_recovery_hint(out, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(out, METADATA_FILES, release_dir_rel)
         return 1
     if build_rc:
         out.print(
             "[bold red]Build/verification failed; stopping before commit/deploy.[/bold red]"
         )
-        _print_recovery_hint(out, process.METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(out, METADATA_FILES, release_dir_rel)
         return build_rc
 
     selected_target = gcloud_deploy.prompt_target(
@@ -805,7 +809,7 @@ def _run_release_body(
         if outcome.returncode:
             _print_recovery_hint(
                 out,
-                process.METADATA_FILES,
+                METADATA_FILES,
                 release_dir_rel,
                 include_revert=bool(mutated_dir),
                 retry_deploy_cmd=(
@@ -824,7 +828,7 @@ def _run_release_body(
         )
         _print_recovery_hint(
             out,
-            process.METADATA_FILES,
+            METADATA_FILES,
             release_dir_rel,
             title="Staging Next Steps",
             include_revert=True,
