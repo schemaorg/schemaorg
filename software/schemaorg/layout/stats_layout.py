@@ -13,7 +13,10 @@ import unicodedata
 from schemaorg.layout.domain import Domain
 from schemaorg.layout.input_layout import InputLayout
 
-_EPOCH_RE: re.Pattern[str] = re.compile(r"(\d{4}_\d{2})")
+# Matches a YYYY_MM epoch token not adjacent to other digits, e.g.
+# "2026_11.json", "stats_2026_09.json", "data_2026_11.csv"; does not match
+# "12345_67.json" or "2026-11.json".
+_EPOCH_RE: re.Pattern[str] = re.compile(r"(?<!\d)(\d{4}_\d{2})(?!\d)")
 
 
 @dataclass
@@ -58,25 +61,35 @@ class StatsLayout:
         self, provider: str, ext: str | None = "json"
     ) -> dict[datetime.datetime, Path]:
         """Provides the different sets of stats files found in a provider's directory."""
-
-        def extract_epoch(filename: Path) -> datetime.datetime | None:
-            m = _EPOCH_RE.search(filename.name)
-            return (
-                datetime.datetime.strptime(m.group(1), "%Y_%m")
-                if m
-                else None
-            )
-
-        return {
-            epoch: f
-            for f in self._list_files(provider, ext)
-            if "summary" not in f.name
-            and (epoch := extract_epoch(f)) is not None
-        }
+        result: dict[datetime.datetime, Path] = {}
+        for f in self._list_files(provider, ext):
+            if "summary" in f.name:
+                continue
+            m = _EPOCH_RE.search(f.name)
+            if m is None:
+                continue
+            token = m.group(1)
+            try:
+                epoch = datetime.datetime.strptime(token, "%Y_%m")
+            except ValueError as exc:
+                raise ValueError(
+                    f"Invalid epoch {token!r} in {f}: {exc}"
+                ) from exc
+            if epoch in result:
+                raise ValueError(
+                    f"Duplicate epoch {token} for provider {provider!r}: "
+                    f"{result[epoch]} and {f}"
+                )
+            result[epoch] = f
+        return result
 
     def _read_json(self, file_path: Path | str) -> Any:
         """Private method to read and parse a JSON file."""
-        return json.loads(Path(file_path).read_text(encoding="utf-8"))
+        path = Path(file_path)
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON in {path}: {exc}") from exc
 
     def _read_csv(self, file_path: Path | str) -> list[dict[str, str]]:
         """Private method to read and parse a CSV file."""
@@ -90,23 +103,52 @@ class StatsLayout:
         self, providers: Sequence[str] | None = None
     ) -> list[StatsProvider]:
         """Returns a list of StatsProvider objects."""
-        selected = [
-            p for p in self.providers() if not providers or p in providers
-        ]
+        available = self.providers()
+        if not available and self.base_dir.is_dir():
+            raise ValueError(f"No stats providers found under {self.base_dir}")
+        selected = [p for p in available if not providers or p in providers]
 
         result: list[StatsProvider] = []
         for provider in selected:
             epochs = self.epochs(provider)
             if not epochs:
-                continue
+                raise ValueError(
+                    f"No JSON epochs found for stats provider {provider!r} "
+                    f"under {self.base_dir / provider}"
+                )
             latest_epoch = max(epochs)
             json_file = epochs[latest_epoch]
 
+            data = self._read_json(json_file)
+            if not isinstance(data, list) or not data:
+                raise ValueError(
+                    f"Stats file {json_file} must be a non-empty JSON array"
+                )
+
             stats_map: dict[str, str] = {}
-            for entry in self._read_json(json_file):
-                entry_name = (entry.get("Name") or "").strip()
-                bucket = (entry.get("Domain Bucket") or "").strip()
+            for idx, entry in enumerate(data):
+                if not isinstance(entry, dict):
+                    raise ValueError(
+                        f"Stats entry {idx} in {json_file} must be an object"
+                    )
+                raw_name = entry.get("Name")
+                raw_bucket = entry.get("Domain Bucket")
+                entry_name = (
+                    raw_name.strip() if isinstance(raw_name, str) else ""
+                )
+                bucket = (
+                    raw_bucket.strip() if isinstance(raw_bucket, str) else ""
+                )
+                if not entry_name or not bucket:
+                    raise ValueError(
+                        f"Stats entry {idx} in {json_file} must have non-empty "
+                        "'Name' and 'Domain Bucket' strings"
+                    )
                 normalized_name = unicodedata.normalize("NFC", entry_name)
+                if normalized_name in stats_map:
+                    raise ValueError(
+                        f"Duplicate Name {normalized_name!r} in {json_file}"
+                    )
                 stats_map[normalized_name] = bucket
 
             display_name = provider.capitalize()
