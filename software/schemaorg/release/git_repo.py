@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+import fnmatch
 import logging
 import os
 from pathlib import Path
@@ -87,21 +88,28 @@ class GitRepo:
         """Return the configured URL for remote, or None if remote does not exist."""
         return self._stdout_or_none(["remote", "get-url", "--", remote])
 
+    def _local_refs(
+        self, prefix: str, pattern: str | None
+    ) -> tuple[str, ...]:
+        out = self.run([
+            "for-each-ref",
+            "--format=%(refname:lstrip=2)",
+            "--sort=refname",
+            "--",
+            prefix,
+        ]).stdout
+        names = [line for line in out.split("\n") if line]
+        if pattern is not None:
+            names = [n for n in names if fnmatch.fnmatchcase(n, pattern)]
+        return tuple(names)
+
     def local_branches(self, pattern: str | None = None) -> tuple[str, ...]:
-        """Return sorted local branch names matching optional glob pattern."""
-        ref_pattern = f"refs/heads/{pattern}" if pattern else "refs/heads"
-        out = self.run(
-            ["for-each-ref", "--format=%(refname:short)", ref_pattern]
-        ).stdout
-        return tuple(line for line in out.splitlines() if line)
+        """Return lexicographically sorted local branch names matching glob."""
+        return self._local_refs("refs/heads", pattern)
 
     def local_tags(self, pattern: str | None = None) -> tuple[str, ...]:
-        """Return sorted local tag names matching optional glob pattern."""
-        args = ["tag", "--list"]
-        if pattern is not None:
-            args.extend(["--", pattern])
-        out = self.run(args).stdout
-        return tuple(line for line in out.splitlines() if line)
+        """Return lexicographically sorted local tag names matching glob."""
+        return self._local_refs("refs/tags", pattern)
 
     def has_cherry_pick_head(self) -> bool:
         """Return True when a cherry-pick is currently in progress."""

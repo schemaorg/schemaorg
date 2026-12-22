@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,6 +13,14 @@ from schemaorg.release.git_repo import GitRepo
 
 
 class TestGitRepo(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(
+            mock.patch.dict(
+                os.environ,
+                {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
+            )
+        )
+
     def test_init_checks_git_binary_and_logs_version(self) -> None:
         with mock.patch("schemaorg.release.git_repo.shutil.which", return_value=None):
             with self.assertRaises(FileNotFoundError) as ctx:
@@ -198,12 +207,28 @@ class TestGitRepo(unittest.TestCase):
             repo.run(["branch", "release/30.2"])
             repo.run(["branch", "feature/demo"])
             self.assertEqual(repo.local_branches("release/*"), ("release/30.2",))
-            self.assertIn("main", repo.local_branches())
+            self.assertEqual(
+                repo.local_branches(), ("feature/demo", "main", "release/30.2")
+            )
+            self.assertEqual(repo.local_branches(""), ())
 
             repo.run(["tag", "-a", "v30.2-rc1", "-m", "RC1"])
             repo.run(["tag", "-a", "v30.1", "-m", "30.1"])
+            repo.run(["config", "tag.sort", "-version:refname"])
+            repo.run(["config", "column.tag", "always"])
+            self.assertEqual(repo.local_tags(), ("v30.1", "v30.2-rc1"))
             self.assertEqual(repo.local_tags("v*-rc*"), ("v30.2-rc1",))
             self.assertEqual(repo.local_tags("v30.1"), ("v30.1",))
+            self.assertEqual(repo.local_tags(""), ())
+
+            # Same-named branch and tag return bare names without heads/ or tags/ prefixes.
+            repo.run(["branch", "dup"])
+            repo.run(["tag", "dup"])
+            self.assertEqual(
+                repo.local_branches(),
+                ("dup", "feature/demo", "main", "release/30.2"),
+            )
+            self.assertEqual(repo.local_tags(), ("dup", "v30.1", "v30.2-rc1"))
             self.assertFalse(repo.has_cherry_pick_head())
 
             # Real conflicting cherry-pick works on both files and reftable backends.
