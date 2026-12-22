@@ -1076,20 +1076,43 @@ class TestGcloudDeploy(unittest.TestCase):
     def test_is_official_repo_url(self) -> None:
         for url in (
             "https://github.com/schemaorg/schemaorg",
+            "https://github.com/schemaorg/schemaorg/",
             "https://github.com/schemaorg/schemaorg.git",
+            "https://github.com:443/schemaorg/schemaorg.git",
             "https://user@github.com/schemaorg/schemaorg.git",
+            "https://x-access-token:tok@github.com/schemaorg/schemaorg.git",
+            "  HTTPS://GITHUB.COM/SchemaOrg/SchemaOrg.git\n",
             "git@github.com:schemaorg/schemaorg.git",
+            "git@github.com:/schemaorg/schemaorg.git",
             "ssh://git@github.com/SchemaOrg/SchemaOrg.git",
+            "ssh://git@github.com:22/schemaorg/schemaorg.git",
+            "ssh://git@ssh.github.com:443/schemaorg/schemaorg.git",
         ):
             self.assertTrue(is_official_repo_url(url), url)
-        for url in (
+        for bad_url in (
             None,
             "",
+            "   ",
             "https://github.com/fleury/schemaorg.git",
             "https://github.com/schemaorg/schemaorg-fork.git",
             "https://evil-github.com/schemaorg/schemaorg.git",
+            "https://evil.com/github.com/schemaorg/schemaorg.git",
+            "https://evil.com/repo?u=https://github.com/schemaorg/schemaorg.git",
+            "evil.com:github.com/schemaorg/schemaorg.git",
+            "file:///tmp/github.com/schemaorg/schemaorg.git",
+            "/home/user/go/src/github.com/schemaorg/schemaorg",
+            "github.com/schemaorg/schemaorg",
+            "git@github.com/schemaorg/schemaorg.git",
+            "git@github.com:22/schemaorg/schemaorg.git",
+            "https://github.com:schemaorg/schemaorg.git",
+            "https://github.com:8443/schemaorg/schemaorg.git",
+            "https://@github.com/schemaorg/schemaorg.git",
+            "ssh://git@ssh.github.com/schemaorg/schemaorg.git",
+            "http://github.com/schemaorg/schemaorg.git",
+            "git://github.com/schemaorg/schemaorg.git",
+            "https://evil.com/\nhttps://github.com/schemaorg/schemaorg.git",
         ):
-            self.assertFalse(is_official_repo_url(url), repr(url))
+            self.assertFalse(is_official_repo_url(bad_url), repr(bad_url))
 
 
 if __name__ == "__main__":
