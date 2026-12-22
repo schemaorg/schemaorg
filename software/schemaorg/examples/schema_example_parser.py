@@ -16,7 +16,6 @@ _BLOCK_RE: re.Pattern[str] = re.compile(
 _SECTION_RE: re.Pattern[str] = re.compile(
     r"(?m)^(PRE-MARKUP|MICRODATA|RDFA|JSON):"
 )
-_TRAILING_WS_RE: re.Pattern[str] = re.compile(r"(?m)[ \t]+$")
 _MULTI_BLANK_RE: re.Pattern[str] = re.compile(r"\n{3,}")
 
 
@@ -77,7 +76,8 @@ class SchemaExampleParser(Iterator[Example]):
     def _clean_section(section: tuple[str, int] | None) -> str:
         if section is None:
             return ""
-        body = _MULTI_BLANK_RE.sub("\n\n", _TRAILING_WS_RE.sub("", section[0]).strip("\n"))
+        cleaned = "\n".join(line.rstrip() for line in section[0].split("\n")).strip("\n")
+        body = _MULTI_BLANK_RE.sub("\n\n", cleaned)
         return f"\n{body}\n" if body else "\n"
 
     @classmethod
