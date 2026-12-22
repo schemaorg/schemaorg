@@ -51,11 +51,11 @@ for setup and local preview instructions.
 ### Example files
 
 These are text files which are divided into sections: `TYPES`,  `PRE-MARKUP`, `MICRODATA`, `RDFA`, `JSON`.
-The python parser is in the [`schemaexamples.py`](SchemaExamples/schemaexamples.py) file.
+The python parser is in the [`schema_example_parser.py`](schemaorg/examples/schema_example_parser.py) file.
 You need to populate at least the `TYPES` and at least one of the following examples section,
 in general it is preferable to prioritise the `JSON` section.
 
-The first token on the `TYPES:` line must be a globally unique `#<id>` identifier (e.g. `#eg-0487` or `#eg-<issue>`), followed by comma-separated terms the example applies to. See [`SchemaExamples/README.md`](SchemaExamples/README.md) for the full ID and format rules.
+The first token on the `TYPES:` line must be a globally unique `#<id>` identifier (e.g. `#eg-0487` or `#eg-<issue>`), followed by comma-separated terms the example applies to. See [`schemaorg/examples/README.md`](schemaorg/examples/README.md) for the full ID and format rules.
 
 The `PRE-MARKUP` contains example HTML with no semantic annotations.
 Use this to show an example of what an un-annotated web page would look like.

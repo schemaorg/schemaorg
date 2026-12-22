@@ -24,10 +24,11 @@ Example IDs are validated for global uniqueness when loading examples (and durin
 
 One or more Examples are usually stored in a single file, by convention, with the '-examples.txt' suffix.
 
-The ```schemaexamples.py``` module contains two significant classes: 
- 
- * ```Example``` - Class for representing, modifying and serialising an example entry
- * ```SchemaExamples``` - Container loaded from example file(s) (via ```SchemaExamples.from_files``` or ```SchemaExamples.from_layout```) providing mappings between Schema.org terms and associated examples.
+The `schemaorg.examples` package contains three main classes across two modules:
+
+ * `Example` (`schema_examples.py`) - Class for representing, modifying and serialising an example entry
+ * `SchemaExamples` (`schema_examples.py`) - Container loaded from example file(s) (via `SchemaExamples.from_files` or `SchemaExamples.from_layout`) providing mappings between Schema.org terms and associated examples
+ * `SchemaExampleParser` (`schema_example_parser.py`) - Iterator parsing example entries from text or files
 
 
 

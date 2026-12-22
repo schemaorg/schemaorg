@@ -6,7 +6,7 @@ from collections.abc import Sequence
 import logging
 from pathlib import Path
 
-import SchemaExamples.schemaexamples as schemaexamples
+from schemaorg.examples import SchemaExamples
 
 log: logging.Logger = logging.getLogger(__name__)
 
@@ -22,5 +22,5 @@ def render_examples(
             "No example files given; writing an empty examples file%s", dest
         )
         return ""
-    loaded = schemaexamples.SchemaExamples.from_files(example_files)
+    loaded = SchemaExamples.from_files(example_files)
     return "\n".join(ex.serialize() for ex in loaded.allExamples())
