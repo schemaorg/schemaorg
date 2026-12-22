@@ -11,9 +11,13 @@ from typing import Literal
 import jinja2
 
 from schemaorg import constants
-from schemaorg.layout import Domain
+from schemaorg.layout import Domain, InputLayout, Releases
+from schemaorg.progress import ProgressReporter
 from schemaorg.release.git_repo import GitRepo
-from schemaorg.tasks.compare_vocabulary import VocabularyDiffReport
+from schemaorg.tasks.compare_vocabulary import (
+    CompareVocabularyTask,
+    VocabularyDiffReport,
+)
 
 _PR_RE: re.Pattern[str] = re.compile(r"\s*\(#(\d+)\)\s*$")
 _DATA_PREFIX: str = f"{Domain.DATA}/"
@@ -138,6 +142,43 @@ def collect_changes(repo: GitRepo, baseline_sha: str) -> ReleaseChanges:
         infra_commits=tuple(buckets["infra"]),
         other_commits=tuple(buckets["other"]),
     )
+
+
+def prepare_changelog(
+    repo: GitRepo,
+    input_layout: InputLayout,
+    new_version: str,
+    release_date: str,
+    progress: ProgressReporter,
+) -> tuple[ChangelogData, str | None]:
+    """Collect commits and vocabulary diff since the previous published release."""
+    releases = Releases(input_layout)
+    previous = releases.current().number()
+    changes = collect_changes(repo, find_baseline(repo, previous))
+    # Prefer checked-in 'next' release graph so external URI stubs match previous release.
+    current_spec = "next" if releases.file().is_file() else "source"
+    vocab_diff: VocabularyDiffReport | None = None
+    skipped_note: str | None = None
+    try:
+        vocab_diff = CompareVocabularyTask(
+            input_layout=input_layout,
+            previous_spec=previous,
+            current_spec=current_spec,
+            exclude_layers=(),
+            include_layers=(),
+            progress=progress,
+        ).run()
+    except FileNotFoundError as exc:
+        skipped_note = str(exc)
+
+    data = ChangelogData(
+        previous_version=previous,
+        next_version=new_version,
+        release_date=release_date,
+        changes=changes,
+        vocab_diff=vocab_diff,
+    )
+    return data, skipped_note
 
 
 def render_changelog_brief(data: ChangelogData) -> str:

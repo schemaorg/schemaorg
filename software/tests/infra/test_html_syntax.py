@@ -16,7 +16,7 @@ from schemaorg.release.changelog import (
     ReleaseChanges,
     render_default_row,
 )
-from schemaorg.release.releases_html import insert_release_row
+from schemaorg.release.metadata import insert_release_row
 from schemaorg.tasks.prepare_site_static import wrap_markdown_doc
 
 _VOID_TAGS: frozenset[str] = frozenset({
