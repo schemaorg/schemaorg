@@ -148,6 +148,7 @@ class TestStatsLayout(unittest.TestCase):
             [sp.provider_id for sp in self.layout.get_stats(providers=["google"])],
             ["google"],
         )
+        self.assertEqual(self.layout.get_stats(providers=[]), [])
         with self.assertRaisesRegex(ValueError, "No JSON epochs found.*'empty'"):
             self.layout.get_stats()
         with self.assertRaisesRegex(ValueError, "No JSON epochs found.*'empty'"):

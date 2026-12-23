@@ -106,7 +106,11 @@ class StatsLayout:
         available = self.providers()
         if not available and self.base_dir.is_dir():
             raise ValueError(f"No stats providers found under {self.base_dir}")
-        selected = [p for p in available if not providers or p in providers]
+        selected = (
+            available
+            if providers is None
+            else [p for p in available if p in providers]
+        )
 
         result: list[StatsProvider] = []
         for provider in selected:
