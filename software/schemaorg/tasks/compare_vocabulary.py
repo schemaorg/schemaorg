@@ -13,7 +13,7 @@ from rdflib.term import Node
 from rdflib.util import guess_format
 
 from schemaorg import constants
-from schemaorg.graph_loader import GraphLoader
+from schemaorg.graph_loader import GraphLoader, split_release_graphs
 from schemaorg.layout import InputLayout, Issues, Releases
 from schemaorg.layout.releases import VersionRef
 from schemaorg.progress import ProgressReporter
@@ -125,7 +125,9 @@ def _load_spec(
     default_to_source: bool,
 ) -> Graph:
     if spec == "source" or (spec is None and default_to_source):
-        return GraphLoader.load(Issues(input_layout).get_ttl_files())
+        return split_release_graphs(
+            GraphLoader.load(Issues(input_layout).get_ttl_files())
+        )[0]
 
     if spec is not None:
         candidate = Path(spec)
@@ -133,7 +135,7 @@ def _load_spec(
             ttl_files = sorted(candidate.rglob("*.ttl"))
             if not ttl_files:
                 raise FileNotFoundError(f"No .ttl files found in {candidate}")
-            return GraphLoader.load(ttl_files)
+            return split_release_graphs(GraphLoader.load(ttl_files))[0]
         if candidate.is_file():
             return _parse_rdf_file(candidate)
         if _looks_like_path(spec):
@@ -142,9 +144,7 @@ def _load_spec(
     releases = Releases(input_layout)
 
     if spec is None:
-        declared = releases.versions()
-        target_ver = declared[1] if len(declared) > 1 else declared[0]
-        spec = str(target_ver)
+        spec = str(releases.current())
 
     return _parse_rdf_file(select_release_rdf_file(releases, spec))
 

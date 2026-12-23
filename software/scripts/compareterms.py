@@ -95,7 +95,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "-p",
         "--previous",
-        help="Previous release version or path (default: previous release in versions.json)",
+        help="Previous release version or path (default: latest published release in versions.json)",
     )
     parser.add_argument(
         "-c",
