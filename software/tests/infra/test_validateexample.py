@@ -250,6 +250,23 @@ class ValidateExampleTests(unittest.TestCase):
                     releases, "99.9", (good,), NullProgressReporter()
                 ).run()
 
+    def testTaskRaisesConfigErrorWhenLocalContextMissingOrInvalid(self) -> None:
+        good = FakeExample("eg-good", self.GOOD)
+        for content in (None, "{ invalid json", "[]", json.dumps({"@context": {}})):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as tmp:
+                releases, version = self._write_temp_releases(Path(tmp))
+                ctx_file = releases.file(
+                    version.next(), filename="schemaorgcontext.jsonld"
+                )
+                if content is None:
+                    ctx_file.unlink()
+                else:
+                    ctx_file.write_text(content, encoding="utf-8")
+                with self.assertRaises(ShaclConfigError):
+                    ValidateExamplesTask(
+                        releases, version.next(), (good,), NullProgressReporter()
+                    ).run()
+
     def testAnonymousPropertyShapesKeepShapeFilteringActive(self) -> None:
         self.assertFalse(self.engine._has_targeted_bnode_shapes)
 

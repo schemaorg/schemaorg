@@ -41,7 +41,8 @@ def load_local_context(
     ctx_file = releases.file(version, filename="schemaorgcontext.jsonld")
     if not ctx_file.is_file():
         return None
-    return json.loads(ctx_file.read_text(encoding="utf-8")).get("@context")
+    data = json.loads(ctx_file.read_text(encoding="utf-8"))
+    return data.get("@context") if isinstance(data, dict) else None
 
 
 def _inline_local_context(obj: Any, local_ctx: Any) -> Any:
@@ -320,7 +321,17 @@ class ValidateExamplesTask:
                 f"SHACL files not found at {shacl_file} or {subclass_file} – check site build"
             )
 
-        local_ctx = load_local_context(self.releases, version)
+        ctx_file = self.releases.file(version, filename="schemaorgcontext.jsonld")
+        try:
+            local_ctx = load_local_context(self.releases, version)
+        except (OSError, ValueError) as exc:
+            raise ShaclConfigError(
+                f"Failed to load JSON-LD context at {ctx_file}: {exc}"
+            ) from exc
+        if not local_ctx:
+            raise ShaclConfigError(
+                f"JSON-LD context not found or missing @context at {ctx_file} – check site build"
+            )
 
         with self.progress.task(
             f"Validating {len(self.examples)} JSON-LD examples",
