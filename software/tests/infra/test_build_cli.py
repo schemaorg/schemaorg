@@ -567,6 +567,31 @@ class TestBuildCliExecution(unittest.TestCase):
                 )
             self.assertEqual(rc_val, os.EX_CONFIG)
 
+            # Missing required metadata release files fail before clearing site_dir.
+            partial_out = Path(tmp) / "partial_rel_out"
+            partial_rel = partial_out / "releases" / "next"
+            partial_rel.mkdir(parents=True)
+            (partial_rel / "schemaorg-all-https.ttl").write_text(
+                _MINI_TTL, encoding="utf-8"
+            )
+            preserved = partial_out / "existing.html"
+            preserved.write_text("keep", encoding="utf-8")
+            with self.assertRaisesRegex(
+                FileNotFoundError, "schemaorgcontext.jsonld"
+            ):
+                build_cli.run_build(
+                    options=build_cli.parse_args([
+                        "-o", str(partial_out),
+                        "--no-schema", "--no-tests", "--no-validate",
+                    ]),
+                    input_layout=InputLayout(root),
+                    default_site_dir=default_site,
+                    tests_dir=tests_dir,
+                    progress=NullProgressReporter(),
+                    cpu_executor=SEQUENTIAL,
+                )
+            self.assertTrue(preserved.is_file())
+
     def test_rich_progress_renders_stacked_stages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"

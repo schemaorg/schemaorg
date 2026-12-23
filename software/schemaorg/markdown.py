@@ -1,24 +1,33 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import random
 import re
 
 import markdown2  # type: ignore[import-untyped]
 
 _WIKILINK_RE: re.Pattern[str] = re.compile(r"\[\[([\w0-9_ -]+)\]\]")
+_EMAIL_OBFUSCATION_SEED: int = 42
+
+
+def render_document(source: str) -> str:
+    """Convert Markdown to HTML with deterministic email obfuscation."""
+    rng_state = random.getstate()
+    try:
+        random.seed(_EMAIL_OBFUSCATION_SEED)
+        return str(markdown2.markdown(source))
+    finally:
+        random.setstate(rng_state)
 
 
 class MarkdownTool:
-    def __init__(self) -> None:
-        self._md: markdown2.Markdown = markdown2.Markdown()
-
     def parse(self, source: str, wpre: str = "/") -> str:
         source = source.strip()
         if not source:
             return ""
 
         source = source.replace("\\n", "\n")
-        ret: str = str(self._md.convert(source))
+        ret: str = render_document(source)
 
         if len(ret) > 7 and ret.startswith("<p>") and ret.endswith("</p>\n"):
             ret = ret.removeprefix("<p>").removesuffix("</p>\n")
