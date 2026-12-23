@@ -35,13 +35,24 @@ class TestStatsLayout(unittest.TestCase):
         self.assertEqual(self.layout._list_files("nonexistent"), [])
 
         provider_dir = self.stats_dir / "google"
-        provider_dir.mkdir(parents=True, exist_ok=True)
-        f_json = provider_dir / "stats_2026_01.json"
-        f_csv = provider_dir / "stats_2026_01.csv"
-        f_sub = provider_dir / "subdir"
+        month_dir = provider_dir / "2026/01"
+        month_dir.mkdir(parents=True, exist_ok=True)
+        f_json = month_dir / "stats_2026_01.json"
+        f_csv = month_dir / "stats_2026_01.csv"
         f_json.touch()
         f_csv.touch()
-        f_sub.mkdir()
+        (month_dir / "subdir").mkdir()
+        (month_dir / "data_2026_01.json").mkdir()
+        for ignored in (
+            provider_dir / "2026_01.json",
+            month_dir / "extra/data_2026_01.json",
+            provider_dir / "2026/1/data_2026_01.json",
+            provider_dir / "26/01/data_2026_01.json",
+            provider_dir / "\u0662\u0660\u0662\u0666/01/data_2026_01.json",
+            provider_dir / "2026/\u0660\u0661/data_2026_01.json",
+        ):
+            ignored.parent.mkdir(parents=True, exist_ok=True)
+            ignored.touch()
 
         self.assertEqual(self.layout._list_files("google"), [f_csv, f_json])
         self.assertEqual(self.layout._list_files("google", ext="json"), [f_json])
@@ -49,15 +60,27 @@ class TestStatsLayout(unittest.TestCase):
 
     def test_epochs(self) -> None:
         provider_dir = self.stats_dir / "google"
-        provider_dir.mkdir(parents=True, exist_ok=True)
-        f1 = provider_dir / "stats_2025_12.json"
-        f2 = provider_dir / "stats_2026_01.json"
-        f_bare = provider_dir / "2026_03.json"
-        f_data = provider_dir / "data_2026_04.json"
-        f_summary = provider_dir / "summary_2026_01.json"
-        f_invalid = provider_dir / "random.json"
-        f_extra_digits = provider_dir / "12345_67.json"
-        for f in (f1, f2, f_bare, f_data, f_summary, f_invalid, f_extra_digits):
+        f1 = provider_dir / "2025/12/stats_2025_12.json"
+        f2 = provider_dir / "2026/01/stats_2026_01.json"
+        f_bare = provider_dir / "2026/03/2026_03.json"
+        f_data = provider_dir / "2026/04/data_2026_04.json"
+        f_summary = provider_dir / "2026/01/summary_2026_01.json"
+        f_invalid = provider_dir / "2026/01/random.json"
+        f_extra_digits = provider_dir / "2026/01/12345_67.json"
+        f_flat = provider_dir / "2026_04.json"
+        f_flat_only = provider_dir / "2026_05.json"
+        for f in (
+            f1,
+            f2,
+            f_bare,
+            f_data,
+            f_summary,
+            f_invalid,
+            f_extra_digits,
+            f_flat,
+            f_flat_only,
+        ):
+            f.parent.mkdir(parents=True, exist_ok=True)
             f.touch()
 
         epochs = self.layout.epochs("google")
@@ -73,17 +96,37 @@ class TestStatsLayout(unittest.TestCase):
 
     def test_epochs_rejects_invalid_and_duplicate(self) -> None:
         provider_dir = self.stats_dir / "google"
-        provider_dir.mkdir(parents=True, exist_ok=True)
-        bad = provider_dir / "2026_13.json"
-        bad.touch()
-        with self.assertRaisesRegex(
-            ValueError, r"Invalid epoch '2026_13'.*2026_13\.json"
-        ):
-            self.layout.epochs("google")
-        bad.unlink()
+        bad_cases = (
+            (
+                "2026/13/data_2026_13.json",
+                r"Invalid epoch '2026_13'.*data_2026_13\.json",
+            ),
+            (
+                "2026/00/data_2026_00.json",
+                r"Invalid epoch '2026_00'.*data_2026_00\.json",
+            ),
+            (
+                "2026/11/data_2026_10.json",
+                r"Epoch '2026_10' does not match directory 2026/11.*data_2026_10\.json",
+            ),
+            (
+                "2026/13/data_2026_11.json",
+                r"Epoch '2026_11' does not match directory 2026/13.*data_2026_11\.json",
+            ),
+        )
+        for rel, pattern in bad_cases:
+            bad = provider_dir / rel
+            bad.parent.mkdir(parents=True, exist_ok=True)
+            bad.touch()
+            with self.subTest(rel=rel):
+                with self.assertRaisesRegex(ValueError, pattern):
+                    self.layout.epochs("google")
+            bad.unlink()
 
-        (provider_dir / "2026_11.json").touch()
-        (provider_dir / "data_2026_11.json").touch()
+        nov_dir = provider_dir / "2026/11"
+        nov_dir.mkdir(parents=True, exist_ok=True)
+        (nov_dir / "2026_11.json").touch()
+        (nov_dir / "data_2026_11.json").touch()
         with self.assertRaisesRegex(
             ValueError,
             r"Duplicate epoch 2026_11.*2026_11\.json.*data_2026_11\.json",
@@ -109,9 +152,19 @@ class TestStatsLayout(unittest.TestCase):
 
     def test_get_stats(self) -> None:
         google_dir = self.stats_dir / "google"
-        google_dir.mkdir(parents=True, exist_ok=True)
-        old_json = google_dir / "stats_2025_12.json"
-        new_json = google_dir / "stats_2026_01.json"
+        old_json = google_dir / "2025/12/stats_2025_12.json"
+        new_json = google_dir / "2026/01/stats_2026_01.json"
+        old_json.parent.mkdir(parents=True, exist_ok=True)
+        new_json.parent.mkdir(parents=True, exist_ok=True)
+        # Flat files at the provider root are ignored even when diverging or newer.
+        (google_dir / "2026_01.json").write_text(
+            json.dumps([{"Name": "Thing", "Domain Bucket": "stale"}]),
+            encoding="utf-8",
+        )
+        (google_dir / "2026_02.json").write_text(
+            json.dumps([{"Name": "FlatOnly", "Domain Bucket": "stale"}]),
+            encoding="utf-8",
+        )
 
         old_json.write_text(
             json.dumps([{"Name": "OldThing", "Domain Bucket": "low"}]),
@@ -153,13 +206,24 @@ class TestStatsLayout(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No JSON epochs found.*'empty'"):
             self.layout.get_stats(providers=["empty"])
 
+        flat_only_dir = self.stats_dir / "flat_only"
+        flat_only_dir.mkdir()
+        (flat_only_dir / "2026_11.json").write_text(
+            json.dumps([{"Name": "Thing", "Domain Bucket": "high"}]),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(
+            ValueError, "No JSON epochs found.*'flat_only'"
+        ):
+            self.layout.get_stats(providers=["flat_only"])
+
     def test_get_stats_rejects_empty_base_dir(self) -> None:
         self.stats_dir.mkdir(parents=True, exist_ok=True)
         with self.assertRaisesRegex(ValueError, "No stats providers found"):
             self.layout.get_stats()
 
     def test_get_stats_rejects_invalid_payload(self) -> None:
-        google_dir = self.stats_dir / "google"
+        google_dir = self.stats_dir / "google/2026/01"
         google_dir.mkdir(parents=True, exist_ok=True)
         payload_path = google_dir / "2026_01.json"
 

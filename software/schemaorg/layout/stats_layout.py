@@ -17,6 +17,12 @@ from schemaorg.layout.input_layout import InputLayout
 # "2026_11.json", "stats_2026_09.json", "data_2026_11.csv"; does not match
 # "12345_67.json" or "2026-11.json".
 _EPOCH_RE: re.Pattern[str] = re.compile(r"(?<!\d)(\d{4}_\d{2})(?!\d)")
+# Matches a 4-digit ASCII year directory, e.g. "2026"; does not match "26",
+# "20260", or non-ASCII digits such as "\u0662\u0660\u0662\u0666".
+_YEAR_DIR_RE: re.Pattern[str] = re.compile(r"[0-9]{4}", re.ASCII)
+# Matches a 2-digit ASCII month directory, e.g. "09", "11", "13" (calendar
+# validity is checked in epochs()); does not match "9", "009", or "\u0660\u0669".
+_MONTH_DIR_RE: re.Pattern[str] = re.compile(r"[0-9]{2}", re.ASCII)
 
 
 @dataclass
@@ -47,20 +53,24 @@ class StatsLayout:
     def _list_files(
         self, provider: str, ext: str | None = None
     ) -> list[Path]:
-        """Private method to list the files in a provider's directory."""
+        """Private method to list files in a provider's YYYY/MM directories."""
         provider_dir = self.base_dir / provider
         if not provider_dir.is_dir():
             return []
         return sorted(
             p
-            for p in provider_dir.iterdir()
+            for year_dir in provider_dir.iterdir()
+            if _YEAR_DIR_RE.fullmatch(year_dir.name) and year_dir.is_dir()
+            for month_dir in year_dir.iterdir()
+            if _MONTH_DIR_RE.fullmatch(month_dir.name) and month_dir.is_dir()
+            for p in month_dir.iterdir()
             if p.is_file() and (not ext or p.suffix == f".{ext}")
         )
 
     def epochs(
         self, provider: str, ext: str | None = "json"
     ) -> dict[datetime.datetime, Path]:
-        """Provides the different sets of stats files found in a provider's directory."""
+        """Provides the stats files found in a provider's YYYY/MM directories."""
         result: dict[datetime.datetime, Path] = {}
         for f in self._list_files(provider, ext):
             if "summary" in f.name:
@@ -75,6 +85,12 @@ class StatsLayout:
                 raise ValueError(
                     f"Invalid epoch {token!r} in {f}: {exc}"
                 ) from exc
+            folder_token = f"{f.parent.parent.name}_{f.parent.name}"
+            if token != folder_token:
+                raise ValueError(
+                    f"Epoch {token!r} does not match directory "
+                    f"{f.parent.parent.name}/{f.parent.name} in {f}"
+                )
             if epoch in result:
                 raise ValueError(
                     f"Duplicate epoch {token} for provider {provider!r}: "
