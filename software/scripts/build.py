@@ -384,6 +384,9 @@ def run_build(
                 target_version=plan.target,
                 progress=progress,
             )
+            ExportSiteMetadataTask.check_required_release_files(
+                bundle.release_file.parent
+            )
             PrepareSiteStaticTask(
                 input_layout=input_layout,
                 output_layout=plan.site_out,

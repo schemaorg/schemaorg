@@ -67,8 +67,9 @@ class ExportSiteMetadataTask:
     output_layout: OutputLayout
     progress: ProgressReporter
 
-    def run(self) -> list[Path]:
-        release_dir = self.bundle.release_file.parent
+    @staticmethod
+    def check_required_release_files(release_dir: Path) -> None:
+        """Raise FileNotFoundError if required release artifacts are missing."""
         for filename in _REQUIRED_RELEASE_FILES:
             required = release_dir / filename
             if not required.is_file():
@@ -76,6 +77,10 @@ class ExportSiteMetadataTask:
                     f"Release file not found: {required}. "
                     "Generate release files first."
                 )
+
+    def run(self) -> list[Path]:
+        release_dir = self.bundle.release_file.parent
+        self.check_required_release_files(release_dir)
 
         artifacts = plan_site_docs(
             self.bundle.vocab,
