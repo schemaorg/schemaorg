@@ -41,9 +41,9 @@ class TestSiteBundle(unittest.TestCase):
             "---\ntitle: rNews\nurl: https://iptc.org\n--- DescriptionText.md\nNews.\n",
             encoding="utf-8",
         )
-        stats_dir = self.layout.dir(Domain.PUBLIC_STATS) / "commoncrawl"
+        stats_dir = self.layout.dir(Domain.PUBLIC_STATS) / "commoncrawl/2026/09"
         stats_dir.mkdir(parents=True)
-        (stats_dir / "stats_2026_09.json").write_text(
+        (stats_dir / "data_2026_09.json").write_text(
             json.dumps([{
                 "Name": "https://schema.org/Person",
                 "Domain Bucket": "Over 1,000,000 domains",
