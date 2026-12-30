@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import unittest
 
 from schemaorg import markdown
@@ -364,6 +365,16 @@ class MarkDownTest(unittest.TestCase):
             markdown.Markdown.parse("See [[Thing]]."),
             'See <a class="localLink" href="/Thing">Thing</a>.',
         )
+
+    def test_email_obfuscation_is_deterministic_and_restores_rng(
+        self,
+    ) -> None:
+        state_before = random.getstate()
+        first = markdown.Markdown.parse("Contact <test@example.com>.")
+        second = markdown.Markdown.parse("Contact <test@example.com>.")
+        self.assertEqual(first, second)
+        self.assertIn("href=", first)
+        self.assertEqual(random.getstate(), state_before)
 
 
 if __name__ == "__main__":

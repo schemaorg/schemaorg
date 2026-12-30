@@ -86,6 +86,9 @@ class TestVersion(unittest.TestCase):
             item_date = item.date()
             assert item_date is not None
             date.fromisoformat(item_date)
+        parts_list = [item.parts for item in all_vers]
+        self.assertEqual(parts_list, sorted(parts_list, reverse=True))
+        self.assertEqual(len(parts_list), len(set(parts_list)))
 
     def test_version_item(self) -> None:
         item = VersionItem("30.0", "2026-03-19")
@@ -200,6 +203,9 @@ class TestVersion(unittest.TestCase):
             (NEXT_VERSION, "2026-01-01"),
             ("1.0", "2020-01-01"),
             ("0.1", "2021-01-01"),
+            ("7.01", "2020-03-22"),
+            ("01.0", "2021-01-01"),
+            ("1.00", "2021-01-01"),
             ("", "2021-01-01"),
             ("30", "2026-10-01"),
             ("30.²", "2026-10-01"),

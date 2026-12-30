@@ -5,14 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-import random
 import re
 import shutil
 
-import markdown2  # type: ignore[import-untyped]
-
 from schemaorg import constants
 from schemaorg.layout import Domain, InputLayout, OutputLayout
+from schemaorg.markdown import render_document
 from schemaorg.progress import ProgressReporter
 from schemaorg.version import VersionItem
 
@@ -82,13 +80,7 @@ def wrap_markdown_doc(title: str, body_html: str) -> str:
 def _convert_md_docs(doc_dir: Path) -> None:
     for md_path in sorted(doc_dir.glob("*.md")):
         text = md_path.read_text(encoding="utf-8")
-        rng_state = random.getstate()
-        try:
-            # Deterministic markdown2 email obfuscation across releases.
-            random.seed(42)
-            md_html = str(markdown2.markdown(text))
-        finally:
-            random.setstate(rng_state)
+        md_html = render_document(text)
 
         output_path = doc_dir / f"{md_path.stem}.html"
         output_path.write_text(

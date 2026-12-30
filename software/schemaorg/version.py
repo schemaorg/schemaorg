@@ -109,6 +109,12 @@ class Version:
 
     def add_version(self, version_number: str, date: str) -> None:
         new_version = VersionItem(version_number, date)
+        major, minor = new_version.parts
+        if version_number != f"{major}.{minor}":
+            raise ValueError(
+                f"Expected 'MAJOR.MINOR' version without leading zeros, "
+                f"got {version_number!r}"
+            )
 
         if any(v.parts == new_version.parts for v in self._versions):
             raise ValueError(f"Version {version_number} exists already!")

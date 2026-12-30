@@ -31,7 +31,7 @@ class TestCompareVocabularyTask(unittest.TestCase):
             }),
             encoding="utf-8",
         )
-        rel_dir = self.root / "data" / "releases" / "1.0"
+        rel_dir = self.root / "data" / "releases" / "2.0"
         rel_dir.mkdir(parents=True)
         (rel_dir / "schemaorg-all-https.ttl").write_text(
             "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n"
@@ -241,51 +241,96 @@ class TestCompareVocabularyTask(unittest.TestCase):
     def test_select_release_rdf_file_covers_modern_and_historical_layouts(
         self,
     ) -> None:
-        (self.root / "versions.json").write_text(
-            json.dumps({
-                "schemaversion": "9.0",
-                "releaseLog": {
-                    "9.0": "2020-07-01",
-                    "8.0": "2020-05-01",
-                    "3.0": "2016-05-01",
-                    "2.0": "2015-05-01",
-                    "1.9": "2015-01-01",
-                    "1.8": "2014-01-01",
-                },
-            }),
+        with tempfile.TemporaryDirectory() as tmp:
+            hist_root = Path(tmp)
+            (hist_root / "versions.json").write_text(
+                json.dumps({
+                    "schemaversion": "9.0",
+                    "releaseLog": {
+                        "9.0": "2020-07-01",
+                        "8.0": "2020-05-01",
+                        "3.0": "2016-05-01",
+                        "2.0": "2015-05-01",
+                        "1.9": "2015-01-01",
+                        "1.8": "2014-01-01",
+                    },
+                }),
+                encoding="utf-8",
+            )
+            releases_root = hist_root / "data" / "releases"
+            for ver, names in (
+                ("9.0", ("schemaorg-all-https.ttl", "schema.nt")),
+                ("8.0", ("schema.nt", "all-layers.nt", "all-layers.nq")),
+                ("3.0", ("schema.nt", "all-layers.nq")),
+                ("2.0", ("schema.nt",)),
+                ("1.9", ("README.md",)),
+            ):
+                d = releases_root / ver
+                d.mkdir(parents=True, exist_ok=True)
+                for name in names:
+                    (d / name).write_text("", encoding="utf-8")
+
+            releases = Releases(InputLayout(hist_root))
+            self.assertEqual(
+                select_release_rdf_file(releases, "9.0").name,
+                "schemaorg-all-https.ttl",
+            )
+            self.assertEqual(
+                select_release_rdf_file(releases, "8.0").name, "all-layers.nt"
+            )
+            self.assertEqual(
+                select_release_rdf_file(releases, "3.0").name, "all-layers.nq"
+            )
+            self.assertEqual(
+                select_release_rdf_file(releases, "2.0").name, "schema.nt"
+            )
+            with self.assertRaises(FileNotFoundError):
+                select_release_rdf_file(releases, "1.9")
+            with self.assertRaises(FileNotFoundError):
+                select_release_rdf_file(releases, "1.8")
+
+    def test_source_and_dir_loads_normalize_foreign_stubs_like_releases(
+        self,
+    ) -> None:
+        rel_file = (
+            self.root / "data" / "releases" / "2.0" / "schemaorg-all-https.ttl"
+        )
+        rel_file.write_text(
+            "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            "@prefix schema: <https://schema.org/> .\n"
+            "<http://example.org/Ext> a rdfs:Class .\n"
+            'schema:Thing a rdfs:Class ; rdfs:label "Thing" ;\n'
+            "    owl:equivalentClass <http://example.org/Ext> .\n",
             encoding="utf-8",
         )
-        releases_root = self.root / "data" / "releases"
-        for ver, names in (
-            ("9.0", ("schemaorg-all-https.ttl", "schema.nt")),
-            ("8.0", ("schema.nt", "all-layers.nt", "all-layers.nq")),
-            ("3.0", ("schema.nt", "all-layers.nq")),
-            ("2.0", ("schema.nt",)),
-            ("1.9", ("README.md",)),
-        ):
-            d = releases_root / ver
-            d.mkdir(parents=True, exist_ok=True)
-            for name in names:
-                (d / name).write_text("", encoding="utf-8")
+        src_ttl = (
+            "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+            "@prefix schema: <https://schema.org/> .\n"
+            "<http://example.org/ForeignMeta> a rdfs:Resource .\n"
+            'schema:Thing a rdfs:Class ; rdfs:label "Thing" ;\n'
+            "    owl:equivalentClass <http://example.org/Ext> .\n"
+        )
+        (self.root / "data" / "schema.ttl").write_text(src_ttl, encoding="utf-8")
 
-        releases = Releases(self.input_layout)
-        self.assertEqual(
-            select_release_rdf_file(releases, "9.0").name,
-            "schemaorg-all-https.ttl",
-        )
-        self.assertEqual(
-            select_release_rdf_file(releases, "8.0").name, "all-layers.nt"
-        )
-        self.assertEqual(
-            select_release_rdf_file(releases, "3.0").name, "all-layers.nq"
-        )
-        self.assertEqual(
-            select_release_rdf_file(releases, "2.0").name, "schema.nt"
-        )
-        with self.assertRaises(FileNotFoundError):
-            select_release_rdf_file(releases, "1.9")
-        with self.assertRaises(FileNotFoundError):
-            select_release_rdf_file(releases, "1.8")
+        src_dir = self.root / "custom_src"
+        src_dir.mkdir()
+        (src_dir / "schema.ttl").write_text(src_ttl, encoding="utf-8")
+
+        for current_spec in ("source", str(src_dir)):
+            with self.subTest(current_spec=current_spec):
+                report = CompareVocabularyTask(
+                    input_layout=self.input_layout,
+                    previous_spec="2.0",
+                    current_spec=current_spec,
+                    exclude_layers=[],
+                    include_layers=[],
+                    progress=NullProgressReporter(),
+                ).run()
+                self.assertEqual(report.added, ())
+                self.assertEqual(report.dropped, ())
+                self.assertEqual(report.changed, ())
 
     def test_compareterms_cli_parses_bool_flags_and_prints_report(self) -> None:
         self.assertTrue(compareterms._parse_bool_arg("Yes"))
