@@ -54,6 +54,7 @@ from schemaorg.release.changelog import (
     render_default_row,
 )
 from schemaorg.release.git_repo import CmdRunner, GitRepo
+from schemaorg.release.git_tutor import GitTutor
 from schemaorg.release.metadata import (
     METADATA_FILES,
     apply_metadata,
@@ -301,6 +302,13 @@ def _render_release_summary(
     )
 
 
+def _revert_command(release_dir_rel: str) -> str:
+    git_cmd = GitTutor.revert_tracked(
+        METADATA_FILES, extra_unstage=(release_dir_rel,)
+    )
+    return f"{git_cmd} && rm -rf {shlex.quote(release_dir_rel)}"
+
+
 def _commit_and_push_branch(
     repo: GitRepo,
     new_version: str,
@@ -321,38 +329,40 @@ def _commit_and_push_branch(
         console.print(
             "[yellow]Skipped git commit; stopping before push, deploy, and tagging.[/yellow]"
         )
-        _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(console, revert_cmd=_revert_command(release_dir_rel))
         return 0, False
     try:
         repo.commit_files(git_files, f"Release {new_version}")
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git step failed:[/bold red] {escape(str(exc))}")
-        _print_recovery_hint(console, METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(console, revert_cmd=_revert_command(release_dir_rel))
         return 1, False
     mutated_dir.clear()
     if Confirm.ask(Text("Push main to origin?"), console=console):
-        push_proc = repo.push_branch("main")
-        if push_proc.returncode != 0:
+        try:
+            repo.push_branch("main")
+        except RuntimeError as exc:
             console.print(
                 "[bold yellow]Warning: git push failed "
                 "(local commit is preserved; no tag created):[/bold yellow]"
             )
-            if push_proc.stderr:
-                console.print(push_proc.stderr.strip(), markup=False)
+            console.print(str(exc), markup=False)
             return 1, False
         return 0, True
     console.print(
-        "[yellow]Local commit created; push later with:[/yellow] git push origin main\n"
+        f"[yellow]Local commit created; push later with:[/yellow] "
+        f"{escape(GitTutor.push_branch('main'))}\n"
         "[yellow]Stopping before production deploy and tagging.[/yellow]"
     )
     return 0, False
 
 
 def _print_tag_hint(console: Console, new_version: str, tag_name: str) -> None:
+    tag_cmd = GitTutor.tag(tag_name, f"Release {new_version}")
+    push_cmd = GitTutor.push_tag(tag_name)
     console.print(
         "[yellow]Publish the post-release tag later with:[/yellow]\n"
-        f'  git tag -a {tag_name} -m "Release {new_version}" && '
-        f"git push origin refs/tags/{tag_name}",
+        f"  {escape(f'{tag_cmd} && {push_cmd}')}",
         soft_wrap=True,
     )
 
@@ -382,14 +392,14 @@ def _tag_and_push_release(
     except (ValueError, RuntimeError) as exc:
         console.print(f"[bold red]Git tag failed:[/bold red] {escape(str(exc))}")
         return 1
-    push_proc = repo.push_tag(tag_name)
-    if push_proc.returncode != 0:
+    try:
+        repo.push_tag(tag_name)
+    except RuntimeError as exc:
         console.print(
             f"[bold yellow]Warning: pushing tag {tag_name} failed "
             "(local tag is preserved):[/bold yellow]"
         )
-        if push_proc.stderr:
-            console.print(push_proc.stderr.strip(), markup=False)
+        console.print(str(exc), markup=False)
         return 1
     console.print(f"[bold green]Published tag {tag_name} to origin.[/bold green]")
     return 0
@@ -425,15 +435,13 @@ def _suppress_warnings() -> Iterator[None]:
 
 def _print_recovery_hint(
     console: Console,
-    metadata_files: Sequence[str],
-    release_dir_rel: str,
     *,
     title: str = "Recovery Options",
-    include_revert: bool = True,
+    revert_cmd: str | None = None,
     retry_deploy_cmd: str | None = None,
     qa_url: str | None = None,
 ) -> None:
-    if not (include_revert or retry_deploy_cmd or qa_url):
+    if not (revert_cmd or retry_deploy_cmd or qa_url):
         return
     console.print()
     console.rule(f"[bold yellow]{escape(title)}[/bold yellow]", style="yellow")
@@ -448,13 +456,10 @@ def _print_recovery_hint(
             f"  {escape(retry_deploy_cmd)}",
             soft_wrap=True,
         )
-    if include_revert:
-        meta = " ".join(metadata_files)
-        rel = escape(release_dir_rel)
+    if revert_cmd:
         console.print(
             "[yellow]Working tree has uncommitted release edits; revert with:[/yellow]\n"
-            f"  git reset --quiet HEAD -- {meta} {rel} && "
-            f"git checkout -- {meta} && rm -rf {rel}",
+            f"  {escape(revert_cmd)}",
             soft_wrap=True,
         )
 
@@ -509,7 +514,10 @@ def _run_preflight(
                 console.print(f"  {rel}{suffix}", markup=False)
         hints: list[str] = []
         if dirty:
-            hints.append("git status  # inspect, commit, or discard tracked edits")
+            hints.append(
+                f"{GitTutor.status()}  "
+                "# inspect, commit, or discard tracked edits"
+            )
         if untracked_releases:
             quoted = " ".join(shlex.quote(rel) for rel in untracked_releases)
             hints.append(f"rm -rf {quoted}")
@@ -608,12 +616,12 @@ def run_release(
     except EOFError:
         out.print("\n[yellow]Aborted (end of input).[/yellow]")
         if state:
-            _print_recovery_hint(out, METADATA_FILES, state[0])
+            _print_recovery_hint(out, revert_cmd=_revert_command(state[0]))
         return 1
     except KeyboardInterrupt:
         out.print("\n[yellow]Aborted (interrupted).[/yellow]")
         if state:
-            _print_recovery_hint(out, METADATA_FILES, state[0])
+            _print_recovery_hint(out, revert_cmd=_revert_command(state[0]))
         return 130
 
 
@@ -731,11 +739,11 @@ def _run_release_body(
         if dry_run:
             lines = ["Skipping writes, builds, git push, and GCloud upload."]
             if release_mode:
-                lines.extend([
-                    f"Would run: git add {' '.join(git_files)}",
-                    f'Would run: git commit -m "Release {new_version}"',
-                    "Would run: git push origin main",
-                ])
+                commit_cmds = (
+                    *GitTutor.commit(git_files, f"Release {new_version}"),
+                    GitTutor.push_branch("main"),
+                )
+                lines.extend(f"Would run: {cmd}" for cmd in commit_cmds)
             lines.append(
                 gcloud_deploy.describe_deploy(
                     new_version,
@@ -744,10 +752,11 @@ def _run_release_body(
                 )
             )
             if release_mode:
-                lines.extend([
-                    f'Would run: git tag -a {tag_name} -m "Release {new_version}"',
-                    f"Would run: git push origin refs/tags/{tag_name}",
-                ])
+                tag_cmds = (
+                    GitTutor.tag(tag_name, f"Release {new_version}"),
+                    GitTutor.push_tag(tag_name),
+                )
+                lines.extend(f"Would run: {cmd}" for cmd in tag_cmds)
             out.print()
             out.print(Panel(Text("\n".join(lines)), title="Dry Run", border_style="yellow"))
             return 0
@@ -778,13 +787,13 @@ def _run_release_body(
             traceback.format_exc().rstrip("\n"),
             markup=False, highlight=False, soft_wrap=True, emoji=False,
         )
-        _print_recovery_hint(out, METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(out, revert_cmd=_revert_command(release_dir_rel))
         return 1
     if build_rc:
         out.print(
             "[bold red]Build/verification failed; stopping before commit/deploy.[/bold red]"
         )
-        _print_recovery_hint(out, METADATA_FILES, release_dir_rel)
+        _print_recovery_hint(out, revert_cmd=_revert_command(release_dir_rel))
         return build_rc
 
     selected_target = gcloud_deploy.prompt_target(
@@ -812,9 +821,7 @@ def _run_release_body(
         if outcome.returncode:
             _print_recovery_hint(
                 out,
-                METADATA_FILES,
-                release_dir_rel,
-                include_revert=bool(mutated_dir),
+                revert_cmd=_revert_command(release_dir_rel) if mutated_dir else None,
                 retry_deploy_cmd=(
                     None
                     if outcome.deployed
@@ -831,10 +838,8 @@ def _run_release_body(
         )
         _print_recovery_hint(
             out,
-            METADATA_FILES,
-            release_dir_rel,
             title="Staging Next Steps",
-            include_revert=True,
+            revert_cmd=_revert_command(release_dir_rel),
             retry_deploy_cmd=gcloud_deploy.retry_command(
                 selected_target or staging_target, new_version
             ),
