@@ -49,7 +49,10 @@ class TestReleaseChangelog(unittest.TestCase):
         )
         # Stats dumps, docs, markdown guides, and generated-only refreshes go to other.
         for files in (
-            ["data/public_stats/google/2026_11.csv", "data/public_stats/google/2026_11.json"],
+            [
+                "data/public_stats/google/2026/11/data_2026_11.csv",
+                "data/public_stats/google/2026/11/data_2026_11.json",
+            ],
             ["docs/datamodel.html", "README.md"],
             ["software/RELEASING.md"],
             ["data/collab/x.md"],
@@ -97,8 +100,8 @@ class TestReleaseChangelog(unittest.TestCase):
             repo.run(["add", "software", "data/releases/next"])
             repo.run(["commit", "-m", "Refactor exporters (#4973)"])
 
-            (root / "data/public_stats/google").mkdir(parents=True)
-            (root / "data/public_stats/google/2026_11.json").write_text(
+            (root / "data/public_stats/google/2026/11").mkdir(parents=True)
+            (root / "data/public_stats/google/2026/11/data_2026_11.json").write_text(
                 "{}\n", encoding="utf-8"
             )
             repo.run(["add", "data/public_stats"])

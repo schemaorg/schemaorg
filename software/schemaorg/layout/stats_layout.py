@@ -19,10 +19,10 @@ from schemaorg.layout.input_layout import InputLayout
 _EPOCH_RE: re.Pattern[str] = re.compile(r"(?<!\d)(\d{4}_\d{2})(?!\d)")
 # Matches a 4-digit ASCII year directory, e.g. "2026"; does not match "26",
 # "20260", or non-ASCII digits such as "\u0662\u0660\u0662\u0666".
-_YEAR_DIR_RE: re.Pattern[str] = re.compile(r"[0-9]{4}", re.ASCII)
+_YEAR_DIR_RE: re.Pattern[str] = re.compile(r"[0-9]{4}")
 # Matches a 2-digit ASCII month directory, e.g. "09", "11", "13" (calendar
 # validity is checked in epochs()); does not match "9", "009", or "\u0660\u0669".
-_MONTH_DIR_RE: re.Pattern[str] = re.compile(r"[0-9]{2}", re.ASCII)
+_MONTH_DIR_RE: re.Pattern[str] = re.compile(r"[0-9]{2}")
 
 
 @dataclass

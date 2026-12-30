@@ -234,7 +234,7 @@ class PublicStatsLayoutUnitTests(unittest.TestCase):
                 lambda b: (
                     b / "google/2026/11/data_2026_11.json"
                 ).rename(b / "google/2026/11/2026_11.json"),
-                r"'2026_11' != 'data_2026_11'",
+                r"google/2026/11/2026_11\.json",
             ),
             (
                 "missing_summary",
@@ -273,7 +273,7 @@ class PublicStatsLayoutUnitTests(unittest.TestCase):
                 "symlink_canonical_file",
                 lambda b: _replace_with_symlink(
                     b / "google/2026/11/data_2026_11.json",
-                    b / "google/2026_11.json",
+                    b / "google/2026/11/data_2026_11.csv",
                 ),
                 r"canonical stats file must not be a symlink",
             ),
